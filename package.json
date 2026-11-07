@@ -6,7 +6,14 @@
   "type": "module",
   "scripts": {
     "dev": "node server.mjs",
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "test": "npm run test:checks && npm run test:visual",
+    "test:checks": "node tests/checks.mjs",
+    "test:visual": "node tests/visual.mjs",
+    "test:visual:update": "node tests/visual.mjs --update"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
   },
   "engines": { "node": ">=18" }
 }
