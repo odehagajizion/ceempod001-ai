@@ -1,0 +1,156 @@
+// Functional, accessibility, link and overflow checks. Usage: node tests/checks.mjs
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { root, startServer, newPage, launch, VIEWPORTS } from './lib.mjs';
+
+const results = []; let failures = 0, warnings = 0;
+const server = await startServer(3102);
+async function section(name, fn) { try { await fn(); } catch (e) { failures++; results.push(['FAIL', name + ' (step could not complete)', String(e.message).split('\n')[0]]); } }
+const browser = await launch();
+
+const pass = (n, d = '') => results.push(['PASS', n, d]);
+const fail = (n, d = '') => { failures++; results.push(['FAIL', n, d]); };
+const warn = (n, d = '') => { warnings++; results.push(['WARN', n, d]); };
+
+// ---------- 1. Horizontal overflow, failed requests, broken images
+for (const w of [320, 360, 375, 390, 599, 600, 768, 1023, 1024, 1280, 1440, 1920]) {
+  const page = await newPage(browser, { width: w, height: 900 });
+  const bad = [];
+  page.on('requestfailed', (r) => { if (r.url().startsWith(server.url)) bad.push(r.url()); });
+  page.on('response', (r) => { if (r.url().startsWith(server.url) && r.status() >= 400) bad.push(`${r.status()} ${r.url()}`); });
+  page.on('pageerror', (e) => bad.push('JS error: ' + e.message));
+  await page.goto(server.url);
+  const sw = await page.evaluate(() => document.documentElement.scrollWidth);
+  const imgs = await page.evaluate(() => [...document.images].filter((i) => !i.complete || !i.naturalWidth).length);
+  (sw <= w && !bad.length && !imgs) ? pass(`layout @${w}px`, `scrollWidth ${sw}`) : fail(`layout @${w}px`, `scrollWidth ${sw}, bad requests/errors: ${bad.join(', ') || 'none'}, broken images: ${imgs}`);
+  await page.close();
+}
+
+// ---------- 2. Structure and accessibility
+await section('structure', async () => {
+  const page = await newPage(browser, VIEWPORTS.desktop); page.setDefaultTimeout(4000);
+  await page.goto(server.url);
+  const r = await page.evaluate(() => {
+    const out = {};
+    out.lang = document.documentElement.lang;
+    const lp = document.querySelector('.lp').getBoundingClientRect();
+    out.flush = lp.left === 0 && lp.top === 0 && Math.round(lp.width) === innerWidth && getComputedStyle(document.body).margin === '0px';
+    out.title = document.title;
+    out.viewport = !!document.querySelector('meta[name=viewport]');
+    out.h1 = document.querySelectorAll('h1').length;
+    out.main = document.querySelectorAll('main').length;
+    const ids = [...document.querySelectorAll('[id]')].map((e) => e.id);
+    out.dupIds = ids.filter((v, i) => ids.indexOf(v) !== i);
+    const first = document.querySelector('a[href], button');
+    out.firstFocusable = first ? (first.textContent.trim() + ' -> ' + first.getAttribute('href')) : null;
+    out.skipTarget = !!document.querySelector(document.querySelector('.skip-link')?.getAttribute('href') || '#none');
+    const name = (e) => (e.getAttribute('aria-label') || e.textContent || '').trim();
+    out.unnamed = [...document.querySelectorAll('a[href],button')].filter((e) => !name(e)).map((e) => e.outerHTML.slice(0, 80));
+    out.imgRoleNoLabel = [...document.querySelectorAll('svg[role=img]')].filter((e) => !e.getAttribute('aria-label') && !e.querySelector('title')).length;
+    out.detailsNoSummary = [...document.querySelectorAll('details')].filter((d) => !d.querySelector('summary')).length;
+    out.imgNoAlt = [...document.querySelectorAll('img')].filter((i) => !i.hasAttribute('alt')).length;
+    const hs = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6')].map((h) => +h.tagName[1]);
+    out.headingJumps = hs.map((l, i) => (i && l - hs[i - 1] > 1 ? `h${hs[i - 1]}->h${l}` : null)).filter(Boolean);
+    const ac = document.querySelector('[aria-controls]');
+    out.ariaControlsOk = !ac || !!document.getElementById(ac.getAttribute('aria-controls'));
+    return out;
+  });
+  r.flush ? pass('page is flush with the viewport edges, body margin 0 (F-16)') : fail('page is not flush with viewport (default body margin?) (F-16)');
+  r.lang === 'en' ? pass('html lang') : fail('html lang', r.lang);
+  r.title ? pass('document title', r.title) : fail('document title');
+  r.viewport ? pass('viewport meta') : fail('viewport meta');
+  r.h1 === 1 ? pass('exactly one h1') : fail('exactly one h1', String(r.h1));
+  r.main === 1 ? pass('exactly one <main> landmark (F-04)') : fail('main landmark', String(r.main));
+  r.dupIds.length === 0 ? pass('no duplicate ids (F-03)') : fail('duplicate ids (F-03)', r.dupIds.join(','));
+  r.skipTarget ? pass('skip link target exists (F-04)') : fail('skip link target missing');
+  /Skip to main/.test(r.firstFocusable || '') ? pass('skip link is first focusable element') : fail('skip link is first focusable', r.firstFocusable);
+  r.unnamed.length === 0 ? pass('all links/buttons have an accessible name') : fail('unnamed links/buttons', r.unnamed.join(' | '));
+  r.imgRoleNoLabel === 0 ? pass('svg[role=img] all labelled') : fail('svg[role=img] without label', String(r.imgRoleNoLabel));
+  r.detailsNoSummary === 0 ? pass('every <details> has a <summary>') : fail('details without summary');
+  r.imgNoAlt === 0 ? pass('every <img> has alt (none present)') : fail('img without alt');
+  r.headingJumps.length === 0 ? pass('no skipped heading levels') : warn('skipped heading levels', r.headingJumps.join(', '));
+  r.ariaControlsOk ? pass('aria-controls target exists') : fail('aria-controls target missing');
+  // keyboard: Tab once lands on skip link, Enter moves focus to main
+  await page.keyboard.press('Tab');
+  const onSkip = await page.evaluate(() => document.activeElement.className);
+  await page.keyboard.press('Enter');
+  const inMain = await page.evaluate(() => document.activeElement.id);
+  (onSkip === 'skip-link' && inMain === 'main') ? pass('skip link works with keyboard') : fail('skip link keyboard', `${onSkip} / ${inMain}`);
+  await page.close();
+});
+
+// ---------- 3. Internal links
+await section('links', async () => {
+  const html = await readFile(join(root, 'index.html'), 'utf8');
+  const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+  const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
+  const anchors = [...new Set(hrefs.filter((h) => h.startsWith('#') && h.length > 1).map((h) => h.slice(1)))];
+  const dead = anchors.filter((a) => !ids.has(a)).sort();
+  const known = JSON.parse(await readFile(join(root, 'tests', 'known-placeholder-links.json'), 'utf8')).anchors.sort();
+  const unexpected = dead.filter((a) => !known.includes(a));
+  const nowLive = known.filter((a) => ids.has(a));
+  unexpected.length ? fail('new dead anchors', unexpected.join(', ')) : pass('no new dead anchors', `${dead.length} known placeholders`);
+  if (nowLive.length) warn('placeholder anchors now resolve (remove from known list)', nowLive.join(', '));
+  const bareHash = hrefs.filter((h) => h === '#').length;
+  bareHash ? warn('bare href="#" links', String(bareHash)) : pass('no bare href="#"');
+  const ext = hrefs.filter((h) => /^https?:/.test(h)).filter((h) => !/fonts\.(googleapis|gstatic)\.com/.test(h));
+  ext.length ? warn('external links present', ext.join(', ')) : pass('no external links (other than fonts)');
+  results.push(['INFO', 'known placeholder links (F-06, not changed in Phase 0)', known.join(', ')]);
+});
+
+// ---------- 4. Navigation menu behaviour (F-05)
+await section('menu', async () => {
+  const m = await newPage(browser, VIEWPORTS.mobile); m.setDefaultTimeout(4000);
+  await m.goto(server.url);
+  const vis = (s) => m.isVisible(s);
+  const exp = () => m.getAttribute('.nav-menu', 'aria-expanded');
+  (!(await vis('#site-nav')) && await vis('.nav-menu') && (await exp()) === 'false') ? pass('menu closed by default on mobile') : fail('menu closed by default');
+  await m.click('.nav-menu');
+  ((await vis('#site-nav')) && (await exp()) === 'true' && (await m.getAttribute('.nav-menu', 'aria-label')) === 'Close menu') ? pass('menu button opens the navigation (F-05)') : fail('menu opens');
+  const box = await m.evaluate(() => { const r = document.getElementById('site-nav').getBoundingClientRect(); return [r.left, r.right, innerWidth]; });
+  (box[0] >= 0 && box[1] <= box[2]) ? pass('open menu fits the viewport') : fail('open menu overflows', JSON.stringify(box));
+  await m.keyboard.press('Escape');
+  ((await exp()) === 'false' && !(await vis('#site-nav')) && (await m.evaluate(() => document.activeElement.className.includes('nav-menu')))) ? pass('Escape closes menu and returns focus to button') : fail('Escape closes menu');
+  await m.click('.nav-menu'); await m.click('#site-nav a[href="#how"]');
+  ((await exp()) === 'false') ? pass('choosing a link closes the menu') : fail('link closes menu');
+  await m.click('.nav-menu'); await m.setViewportSize({ width: 1280, height: 800 });
+  ((await exp()) === 'false' && await vis('#site-nav') && !(await vis('.nav-menu'))) ? pass('resizing to desktop resets menu; desktop shows inline nav') : fail('resize resets menu');
+  await m.close();
+});
+
+// ---------- 5. Colour contrast of rendered text (WCAG AA 4.5:1, large text 3:1)
+await section('contrast', async () => {
+  const page = await newPage(browser, VIEWPORTS.desktop);
+  await page.goto(server.url);
+  const rep = await page.evaluate(() => {
+    const parse = (s) => { const m = s.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(',').map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
+    const over = (f, b) => ({ r: f.r * f.a + b.r * (1 - f.a), g: f.g * f.a + b.g * (1 - f.a), b: f.b * f.a + b.b * (1 - f.a), a: 1 });
+    const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+    const bgOf = (el) => { let layers = []; for (let e = el; e; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.backgroundImage !== 'none') return null; const c = parse(cs.backgroundColor); if (c && c.a > 0) { layers.push(c); if (c.a === 1) break; } } let base = { r: 255, g: 255, b: 255, a: 1 }; for (const l of layers.reverse()) base = over(l, base); return base; };
+    const fails = [], seen = new Set(); let checked = 0;
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) {
+      const n = w.currentNode; const t = n.textContent.trim(); if (!t) continue; const el = n.parentElement;
+      if (!el || el.closest('svg, script, style, details:not([open]) > :not(summary)')) continue;
+      const cs = getComputedStyle(el); const r = el.getBoundingClientRect();
+      if (cs.display === 'none' || cs.visibility === 'hidden' || r.width === 0 || r.height === 0) continue;
+      const bg = bgOf(el); if (!bg) continue;
+      const fg0 = parse(cs.color); const fg = over(fg0, bg);
+      const L1 = lum(fg), L2 = lum(bg); const ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+      const px = parseFloat(cs.fontSize), bold = parseInt(cs.fontWeight) >= 700; const large = px >= 24 || (px >= 18.66 && bold);
+      checked++;
+      if (ratio < (large ? 3 : 4.5)) { const key = cs.color + '|' + JSON.stringify(bg) + '|' + el.className; if (seen.has(key)) continue; seen.add(key); fails.push(`${ratio.toFixed(2)}:1 ${el.tagName.toLowerCase()}.${(el.className && el.className.baseVal === undefined ? el.className : '')} "${t.slice(0, 32)}" ${cs.color} on rgb(${Math.round(bg.r)},${Math.round(bg.g)},${Math.round(bg.b)})`); }
+    }
+    return { checked, fails };
+  });
+  const btnFails = rep.fails.filter((f) => / a\.btn|\.btn/.test(f));
+  btnFails.length ? fail('button text contrast (F-01)', btnFails.join(' | ')) : pass('button text contrast meets AA (F-01)');
+  const other = rep.fails.filter((f) => !btnFails.includes(f));
+  other.length ? warn(`other text below AA contrast (${other.length} distinct combinations of ${rep.checked} text nodes; not changed in Phase 0)`, '\n      ' + other.join('\n      ')) : pass(`all ${rep.checked} visible text nodes meet AA`);
+  await page.close();
+});
+
+await browser.close(); server.stop();
+for (const [s, n, d] of results) console.log(`${s.padEnd(5)} ${n}${d ? '  ' + d : ''}`);
+console.log(`\n${results.filter((r) => r[0] === 'PASS').length} passed, ${failures} failed, ${warnings} warnings`);
+process.exit(failures ? 1 : 0);
