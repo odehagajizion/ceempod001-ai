@@ -5,7 +5,8 @@
 .lp *,.lp *::before,.lp *::after{box-sizing:border-box}
 .lp h1,.lp h2,.lp h3,.lp h4,.lp p,.lp figure,.lp ul,.lp ol{margin:0;padding:0}
 .lp ul,.lp ol{list-style:none}
-.lp a{color:inherit;text-decoration:none}
+/* :where() keeps this at zero specificity so component colours such as .btn-primary can win (fix F-01) */
+.lp :where(a){color:inherit;text-decoration:none}
 .lp h1,.lp h2,.lp h3,.lp h4{font-family:'Plus Jakarta Sans','Inter',sans-serif;color:var(--navy)}
 .lp h1{font-size:68px;line-height:1.04;font-weight:800;letter-spacing:-.035em}
 .lp h2{font-size:46px;line-height:1.1;font-weight:700;letter-spacing:-.028em}
