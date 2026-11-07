@@ -11,7 +11,7 @@ Static HTML/CSS landing page for Ceempod. This is the starting point for the Cee
 | Git repository, baseline preserved (tag `baseline-original`) | Done |
 | F-01 button text colour, F-02 loopback-only dev server, F-03 duplicate id, F-04 `<main>` + skip link, F-05 working mobile menu | Fixed |
 | F-16 missing `body{margin:0}` (found during Phase 0) | Fixed |
-| F-06 dead links | Not changed; proposals in `docs/phase0/F-06-dead-links-proposal.md` |
+| F-06 dead links | 4 repointed (`#capability`, `#venture` to `#ecosystem`; `#guild` to `#paths`; `#about` to `#why`). 8 remain placeholders: see `docs/phase0/F-06-dead-links-proposal.md` |
 | Visual regression screenshots (desktop, tablet, mobile, menu open) | In place |
 | Next.js application, Supabase, deployment | **Not started** (later phases) |
 

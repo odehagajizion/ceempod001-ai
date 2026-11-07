@@ -1,4 +1,13 @@
 {
   "_note": "Internal #anchors that point to pages/features that do not exist yet (audit finding F-06). The checks fail if a NEW dead link appears, and warn when one of these gains a real target so it can be removed from this list.",
-  "anchors": ["about","capability","cookies","guidelines","guild","help","idea","opportunities","privacy","signin","terms","venture"]
+  "anchors": [
+    "cookies",
+    "guidelines",
+    "help",
+    "idea",
+    "opportunities",
+    "privacy",
+    "signin",
+    "terms"
+  ]
 }

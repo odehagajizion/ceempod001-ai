@@ -1,5 +1,7 @@
 # F-06: dead links, proposed destinations (proposal only, no links were changed)
 
+**Update:** the four approved repoints (`#capability`, `#venture`, `#guild`, `#about`) were applied after this proposal. The other eight rows are unchanged.
+
 12 internal anchors point at sections that do not exist. Nothing below has been changed in Phase 0; approve, amend or reject each row.
 `tests/checks.mjs` fails if a *new* dead link appears (allow-list: `tests/known-placeholder-links.json`).
 
