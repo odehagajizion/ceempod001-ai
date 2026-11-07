@@ -1,0 +1,76 @@
+import { Icon } from '@/components/icons/Icon';
+
+// Migrated verbatim from legacy/static-landing/index.html lines 543-611.
+export function PathsSection() {
+  return (
+    <section className="sec soft" id="paths">
+      <div className="wrap">
+        <div className="sec-head">
+          <span className="eyebrow">One ecosystem. Different starting points.</span>
+          <h2>Wherever you are in your journey, there's room to grow.</h2>
+        </div>
+        <div className="aud">
+          <article className="card aud-card">
+            <span className="ic"><Icon name="book" /></span>
+            <h3>For Learners</h3>
+            <p className="p">Develop practical skills, learn through guided activities, collaborate on projects and build evidence of your capabilities.</p>
+            <a className="tlink" href="#start">Start Learning <Icon name="arrow" /></a>
+          </article>
+          <article className="card aud-card">
+            <span className="ic"><Icon name="brief" /></span>
+            <h3>For Aspiring Professionals</h3>
+            <p className="p">Move beyond theoretical knowledge. Gain practical exposure, develop a portfolio and learn to collaborate in real project environments.</p>
+            <a className="tlink" href="#start">Build Your Experience <Icon name="arrow" /></a>
+          </article>
+          <article className="card aud-card">
+            <span className="ic"><Icon name="bulb" /></span>
+            <h3>For Founders</h3>
+            <p className="p">Bring your ideas forward, define meaningful projects, discover complementary collaborators and work toward venture outcomes.</p>
+            <a className="tlink" href="#start">Bring Your Idea <Icon name="arrow" /></a>
+          </article>
+          <article className="card aud-card">
+            <span className="ic"><Icon name="users" /></span>
+            <h3>For Experienced Contributors</h3>
+            <p className="p">Share your expertise, collaborate with emerging talent, support meaningful work and explore new opportunities to contribute.</p>
+            <a className="tlink" href="#start">Contribute Your Skills <Icon name="arrow" /></a>
+          </article>
+          <article className="card aud-card wide">
+            <div className="gtxt">
+              <span className="ic"><Icon name="shield" /></span>
+              <h3>For Guild Members</h3>
+              <p className="p">Help guide collaboration, support member development, review project progress and strengthen the quality of the Ceempod ecosystem.</p>
+              <a className="tlink" href="#paths">Learn About Guild <Icon name="arrow" /></a>
+            </div>
+            <div className="mock">
+              <div className="mock-h"><span className="dot"></span>Guild command centre<span className="sp"></span><span className="illus">Illustrative concept</span></div>
+              <div className="mock-b" style={{ padding: '12px' }}>
+                <div className="gd">
+                  <div className="gt">
+                    <p className="mk">Member overview</p>
+                    <div className="stack-bar" aria-hidden="true"><i style={{ width: '34%', background: '#D9DBFB' }}></i><i style={{ width: '38%', background: '#8C85F2' }}></i><i style={{ width: '28%', background: '#4338E8' }}></i></div>
+                    <div className="legend"><span>Starting</span><span>Practising</span><span>Contributing</span></div>
+                  </div>
+                  <div className="gt">
+                    <p className="mk">Pod health</p>
+                    <div className="ph"><span className="dot" style={{ background: '#4338E8' }}></span>Pod A<span className="chip">On track</span></div>
+                    <div className="ph"><span className="dot"></span>Pod B<span className="chip a">Needs support</span></div>
+                    <div className="ph"><span className="dot" style={{ background: '#4338E8' }}></span>Pod C<span className="chip">On track</span></div>
+                  </div>
+                  <div className="gt">
+                    <p className="mk">Participation</p>
+                    <div className="cols" aria-hidden="true"><i style={{ height: '40%' }}></i><i style={{ height: '55%' }}></i><i style={{ height: '48%' }}></i><i style={{ height: '70%' }} className="on"></i><i style={{ height: '62%' }} className="on"></i><i style={{ height: '84%' }} className="on"></i><i style={{ height: '76%' }} className="on"></i></div>
+                  </div>
+                  <div className="gt">
+                    <p className="mk">Progress</p>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}><span className="legend"><span>Learning progression</span></span><div className="bar"><i style={{ width: '66%' }}></i></div></div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}><span className="legend"><span>Project progress</span></span><div className="bar"><i style={{ width: '44%' }}></i></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  );
+}

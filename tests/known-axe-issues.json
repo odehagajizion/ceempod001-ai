@@ -1,0 +1,4 @@
+{
+  "_note": "axe-core serious/critical violations accepted as known (reported as WARN instead of FAIL). Any violation not listed here fails the checks. Empty since the Phase 1 cleanup: the only entry (aria-prohibited-attr on div[aria-label=\"Pod members\"]) was fixed in the Next.js page with role=\"img\". The legacy reference page (TARGET=legacy) still has it and will fail this check by design. Remove entries once fixed.",
+  "issues": []
+}

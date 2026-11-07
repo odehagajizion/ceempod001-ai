@@ -1,24 +1,39 @@
 // Visual regression: full-page screenshots at desktop, tablet and mobile (plus open-menu states).
-// Usage:  node tests/visual.mjs            compare against stored baselines
-//         node tests/visual.mjs --update   (re)create baselines for this platform
+// Usage:  node tests/visual.mjs            compare the current TARGET against the stored baselines
+//         node tests/visual.mjs --update   (re)create baselines for this platform from the current TARGET
+//
 // Baselines are stored per OS (tests/screenshots/<platform>/) because font rendering differs by OS.
+// Phase 1 workflow: create the baselines from the Phase 0 page (TARGET=legacy --update), then
+// compare the Next.js app against them (TARGET=next). A pixel-level diff is reported for any mismatch.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { root, startServer, newPage, launch, VIEWPORTS } from './lib.mjs';
+import pixelmatch from 'pixelmatch';
+import { PNG } from 'pngjs';
+import { root, startServer, newPage, launch, open, VIEWPORTS, TARGET } from './lib.mjs';
 
 const update = process.argv.includes('--update');
 const dir = join(root, 'tests', 'screenshots', process.platform);
 await mkdir(dir, { recursive: true });
 const actualDir = join(root, 'tests', 'screenshots', '_actual');
+const diffDir = join(root, 'tests', 'screenshots', '_diff');
 
 const server = await startServer(3101);
 const browser = await launch();
 let failed = 0;
+console.log(`Target: ${TARGET}${update ? ' (updating baselines)' : ''}`);
+
+function compare(expectedBuf, actualBuf) {
+  const a = PNG.sync.read(expectedBuf), b = PNG.sync.read(actualBuf);
+  if (a.width !== b.width || a.height !== b.height) return { sizeMismatch: `${a.width}x${a.height} vs ${b.width}x${b.height}` };
+  const diff = new PNG({ width: a.width, height: a.height });
+  const n = pixelmatch(a.data, b.data, diff.data, a.width, a.height, { threshold: 0 });
+  return { diffPixels: n, total: a.width * a.height, diffPng: PNG.sync.write(diff) };
+}
 
 async function shot(name, viewport, prepare, fullPage = true) {
   const page = await newPage(browser, viewport);
-  await page.goto(server.url);
+  await open(page, server.url);
   await page.evaluate(() => document.fonts && document.fonts.ready);
   if (prepare) await prepare(page);
   const buf = await page.screenshot({ fullPage, animations: 'disabled' });
@@ -30,17 +45,25 @@ async function shot(name, viewport, prepare, fullPage = true) {
     return;
   }
   const expected = await readFile(file);
-  if (Buffer.compare(expected, buf) === 0) { console.log(`ok       ${name}.png`); return; }
+  if (Buffer.compare(expected, buf) === 0) { console.log(`ok       ${name}.png  (byte-identical)`); return; }
+  const r = compare(expected, buf);
+  if (r.diffPixels === 0) { console.log(`ok       ${name}.png  (0 differing pixels; PNG bytes differ only in encoding)`); return; }
   await mkdir(actualDir, { recursive: true });
   await writeFile(join(actualDir, `${name}.png`), buf);
-  console.log(`CHANGED  ${name}.png  (new render saved to tests/screenshots/_actual/)`);
+  if (r.sizeMismatch) {
+    console.log(`CHANGED  ${name}.png  size ${r.sizeMismatch}`);
+  } else {
+    await mkdir(diffDir, { recursive: true });
+    await writeFile(join(diffDir, `${name}.png`), r.diffPng);
+    console.log(`CHANGED  ${name}.png  ${r.diffPixels} of ${r.total} pixels differ (${(100 * r.diffPixels / r.total).toFixed(4)}%); see _actual/ and _diff/`);
+  }
   failed++;
 }
 
 await shot('desktop-1440', VIEWPORTS.desktop);
 await shot('tablet-768', VIEWPORTS.tablet);
 await shot('mobile-390', VIEWPORTS.mobile);
-const openMenu = (p) => p.click('.nav-menu');
+const openMenu = async (p) => { await p.click('.nav-menu'); await p.waitForSelector('.nav-menu[aria-expanded="true"]'); };
 // Open-menu states: viewport only (keeps the repository small)
 await shot('tablet-768-menu-open', VIEWPORTS.tablet, openMenu, false);
 await shot('mobile-390-menu-open', VIEWPORTS.mobile, openMenu, false);

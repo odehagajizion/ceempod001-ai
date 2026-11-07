@@ -1,0 +1,103 @@
+desktop 1440: 49 axe 'needs review' nodes, 44 pass even against the worst background pixel, 5 need a look
+  PASS 18.93:1 (best 18.93) need 3 | 20px bold rgb(11,16,32) | "ceempod" | text[fill="#0B1020"]
+  PASS 6.38:1 (best 7.07) need 3 | 20px bold rgb(67,56,232) | "pod" | text[fill="#0B1020"] > tspan
+  CHECK 3.87:1 (best 7.07) need 4.5 | 13px bold rgb(67,56,232) | "Learn · Collaborate · Build " | .hero-copy > .eyebrow
+  PASS 17.26:1 (best 17.99) need 3 | 68px bold rgb(16,21,45) | "Turn what you want to learn " | h1
+  CHECK 1.09:1 (best 7.07) need 3 | 68px bold rgb(67,56,232) | "what you can build." | .ind
+  PASS 6.93:1 (best 7.17) need 4.5 | 20px rgb(75,88,112) | "Ceempod brings people togeth" | .hero-copy > .lead
+  PASS 7.06:1 (best 7.17) need 4.5 | 17px rgb(75,88,112) | "You don't need to know every" | .hero-copy > .p
+  CHECK 3.92:1 (best 7.17) need 4.5 | 15.5px rgb(75,88,112) | "Start with what you know. Gr" | .hero-copy > .micro
+  PASS 16.71:1 (best 17.99) need 4.5 | 14.6px rgb(16,21,45) | "You" | text[y="118"]
+  CHECK 2.54:1 (best 17.99) need 4.5 | 14.6px rgb(16,21,45) | "Research" | text[x="448"]
+  PASS 13.70:1 (best 17.99) need 4.5 | 14.6px rgb(16,21,45) | "Design" | text[x="490"]
+  PASS 17.12:1 (best 17.99) need 4.5 | 14.6px rgb(16,21,45) | "Front-end" | text[x="373"]
+  PASS 17.26:1 (best 17.99) need 4.5 | 14.6px rgb(16,21,45) | "Data" | text[x="187"]
+  PASS 13.70:1 (best 17.99) need 4.5 | 14.6px rgb(16,21,45) | "Writing" | text[x="70"]
+  PASS 13.97:1 (best 17.99) need 4.5 | 14.6px rgb(16,21,45) | "Strategy" | text[x="112"]
+  CHECK 2.60:1 (best 4.72) need 4.5 | 12.5px rgb(100,116,139) | "Illustrative preview of the " | figcaption
+  PASS 15.31:1 (best 15.31) need 3 | 20px bold rgb(16,21,45) | "People" | text[y="104"]
+  PASS 6.10:1 (best 6.10) need 4.5 | 13.5px rgb(75,88,112) | "complementary skills" | text[y="126"]
+  PASS 15.31:1 (best 15.31) need 3 | 20px bold rgb(16,21,45) | "Learning" | .vt[x="120"][y="352"]
+  PASS 6.10:1 (best 6.10) need 4.5 | 13.5px rgb(75,88,112) | "guided practice" | .vs[x="120"][y="374"]
+  PASS 6.22:1 (best 17.99) need 3 | 20px bold rgb(16,21,45) | "Meaningful work" | .vt[x="400"][y="352"]
+  PASS 6.10:1 (best 6.10) need 4.5 | 13.5px rgb(75,88,112) | "real projects" | .vs[x="400"][y="374"]
+  PASS 5.07:1 (best 13.13) need 4.5 | 13.5px bold rgb(16,21,45) | "Ceempod" | .vc
+  PASS 9.84:1 (best 9.84) need 4.5 | 15.6px bold rgb(16,21,45) | "You" | .rg-you
+  PASS 7.07:1 (best 7.07) need 4.5 | 14.6px bold rgb(255,255,255) | "1" | text[y="76"]
+  PASS 7.07:1 (best 7.07) need 4.5 | 14.6px bold rgb(255,255,255) | "2" | text[x="397.3"]
+  PASS 7.07:1 (best 7.07) need 4.5 | 14.6px bold rgb(255,255,255) | "3" | text[x="426.2"]
+  PASS 7.07:1 (best 7.07) need 4.5 | 14.6px bold rgb(255,255,255) | "4" | text[x="345.1"]
+  PASS 7.07:1 (best 7.07) need 4.5 | 14.6px bold rgb(255,255,255) | "5" | text[x="214.9"]
+  PASS 7.07:1 (best 7.07) need 4.5 | 14.6px bold rgb(255,255,255) | "6" | text[x="133.8"]
+  PASS 7.07:1 (best 7.07) need 4.5 | 14.6px bold rgb(255,255,255) | "7" | text[x="162.7"]
+  PASS 16.71:1 (best 16.71) need 4.5 | 13.7px rgb(16,21,45) | "Discover" | text[y="32"]
+  PASS 16.71:1 (best 16.71) need 4.5 | 13.7px rgb(16,21,45) | "Define" | text[x="432"]
+  PASS 16.71:1 (best 16.71) need 4.5 | 13.7px rgb(16,21,45) | "Connect" | text[x="461"]
+  PASS 16.71:1 (best 16.71) need 4.5 | 13.7px rgb(16,21,45) | "Learn" | text[x="345"]
+  PASS 16.71:1 (best 16.71) need 4.5 | 13.7px rgb(16,21,45) | "Build" | text[x="215"]
+  PASS 16.71:1 (best 16.71) need 4.5 | 13.7px rgb(16,21,45) | "Demonstrate" | text[x="99"]
+  PASS 16.71:1 (best 16.71) need 4.5 | 13.7px rgb(16,21,45) | "Grow" | text[x="128"]
+  PASS 17.99:1 (best 17.99) need 4.5 | 13.5px rgb(16,21,45) | "Shared knowledge" | .xp-lbl[x="325"][y="156"]
+  PASS 17.99:1 (best 17.99) need 4.5 | 13.5px rgb(16,21,45) | "Peer feedback" | .xp-lbl[x="325"][y="234"]
+  PASS 17.99:1 (best 17.99) need 4.5 | 13.5px rgb(16,21,45) | "Mentorship" | .xp-lbl[x="675"][y="156"]
+  PASS 17.99:1 (best 17.99) need 4.5 | 13.5px rgb(16,21,45) | "Complementary expertise" | .xp-lbl[x="675"][y="234"]
+  PASS 16.72:1 (best 16.72) need 4.5 | 13.5px rgb(16,21,45) | "Joint project opportunities" | text[y="47"]
+  PASS 17.99:1 (best 17.99) need 4.5 | 16px bold rgb(16,21,45) | "Your pod" | text[x="150"]
+  PASS 17.99:1 (best 17.99) need 4.5 | 16px bold rgb(16,21,45) | "Another pod" | .xp-pod[x="500"][y="300"]
+  PASS 17.99:1 (best 17.99) need 4.5 | 16px bold rgb(16,21,45) | "Another pod" | text[x="850"]
+  PASS 5.79:1 (best 7.17) need 4.5 | 11px rgb(75,88,112) | "Contributing" | .legend > span:nth-child(3)
+  PASS 17.99:1 (best 17.99) need 3 | 20px bold rgb(255,255,255) | "ceempod" | .foot-brand > .logo[href$="#top"][aria-label="Ceempod home"]
+  PASS 4.16:1 (best 9.52) need 3 | 20px bold rgb(185,181,255) | "pod" | tspan[fill="#B9B5FF"]
+mobile 390: 34 axe 'needs review' nodes, 30 pass even against the worst background pixel, 4 need a look
+  PASS 18.93:1 (best 18.93) need 4.5 | 16.9px bold rgb(11,16,32) | "ceempod" | text[fill="#0B1020"]
+  PASS 6.38:1 (best 7.07) need 4.5 | 16.9px bold rgb(67,56,232) | "pod" | text[fill="#0B1020"] > tspan
+  CHECK 3.87:1 (best 7.07) need 4.5 | 13px bold rgb(67,56,232) | "Learn · Collaborate · Build " | .hero-copy > .eyebrow
+  PASS 16.82:1 (best 17.99) need 3 | 40px bold rgb(16,21,45) | "Turn what you want to learn " | h1
+  PASS 6.62:1 (best 7.07) need 3 | 40px bold rgb(67,56,232) | "what you can build." | .ind
+  PASS 6.49:1 (best 7.17) need 4.5 | 18px rgb(75,88,112) | "Ceempod brings people togeth" | .hero-copy > .lead
+  PASS 6.33:1 (best 7.17) need 4.5 | 16.5px rgb(75,88,112) | "You don't need to know every" | .hero-copy > .p
+  CHECK 3.92:1 (best 7.17) need 4.5 | 15.5px rgb(75,88,112) | "Start with what you know. Gr" | .hero-copy > .micro
+  CHECK 2.60:1 (best 4.76) need 4.5 | 12.5px rgb(100,116,139) | "Illustrative preview of the " | figcaption
+  PASS 15.31:1 (best 15.31) need 4.5 | 13.5px bold rgb(16,21,45) | "People" | text[y="104"]
+  PASS 6.10:1 (best 6.10) need 4.5 | 9.1px rgb(75,88,112) | "complementary skills" | text[y="126"]
+  PASS 15.31:1 (best 15.31) need 4.5 | 13.5px bold rgb(16,21,45) | "Learning" | .vt[x="120"][y="352"]
+  PASS 6.10:1 (best 6.10) need 4.5 | 9.1px rgb(75,88,112) | "guided practice" | .vs[x="120"][y="374"]
+  PASS 6.49:1 (best 17.99) need 4.5 | 13.5px bold rgb(16,21,45) | "Meaningful work" | .vt[x="400"][y="352"]
+  PASS 6.10:1 (best 6.10) need 4.5 | 9.1px rgb(75,88,112) | "real projects" | .vs[x="400"][y="374"]
+  PASS 5.18:1 (best 13.13) need 4.5 | 9.1px bold rgb(16,21,45) | "Ceempod" | .vc
+  PASS 9.84:1 (best 9.84) need 4.5 | 10.6px bold rgb(16,21,45) | "You" | .rg-you
+  PASS 7.07:1 (best 7.07) need 4.5 | 10px bold rgb(255,255,255) | "1" | text[y="76"]
+  PASS 7.07:1 (best 7.07) need 4.5 | 10px bold rgb(255,255,255) | "2" | text[x="397.3"]
+  PASS 7.07:1 (best 7.07) need 4.5 | 10px bold rgb(255,255,255) | "3" | text[x="426.2"]
+  PASS 7.07:1 (best 7.07) need 4.5 | 10px bold rgb(255,255,255) | "4" | text[x="345.1"]
+  PASS 7.07:1 (best 7.07) need 4.5 | 10px bold rgb(255,255,255) | "5" | text[x="214.9"]
+  PASS 7.07:1 (best 7.07) need 4.5 | 10px bold rgb(255,255,255) | "6" | text[x="133.8"]
+  PASS 7.07:1 (best 7.07) need 4.5 | 10px bold rgb(255,255,255) | "7" | text[x="162.7"]
+  PASS 17.99:1 (best 17.99) need 4.5 | 13.5px rgb(16,21,45) | "Shared knowledge" | text[y="175"]
+  PASS 17.99:1 (best 17.99) need 4.5 | 13.5px rgb(16,21,45) | "Mentorship" | text[y="355"]
+  PASS 17.99:1 (best 17.99) need 4.5 | 16px bold rgb(16,21,45) | "Your" | text[y="86"]
+  PASS 17.99:1 (best 17.99) need 4.5 | 16px bold rgb(16,21,45) | "pod" | text[y="106"]
+  PASS 17.99:1 (best 17.99) need 4.5 | 16px bold rgb(16,21,45) | "Another" | text[y="266"]
+  PASS 17.99:1 (best 17.99) need 4.5 | 16px bold rgb(16,21,45) | "pod" | text[y="286"]
+  PASS 17.99:1 (best 17.99) need 4.5 | 16px bold rgb(16,21,45) | "Another" | text[y="446"]
+  PASS 17.99:1 (best 17.99) need 4.5 | 16px bold rgb(16,21,45) | "pod" | text[y="466"]
+  PASS 17.99:1 (best 17.99) need 4.5 | 16.9px bold rgb(255,255,255) | "ceempod" | .foot-brand > .logo[href$="#top"][aria-label="Ceempod home"]
+  CHECK 4.16:1 (best 9.52) need 4.5 | 16.9px bold rgb(185,181,255) | "pod" | tspan[fill="#B9B5FF"]
+1440 .hero-copy > .eyebrow: tight-box worst 7.07, worst among colours covering >=1%: 7.07 | rgb(255,255,255) 100% -> 7.07:1
+1440 .ind: tight-box worst 1.09, worst among colours covering >=1%: 7.07 | rgb(255,255,255) 100% -> 7.07:1 ; rgb(254,254,255) 0% -> 7.02:1 ; rgb(43,47,68) 0% -> 1.86:1
+1440 .hero-copy > .micro: tight-box worst 7.17, worst among colours covering >=1%: 7.17 | rgb(255,255,255) 100% -> 7.17:1
+1440 figcaption: tight-box worst 4.61, worst among colours covering >=1%: 4.61 | rgb(252,252,255) 47% -> 4.65:1 ; rgb(251,252,255) 25% -> 4.64:1 ; rgb(252,253,255) 13% -> 4.68:1
+1440 text[x="448"]: tight-box worst 2.54, worst among colours covering >=1%: 16.28 | rgb(255,255,255) 44% -> 17.99:1 ; rgb(254,254,255) 9% -> 17.85:1 ; rgb(252,252,255) 8% -> 17.57:1
+1440 tspan[fill="#B9B5FF"]: tight-box worst 4.16, worst among colours covering >=1%: 9.52 | rgb(16,21,45) 99% -> 9.52:1 ; rgb(77,81,99) 1% -> 4.16:1 ; rgb(51,55,76) 0% -> 6.20:1
+390 .hero-copy > .eyebrow: tight-box worst 6.85, worst among colours covering >=1%: 6.85 | rgb(255,255,255) 56% -> 7.07:1 ; rgb(252,252,255) 16% -> 6.91:1 ; rgb(251,252,255) 9% -> 6.89:1
+390 .ind: tight-box worst 6.68, worst among colours covering >=1%: 6.73 | rgb(255,255,255) 74% -> 7.07:1 ; rgb(249,250,255) 4% -> 6.78:1 ; rgb(254,254,255) 3% -> 7.02:1
+390 .hero-copy > .micro: tight-box worst 6.55, worst among colours covering >=1%: 6.59 | rgb(255,255,255) 55% -> 7.17:1 ; rgb(244,245,255) 9% -> 6.61:1 ; rgb(245,246,255) 5% -> 6.66:1
+390 figcaption: tight-box worst 4.76, worst among colours covering >=1%: 4.76 | rgb(255,255,255) 100% -> 4.76:1
+390 text[x="448"]: tight-box worst Infinity, worst among colours covering >=1%: Infinity | 
+390 tspan[fill="#B9B5FF"]: tight-box worst 4.16, worst among colours covering >=1%: 4.16 | rgb(16,21,45) 99% -> 9.52:1 ; rgb(77,81,99) 1% -> 4.16:1 ; rgb(28,32,55) 0% -> 8.48:1
+768 .hero-copy > .eyebrow: tight-box worst 7.07, worst among colours covering >=1%: 7.07 | rgb(255,255,255) 100% -> 7.07:1
+768 .ind: tight-box worst 1.03, worst among colours covering >=1%: 6.68 | rgb(255,255,255) 42% -> 7.07:1 ; rgb(248,249,255) 11% -> 6.73:1 ; rgb(249,250,255) 7% -> 6.78:1
+768 .hero-copy > .micro: tight-box worst 6.66, worst among colours covering >=1%: 6.71 | rgb(255,255,255) 58% -> 7.17:1 ; rgb(247,248,255) 5% -> 6.77:1 ; rgb(254,254,255) 4% -> 7.11:1
+768 figcaption: tight-box worst 4.76, worst among colours covering >=1%: 4.76 | rgb(255,255,255) 100% -> 4.76:1
+768 text[x="448"]: tight-box worst 2.54, worst among colours covering >=1%: 16.58 | rgb(255,255,255) 48% -> 17.99:1 ; rgb(245,246,255) 14% -> 16.71:1 ; rgb(254,254,255) 10% -> 17.85:1
+768 tspan[fill="#B9B5FF"]: tight-box worst 4.16, worst among colours covering >=1%: 9.52 | rgb(16,21,45) 99% -> 9.52:1 ; rgb(77,81,99) 1% -> 4.16:1 ; rgb(51,55,76) 0% -> 6.20:1

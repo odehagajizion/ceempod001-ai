@@ -1,7 +1,8 @@
 // Functional, accessibility, link and overflow checks. Usage: node tests/checks.mjs
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { root, startServer, newPage, launch, VIEWPORTS } from './lib.mjs';
+import AxeBuilder from '@axe-core/playwright';
+import { root, startServer, newPage, launch, open, VIEWPORTS, TARGET } from './lib.mjs';
 
 const results = []; let failures = 0, warnings = 0;
 const server = await startServer(3102);
@@ -19,7 +20,7 @@ for (const w of [320, 360, 375, 390, 599, 600, 768, 1023, 1024, 1280, 1440, 1920
   page.on('requestfailed', (r) => { if (r.url().startsWith(server.url)) bad.push(r.url()); });
   page.on('response', (r) => { if (r.url().startsWith(server.url) && r.status() >= 400) bad.push(`${r.status()} ${r.url()}`); });
   page.on('pageerror', (e) => bad.push('JS error: ' + e.message));
-  await page.goto(server.url);
+  await open(page, server.url);
   const sw = await page.evaluate(() => document.documentElement.scrollWidth);
   const imgs = await page.evaluate(() => [...document.images].filter((i) => !i.complete || !i.naturalWidth).length);
   (sw <= w && !bad.length && !imgs) ? pass(`layout @${w}px`, `scrollWidth ${sw}`) : fail(`layout @${w}px`, `scrollWidth ${sw}, bad requests/errors: ${bad.join(', ') || 'none'}, broken images: ${imgs}`);
@@ -29,7 +30,7 @@ for (const w of [320, 360, 375, 390, 599, 600, 768, 1023, 1024, 1280, 1440, 1920
 // ---------- 2. Structure and accessibility
 await section('structure', async () => {
   const page = await newPage(browser, VIEWPORTS.desktop); page.setDefaultTimeout(4000);
-  await page.goto(server.url);
+  await open(page, server.url);
   const r = await page.evaluate(() => {
     const out = {};
     out.lang = document.documentElement.lang;
@@ -81,7 +82,8 @@ await section('structure', async () => {
 
 // ---------- 3. Internal links
 await section('links', async () => {
-  const html = await readFile(join(root, 'index.html'), 'utf8');
+  // Read the HTML the server actually sends (works for both the legacy page and the Next.js render).
+  const html = await (await fetch(server.url)).text();
   const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
   const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
   const anchors = [...new Set(hrefs.filter((h) => h.startsWith('#') && h.length > 1).map((h) => h.slice(1)))];
@@ -101,7 +103,7 @@ await section('links', async () => {
 // ---------- 4. Navigation menu behaviour (F-05)
 await section('menu', async () => {
   const m = await newPage(browser, VIEWPORTS.mobile); m.setDefaultTimeout(4000);
-  await m.goto(server.url);
+  await open(m, server.url);
   const vis = (s) => m.isVisible(s);
   const exp = () => m.getAttribute('.nav-menu', 'aria-expanded');
   (!(await vis('#site-nav')) && await vis('.nav-menu') && (await exp()) === 'false') ? pass('menu closed by default on mobile') : fail('menu closed by default');
@@ -121,7 +123,7 @@ await section('menu', async () => {
 // ---------- 5. Colour contrast of rendered text (WCAG AA 4.5:1, large text 3:1)
 await section('contrast', async () => {
   const page = await newPage(browser, VIEWPORTS.desktop);
-  await page.goto(server.url);
+  await open(page, server.url);
   const rep = await page.evaluate(() => {
     const parse = (s) => { const m = s.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(',').map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
     const over = (f, b) => ({ r: f.r * f.a + b.r * (1 - f.a), g: f.g * f.a + b.g * (1 - f.a), b: f.b * f.a + b.b * (1 - f.a), a: 1 });
@@ -150,7 +152,56 @@ await section('contrast', async () => {
   await page.close();
 });
 
+// ---------- 6. Automated accessibility audit (axe-core, WCAG 2.0/2.1/2.2 A and AA rules)
+const axeRun = async (path, viewport, label) => {
+  const page = await newPage(browser, viewport);
+  await open(page, server.url + path);
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  await page.close();
+  const known = JSON.parse(await readFile(join(root, 'tests', 'known-axe-issues.json'), 'utf8')).issues;
+  const isKnown = (v) => v.nodes.every((n) => known.some((k) => k.id === v.id && n.target.join(' ') === k.selector));
+  const severe = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  const bad = severe.filter((v) => !isKnown(v));
+  const knownHit = severe.filter(isKnown);
+  const minor = r.violations.filter((v) => !severe.includes(v));
+  const fmt = (vs) => vs.map((v) => `${v.id} (${v.impact}, ${v.nodes.length} node${v.nodes.length > 1 ? 's' : ''})`).join(', ');
+  bad.length ? fail(`axe ${label}: new serious/critical violations`, fmt(bad)) : pass(`axe ${label}: no new serious/critical violations`, `${r.passes.length} rules passed`);
+  if (knownHit.length) warn(`axe ${label}: known pre-existing issue (tests/known-axe-issues.json)`, fmt(knownHit));
+  if (minor.length) warn(`axe ${label}: minor/moderate violations`, fmt(minor));
+};
+await section('axe landing desktop', () => axeRun('/', VIEWPORTS.desktop, 'landing @1440'));
+await section('axe landing mobile', () => axeRun('/', VIEWPORTS.mobile, 'landing @390'));
+
+// ---------- 7. Placeholder routes (Next.js only): honest placeholder states, no fake functionality
+if (TARGET === 'next') {
+  await section('routes', async () => {
+    const src = await readFile(join(root, 'lib', 'routes.ts'), 'utf8');
+    const placeholders = [...src.matchAll(/href: '([^']+)'[^}]*status: 'placeholder'/g)].map((m) => m[1]);
+    placeholders.length >= 11 ? pass('route registry lists the planned areas', `${placeholders.length} placeholder routes`) : fail('route registry', placeholders.join(', '));
+    const problems = [];
+    for (const p of placeholders) {
+      const res = await fetch(server.url + p);
+      const html = await res.text();
+      if (res.status !== 200) problems.push(`${p}: HTTP ${res.status}`);
+      if (!/<h1[^>]*>/.test(html)) problems.push(`${p}: no h1`);
+      if (!html.includes('Placeholder: not available yet')) problems.push(`${p}: no placeholder notice`);
+      if (/<form|<input|type="password"/i.test(html)) problems.push(`${p}: contains a form or input`);
+      if (!/<meta name="robots" content="noindex, nofollow"/.test(html)) problems.push(`${p}: not marked noindex`);
+    }
+    problems.length ? fail('placeholder routes', problems.join(' | ')) : pass('every placeholder route: 200, h1, visible placeholder notice, no forms/inputs, noindex');
+    const nf = await fetch(server.url + '/this-route-does-not-exist');
+    nf.status === 404 ? pass('unknown route returns 404') : fail('unknown route status', String(nf.status));
+    const home = await (await fetch(server.url)).text();
+    /href="\/(sign-in|sign-up|dashboard|onboarding|profile|discover|capability|ventures|community|inbox|guild)"/.test(home)
+      ? fail('landing page links to placeholder routes (links must stay as approved in Phase 0)')
+      : pass('landing page links unchanged: no links to unfinished routes');
+  });
+  await section('axe placeholder', () => axeRun('/dashboard', VIEWPORTS.desktop, '/dashboard @1440'));
+  await section('axe placeholder mobile', () => axeRun('/sign-in', VIEWPORTS.mobile, '/sign-in @390'));
+}
+
 await browser.close(); server.stop();
+console.log(`Target: ${TARGET} (${server.url})\n`);
 for (const [s, n, d] of results) console.log(`${s.padEnd(5)} ${n}${d ? '  ' + d : ''}`);
 console.log(`\n${results.filter((r) => r[0] === 'PASS').length} passed, ${failures} failed, ${warnings} warnings`);
 process.exit(failures ? 1 : 0);

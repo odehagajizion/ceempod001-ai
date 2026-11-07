@@ -1,0 +1,27 @@
+/* Ceempod design tokens on :root, for new components (CSS Modules).
+   Values mirror the tokens the landing page defines on .lp in styles/landing.css.
+   The landing CSS is intentionally left unchanged in Phase 1; consolidating the two is Phase 2 work. */
+:root {
+  --cp-indigo: #4338E8;
+  --cp-indigo-dark: #3328CB;
+  --cp-navy: #10152D;
+  --cp-soft: #F5F6FF;
+  --cp-amber: #FFB020;
+  --cp-slate: #64748B;
+  --cp-ink-2: #4B5870;
+  --cp-line: #E5E7EB;
+  --cp-tint: #ECEDFE;
+  --cp-tint-2: #D9DBFB;
+  --cp-amber-tint: #FFF6E0;
+  --cp-amber-text: #8A5A00;
+
+  --cp-font-body: 'Inter', system-ui, sans-serif;
+  --cp-font-display: 'Plus Jakarta Sans', 'Inter', sans-serif;
+
+  --cp-radius-sm: 10px;
+  --cp-radius-md: 12px;
+  --cp-radius-lg: 20px;
+}
+
+/* The approved design sets body{margin:0} (Phase 0, F-16). landing.css also sets it. */
+body { margin: 0; }

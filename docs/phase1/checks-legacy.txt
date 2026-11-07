@@ -1,0 +1,46 @@
+Target: legacy (http://localhost:3102)
+
+PASS  layout @320px  scrollWidth 320
+PASS  layout @360px  scrollWidth 360
+PASS  layout @375px  scrollWidth 375
+PASS  layout @390px  scrollWidth 390
+PASS  layout @599px  scrollWidth 599
+PASS  layout @600px  scrollWidth 600
+PASS  layout @768px  scrollWidth 768
+PASS  layout @1023px  scrollWidth 1023
+PASS  layout @1024px  scrollWidth 1024
+PASS  layout @1280px  scrollWidth 1280
+PASS  layout @1440px  scrollWidth 1440
+PASS  layout @1920px  scrollWidth 1920
+PASS  page is flush with the viewport edges, body margin 0 (F-16)
+PASS  html lang
+PASS  document title  Ceempod — Learn. Build. Launch. Together.
+PASS  viewport meta
+PASS  exactly one h1
+PASS  exactly one <main> landmark (F-04)
+PASS  no duplicate ids (F-03)
+PASS  skip link target exists (F-04)
+PASS  skip link is first focusable element
+PASS  all links/buttons have an accessible name
+PASS  svg[role=img] all labelled
+PASS  every <details> has a <summary>
+PASS  every <img> has alt (none present)
+WARN  skipped heading levels  h2->h4, h2->h4, h2->h4, h2->h4
+PASS  aria-controls target exists
+PASS  skip link works with keyboard
+PASS  no new dead anchors  8 known placeholders
+PASS  no bare href="#"
+PASS  no external links (other than fonts)
+INFO  known placeholder links (F-06, not changed in Phase 0)  cookies, guidelines, help, idea, opportunities, privacy, signin, terms
+PASS  menu closed by default on mobile
+PASS  menu button opens the navigation (F-05)
+PASS  open menu fits the viewport
+PASS  Escape closes menu and returns focus to button
+PASS  choosing a link closes the menu
+PASS  resizing to desktop resets menu; desktop shows inline nav
+PASS  button text contrast meets AA (F-01)
+PASS  all 378 visible text nodes meet AA
+FAIL  axe landing @1440: new serious/critical violations  aria-prohibited-attr (serious, 1 node)
+FAIL  axe landing @390: new serious/critical violations  aria-prohibited-attr (serious, 1 node)
+
+38 passed, 2 failed, 1 warnings
