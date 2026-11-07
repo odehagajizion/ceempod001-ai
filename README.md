@@ -5,7 +5,7 @@ Next.js (App Router), React and TypeScript.
 
 ## Project status
 
-**Phase 1 (Next.js foundation) and its approved cleanup are complete on branch `phase-1/nextjs` (uncommitted) and awaiting approval. Phase 2 has not started.**
+**Phase 1 (Next.js foundation) is complete, reviewed, merged into `main` and closed. Phase 2 has not started and needs approval.**
 
 | Item | Status |
 |---|---|
@@ -69,7 +69,7 @@ docs/                    phase0/ and phase1/ evidence
 
 ## Git
 - `baseline-original` tag: the page exactly as first exported (before Phase 0).
-- `main`: end of Phase 0. `phase-1/nextjs`: this phase.
+- `main`: the platform (Phase 1 merged). `phase-1/nextjs`: the Phase 1 branch. Remote: `origin` = github.com/odehagajizion/ceempod001-ai (private).
 - Line endings are normalised by `.gitattributes`.
 
 ## Notes

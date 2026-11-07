@@ -1,9 +1,9 @@
 # Phase 1 Implementation Report: Migration to Next.js, React and TypeScript
 
-**Date:** 7 November 2026 (final, after the Phase 1 cleanup)
-**Repository:** `ceempod-landing-phase0/ceempod-landing` (local Git repository, **no remote**)
-**Branch:** `phase-1/nextjs`, created from `main` at `2bd62f7` (end of Phase 0). **Nothing has been committed yet.** All Phase 1 changes are in the working tree, waiting for your review.
-**Status:** Phase 1 and the approved cleanup are complete. **Phase 2 has not started.** Supabase was not connected, nothing was deployed, and no packages were added or upgraded during the cleanup.
+**Date:** 7 November 2026 (final; corrected after the Phase 1 review)
+**Repository:** private GitHub repository `odehagajizion/ceempod001-ai` (local clone: `ceempod-landing-phase0/ceempod-landing`)
+**Branch:** `phase-1/nextjs` (Phase 1 commit `73d92ee`), created from Phase 0 at `2bd62f7` and **merged into `main`** after review (section 12).
+**Status:** **Phase 1 is closed.** The work is reviewed, merged and backed up on GitHub. **Phase 2 has not started.** Supabase was not connected, nothing was deployed, and no packages were added or upgraded during the cleanup or review.
 
 Labels used in this report:
 - **[TESTED]** implemented and verified by a command or test; the output is quoted here or saved in `docs/phase1/`.
@@ -22,7 +22,8 @@ Labels used in this report:
 | Automated checks | **47 passed, 0 failed, 0 warnings** [TESTED] |
 | 11 application routes | **[PLACEHOLDER]** only: no auth, no data, no forms |
 | Supabase, auth, database, deployment, Pod Engine, AI, CI | **Not started** |
-| Committed / backed up | **No.** Uncommitted, local only (see risk R1) |
+| Committed / backed up | **Yes.** Committed, pushed to GitHub and merged into `main` (section 12) |
+| Independent review | **Done.** Fresh clone from GitHub passes everything; DOM identical except the 26 approved changes (section 12) |
 
 ---
 
@@ -33,7 +34,7 @@ Labels used in this report:
 | Git status and commits | `main` was clean, with 7 commits from `0bd402b Baseline` to `2bd62f7 fix(F-06)`, plus tag `baseline-original`. |
 | Phase 0 changes present | **Yes**, all present: F-01, F-02, F-03, F-04, F-05, F-16, the 4 approved repoints, tests and Linux baselines. |
 | Original usable as visual reference | **Yes.** Kept unchanged in `legacy/static-landing/` (moved with `git mv`, so its history is kept). Run it with `npm run legacy`. `git diff -- legacy` is empty apart from the move. |
-| Unresolved: two copies of the project | The GitHub repository (`odehagajizion/ceempod001-ai`) has **neither** Phase 0 nor Phase 1. It has only the original export, plus a separate F-01 fix on its branch `fix/button-colours`. See risk R1. |
+| Two copies of the project (**resolved**) | At inspection, the GitHub repository (`odehagajizion/ceempod001-ai`) had neither phase, only the original export (byte-identical to tag `baseline-original`). It was resolved without a force-push: the GitHub history was merged in with strategy "ours" (`3057215`), then `main`, `phase-1/nextjs` and `baseline-original` were pushed. The unpushed local branch `fix/button-colours` in the old `ceempod-landing` folder is superseded by Phase 0's F-01 fix and was not pushed. |
 
 ## 1. Architecture and framework versions
 
@@ -46,7 +47,7 @@ Labels used in this report:
 | Node.js (tested) | 24.21.0 | Next.js 16 requires Node 20.9 or later |
 
 How it works:
-- **All 13 routes are prerendered as static HTML** at build time. There is no server-side data, API route or proxy.
+- **All 12 routes (`/` plus 11 placeholders) are prerendered as static HTML** at build time, together with Next.js's built-in `_not-found` and `_global-error` pages (14 static pages in total). There is no server-side data, API route or proxy.
 - The landing page is made of **React Server Components**. Only the header is a Client Component, because the mobile menu needs state. The FAQ uses native `<details>`, so it works without JavaScript.
 - **Styling:** the Phase 0 stylesheet lives in `styles/landing.css`, scoped under `.lp` and loaded only by the `(marketing)` layout. Its only change since Phase 0 is the approved heading fix (section A1). New UI uses **CSS Modules** with `:root` tokens from `styles/tokens.css`.
 - **Fonts:** the same Google Fonts request as Phase 0 (see B1).
@@ -294,7 +295,7 @@ Windows 11, Node 24.21.0, Chromium via Playwright 1.63.0.
 |---|---|---|
 | TypeScript | `npm run typecheck` | **[TESTED]** 0 errors |
 | Lint | `npm run lint` | **[TESTED]** 0 errors, 0 warnings |
-| Production build | `npm run build` | **[TESTED]** Compiled; 14/14 static pages (13 routes + built-in not-found) |
+| Production build | `npm run build` | **[TESTED]** Compiled; 14/14 static pages (12 routes + built-in `_not-found` and `_global-error`) |
 | Dev server | `npm run dev` | **[TESTED]** Ready on 127.0.0.1:3000; no console errors or hydration warnings |
 | Checks (layout at 12 widths, structure, keyboard, links, assets, menu, contrast, axe, routes) | `npm run test:checks` | **[TESTED]** **47 passed, 0 failed, 0 warnings** (`docs/phase1/checks-next.txt`) |
 | axe-core (WCAG 2.0/2.1/2.2 A+AA) | part of the checks | **[TESTED]** 0 violations of any severity on `/` at 1440 and 390 px, `/dashboard` and `/sign-in` |
@@ -329,7 +330,7 @@ Conclusion: in Chromium on Windows, the Next.js page is pixel-identical to the P
 
 | # | Risk | Impact | Mitigation |
 |---|---|---|---|
-| R1 | **All Phase 0 and Phase 1 work is uncommitted (Phase 1) and exists only on this computer** (no remote). The GitHub repository has neither, and has a conflicting F-01 commit. | Loss of all work if the disk fails; confusion over which repository is the platform | **Decide now:** commit Phase 1, then push this repository to GitHub as the platform repository, or merge its history into the GitHub one. Nothing has been pushed. |
+| R1 | ~~Work existed only on one computer~~ **Resolved.** Phase 0 and Phase 1 are on GitHub (private), merged into `main`. | n/a | Remaining housekeeping: the old local `ceempod-landing` folder (with the superseded `fix/button-colours` branch) is redundant and can be deleted by you. |
 | R2 | `(app)` routes are publicly reachable | None today (empty); serious once real data exists | Auth guard is the first task of Phase 3 |
 | R3 | Untested in Safari/WebKit and Firefox | Mobile menu or SVG rendering issues on iPhones would go unnoticed | B3, with approval for browser downloads |
 | R4 | Google Fonts privacy exposure | Legal and privacy issue before launch | Self-host in Phase 2 (B1) |
@@ -341,7 +342,7 @@ Conclusion: in Chromium on Windows, the Next.js page is pixel-identical to the P
 ## 11. Recommended next steps for Phase 2 (design system) [RECOMMENDATION]
 
 Requires your approval:
-1. Resolve R1: commit and push.
+1. ~~Resolve R1: commit and push.~~ Done.
 2. Merge the tokens into `styles/tokens.css`, protected by the byte-identical visual test.
 3. Extract shared components (`Button`, `Card`, `Section`, `Eyebrow`, `Badge`, `Avatar`, `Accordion`, form primitives for Phase 3), typed and accessible.
 4. Self-host the fonts with `next/font` and re-baseline once, as a reviewed visual change.
@@ -350,3 +351,22 @@ Requires your approval:
 7. Add a project section to `AGENTS.md`.
 
 Not to be started without separate approval: Supabase (new account and project), auth, database tables or migrations, Vercel deployment, the Pod Engine and AI features.
+
+## 12. Phase 1 review and closure
+
+**Review (7 November 2026), carried out on the PR branch `phase-1/nextjs` at `73d92ee`:**
+
+| Check | Result |
+|---|---|
+| **Fresh clone from GitHub + clean `npm ci`** (reproducibility, independent of this computer) | Typecheck passes, including **before** the first build (the gitignored `next-env.d.ts` is not needed). Lint clean. Build: 14/14 static pages. Checks: **47 passed, 0 failed, 0 warnings.** Visual: **5/5 byte-identical** to the committed baselines. Working tree clean afterwards. |
+| **Element-by-element DOM comparison** with the Phase 0 page (covers what screenshots cannot see: closed FAQ answers, link targets, `aria-label`s) | 1,297 elements on each page. **Only 26 differ, all approved:** 25 headings `h4`→`h3`, and `role="img"` added to the "Pod members" row. All text, links and attributes are otherwise identical. |
+| **Code review** of the 42 hand-written files (about 1,100 lines) | No defects. No `dangerouslySetInnerHTML`, `eval` or environment variables; event listeners are cleaned up; placeholders contain no forms or fake functionality. |
+| **Report accuracy** | Corrected in this revision: stale "uncommitted / no remote" status, and the route count (12 routes, not 13; 14 static pages include Next.js's `_not-found` and `_global-error`). |
+
+**Minor notes, carried into Phase 2** (no action needed for Phase 1):
+- `app/not-found.tsx` imports the `(auth)` group's stylesheet; give it its own module.
+- Placeholder pages inherit the landing page's Open Graph title (they are `noindex`, so the effect is small); set per-page Open Graph metadata.
+
+**Merge:** `phase-1/nextjs` was merged into `main` with a normal merge commit (no force-push) and pushed to GitHub.
+
+**Phase 1 is formally closed.** Phase 2 requires your separate approval; see section 11.
