@@ -1,0 +1,25 @@
+.page {
+  min-height: 100vh;
+  background: var(--cp-soft);
+  color: var(--cp-navy);
+  font: 400 16px/1.6 var(--cp-font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+.head {
+  padding: 18px 32px;
+}
+
+.logo { display: inline-block; }
+.logo svg { display: block; height: 34px; width: auto; }
+
+.main {
+  display: flex;
+  justify-content: center;
+  padding: 48px 20px 80px;
+}
+
+.page :focus-visible {
+  outline: 3px solid var(--cp-indigo);
+  outline-offset: 3px;
+}

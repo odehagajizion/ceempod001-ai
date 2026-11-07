@@ -1,0 +1,8 @@
+Target: next
+ok       desktop-1440.png  (byte-identical)
+ok       tablet-768.png  (byte-identical)
+ok       mobile-390.png  (byte-identical)
+ok       tablet-768-menu-open.png  (byte-identical)
+ok       mobile-390-menu-open.png  (byte-identical)
+
+Visual regression: all screenshots match.

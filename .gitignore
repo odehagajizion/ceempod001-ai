@@ -1,5 +1,13 @@
 node_modules/
 .env
 .env.*
+!.env.example
 .DS_Store
 tests/screenshots/_actual/
+tests/screenshots/_diff/
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo

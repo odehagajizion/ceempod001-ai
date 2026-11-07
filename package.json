@@ -1,19 +1,37 @@
 {
-  "name": "ceempod-landing",
-  "version": "1.0.0",
+  "name": "ceempod",
+  "version": "0.1.0",
   "private": true,
-  "description": "Ceempod landing page: static HTML and CSS, no build step.",
+  "description": "Ceempod platform: public marketing site and (future) authenticated application. Next.js App Router, React, TypeScript.",
   "type": "module",
   "scripts": {
-    "dev": "node server.mjs",
-    "start": "node server.mjs",
+    "dev": "next dev -H 127.0.0.1 -p 3000",
+    "build": "next build",
+    "start": "next start -H 127.0.0.1 -p 3000",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "legacy": "node legacy/static-landing/server.mjs",
     "test": "npm run test:checks && npm run test:visual",
     "test:checks": "node tests/checks.mjs",
     "test:visual": "node tests/visual.mjs",
     "test:visual:update": "node tests/visual.mjs --update"
   },
-  "devDependencies": {
-    "playwright": "1.63.0"
+  "dependencies": {
+    "next": "16.4.5",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
-  "engines": { "node": ">=18" }
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@types/node": "^22",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "^19",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.4.5",
+    "pixelmatch": "7.0.0",
+    "playwright": "1.63.0",
+    "pngjs": "7.0.0",
+    "typescript": "5.9.3"
+  },
+  "engines": { "node": ">=20.9" }
 }

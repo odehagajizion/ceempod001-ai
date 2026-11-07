@@ -1,0 +1,2 @@
+desktop: fonts loaded legacy=[Inter/Plus Jakarta Sans] next=[Inter/Plus Jakarta Sans], 1440x18557, differing pixels: 0
+mobile: fonts loaded legacy=[Inter/Plus Jakarta Sans] next=[Inter/Plus Jakarta Sans], 390x27817, differing pixels: 0
