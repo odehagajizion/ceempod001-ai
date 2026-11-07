@@ -1,11 +1,14 @@
 /* Ceempod landing page — shared design system styles
    Responsive: desktop (default), tablet (600-1023px), mobile (<=599px) via media queries; rule order matches the approved design */
+/* Fix F-16: the approved design sets body{margin:0}; it was dropped when the canvas was exported */
+body{margin:0}
 .lp{--indigo:#4338E8;--indigo-d:#3328CB;--navy:#10152D;--soft:#F5F6FF;--amber:#FFB020;--slate:#64748B;--ink2:#4B5870;--line:#E5E7EB;--tint:#ECEDFE;--tint2:#D9DBFB;
   display:block;width:100%;font-family:'Inter',system-ui,sans-serif;font-size:17px;line-height:1.6;color:var(--navy);background:#fff;-webkit-font-smoothing:antialiased;overflow-x:clip}
 .lp *,.lp *::before,.lp *::after{box-sizing:border-box}
 .lp h1,.lp h2,.lp h3,.lp h4,.lp p,.lp figure,.lp ul,.lp ol{margin:0;padding:0}
 .lp ul,.lp ol{list-style:none}
-.lp a{color:inherit;text-decoration:none}
+/* :where() keeps this at zero specificity so component colours such as .btn-primary can win (fix F-01) */
+.lp :where(a){color:inherit;text-decoration:none}
 .lp h1,.lp h2,.lp h3,.lp h4{font-family:'Plus Jakarta Sans','Inter',sans-serif;color:var(--navy)}
 .lp h1{font-size:68px;line-height:1.04;font-weight:800;letter-spacing:-.035em}
 .lp h2{font-size:46px;line-height:1.1;font-weight:700;letter-spacing:-.028em}
@@ -23,6 +26,9 @@
 }
 .lp :focus-visible{outline:3px solid var(--indigo);outline-offset:3px;border-radius:10px}
 .lp .on-ind :focus-visible{outline-color:#fff}
+.lp main:focus{outline:none}
+.skip-link{position:absolute;left:16px;top:-100px;z-index:100;background:var(--indigo);color:#fff;padding:12px 18px;border-radius:10px;font:600 15px/1.2 'Inter',sans-serif}
+.skip-link:focus{top:12px}
 .wrap{width:100%;max-width:1280px;margin:0 auto;padding:0 40px}
 @media (max-width:599px){
   .lp .wrap{padding:0 20px}
@@ -473,3 +479,13 @@
 .venn .vt{font:700 20px 'Plus Jakarta Sans',sans-serif;fill:#10152D}
 .venn .vs{font:500 13.5px 'Inter',sans-serif;fill:#4B5870}
 .venn .vc{font:700 13.5px 'Inter',sans-serif;fill:#10152D}
+
+/* Phase 0: tablet/mobile navigation panel (toggled by js/nav.js) */
+@media (max-width:1023px){
+  .lp .nav-links.is-open{display:flex;flex-direction:column;gap:0;position:absolute;top:100%;left:0;right:0;margin:0;padding:6px 40px 14px;background:#fff;border-bottom:1px solid var(--line);box-shadow:0 14px 28px rgba(16,21,45,.08)}
+  .lp .nav-links.is-open a{padding:14px 0;font-size:16px;font-weight:600;border-bottom:1px solid var(--line)}
+  .lp .nav-links.is-open a:last-child{border-bottom:0}
+}
+@media (max-width:599px){
+  .lp .nav-links.is-open{padding:4px 20px 12px}
+}
