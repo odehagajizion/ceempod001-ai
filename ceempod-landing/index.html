@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ceempod — Learn. Build. Launch. Together.</title>
+<meta name="description" content="Ceempod is a project-based learning and venture-building community where learners form pods, build real projects and launch together.">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<div class="lp" id="top">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"></path></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"></path></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"></path></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"></path></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2z"></path><path d="M4 21a2 2 0 0 1 2-2h14"></path></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"></path><path d="M3 13l9 5 9-5"></path></symbol>
+<symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M15.5 8.5l-2 5-5 2 2-5z"></path></symbol>
+<symbol id="i-grad" viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5z"></path><path d="M6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5"></path></symbol>
+<symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"></path></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"></path></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"></path><path d="M14 3v5h5"></path></symbol>
+<symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.2"></circle></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"></path></symbol>
+<symbol id="p-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"></path></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M9 3v4M15 3v4"></path></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M4 17l6-6 4 4 6-7M15 8h5v5"></path></symbol>
+<symbol id="i-award" viewBox="0 0 24 24"><circle cx="12" cy="9" r="5.5"></circle><path d="M8.5 14l-1.5 7 5-2.5 5 2.5-1.5-7"></path></symbol>
+<symbol id="i-brief" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"></rect><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"></path></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"></circle><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"></path><circle cx="17" cy="9" r="2.6"></circle><path d="M17 14c2.8 0 5 2.2 5 5"></path></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"></path></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z"></path></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M11 3l1.8 5.2L18 10l-5.2 1.8L11 17l-1.8-5.2L4 10l5.2-1.8z"></path><path d="M19 16v4M17 18h4"></path></symbol>
+<symbol id="podring" viewBox="-90 -90 180 180"><circle r="70" fill="none" stroke="#C9CDF8" stroke-width="1.5"></circle><circle cx="0" cy="-70" r="11" fill="#4338E8"></circle><circle cx="54.7" cy="-43.6" r="11" fill="#4338E8"></circle><circle cx="68.2" cy="15.6" r="11" fill="#4338E8"></circle><circle cx="30.4" cy="63.1" r="11" fill="#4338E8"></circle><circle cx="-30.4" cy="63.1" r="11" fill="#4338E8"></circle><circle cx="-68.2" cy="15.6" r="11" fill="#4338E8"></circle><circle cx="-54.7" cy="-43.6" r="11" fill="#4338E8"></circle><circle r="14" fill="#FFB020"></circle></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></symbol>
+</svg>
+
+<header class="nav" id="nav">
+  <div class="wrap nav-in">
+    <a class="logo" href="#top" aria-label="Ceempod home">
+      <svg viewBox="0 0 280 64" role="img" aria-label="Ceempod"><circle cx="47.56" cy="16.44" r="5.2" fill="#4338E8"></circle><circle cx="32.00" cy="10.00" r="5.2" fill="#4338E8"></circle><circle cx="16.44" cy="16.44" r="5.2" fill="#4338E8"></circle><circle cx="10.00" cy="32.00" r="5.2" fill="#4338E8"></circle><circle cx="16.44" cy="47.56" r="5.2" fill="#4338E8"></circle><circle cx="32.00" cy="54.00" r="5.2" fill="#4338E8"></circle><circle cx="47.56" cy="47.56" r="5.2" fill="#4338E8"></circle><circle cx="32" cy="32" r="7.6" fill="#FFB020"></circle><text x="76" y="44" font-family="Inter, Arial, sans-serif" font-weight="700" font-size="40" letter-spacing="-1.2" fill="#0B1020">ceem<tspan fill="#4338E8">pod</tspan></text></svg>
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#how">How It Works</a>
+      <a href="#ecosystem">Explore the Ecosystem</a>
+      <a href="#members">For Members</a>
+      <a href="#community">Community</a>
+      <a href="#about">About</a>
+    </nav>
+    <div class="nav-actions">
+      <a class="nav-signin" href="#signin">Sign In</a>
+      <a class="btn btn-primary btn-sm" href="#start">Get Started</a>
+      <button class="nav-menu" type="button" aria-label="Open menu"><svg class="ico" aria-hidden="true"><use href="#i-menu"></use></svg></button>
+    </div>
+  </div>
+</header>
+
+<section class="hero" id="top">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <span class="eyebrow">Learn · Collaborate · Build · Grow</span>
+      <h1>Turn what you want to learn into <span class="ind">what you can build.</span></h1>
+      <p class="lead">Ceempod brings people together to develop skills, collaborate on meaningful projects, and build real-world experience—whether you're starting with skills or an idea.</p>
+      <p class="p">You don't need to know everything before you begin. Find your learning path, work with complementary people, contribute to real projects, and build evidence of what you can do.</p>
+      <div class="btn-row">
+        <a class="btn btn-primary" href="#start">Get Started <svg class="ico" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+        <a class="btn btn-secondary" href="#how">Explore How It Works</a>
+      </div>
+      <p class="micro">Start with what you know. Grow through what you do.</p>
+    </div>
+
+    <figure class="hv" aria-label="Illustration: a pod of people with complementary skills working around one shared project">
+      <div class="hv-box">
+        <svg class="hv-svg" viewBox="0 0 560 560" aria-hidden="true">
+          <circle cx="280" cy="280" r="186" fill="#F5F6FF"></circle>
+          <circle cx="280" cy="280" r="215" fill="none" stroke="#DCDFFB" stroke-width="2"></circle>
+          <circle cx="280" cy="280" r="215" fill="none" stroke="#4338E8" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="386 965" transform="rotate(-90 280 280)"></circle>
+          <g transform="translate(280 65)"><circle r="33" fill="#fff" stroke="#FFB020" stroke-width="3"></circle><circle r="26" fill="#4338E8"></circle><circle cy="-6" r="5.5" fill="#fff"></circle><path d="M-9 11a9 8 0 0 1 18 0z" fill="#fff"></path></g>
+          <g transform="translate(448.1 146)"><circle r="26" fill="#4338E8"></circle><circle cy="-6" r="5.5" fill="#fff"></circle><path d="M-9 11a9 8 0 0 1 18 0z" fill="#fff"></path></g>
+          <g transform="translate(489.6 327.8)"><circle r="26" fill="#4338E8"></circle><circle cy="-6" r="5.5" fill="#fff"></circle><path d="M-9 11a9 8 0 0 1 18 0z" fill="#fff"></path></g>
+          <g transform="translate(373.3 473.7)"><circle r="26" fill="#4338E8"></circle><circle cy="-6" r="5.5" fill="#fff"></circle><path d="M-9 11a9 8 0 0 1 18 0z" fill="#fff"></path></g>
+          <g transform="translate(186.7 473.7)"><circle r="26" fill="#4338E8"></circle><circle cy="-6" r="5.5" fill="#fff"></circle><path d="M-9 11a9 8 0 0 1 18 0z" fill="#fff"></path></g>
+          <g transform="translate(70.4 327.8)"><circle r="26" fill="#4338E8"></circle><circle cy="-6" r="5.5" fill="#fff"></circle><path d="M-9 11a9 8 0 0 1 18 0z" fill="#fff"></path></g>
+          <g transform="translate(111.9 146)"><circle r="26" fill="#4338E8"></circle><circle cy="-6" r="5.5" fill="#fff"></circle><path d="M-9 11a9 8 0 0 1 18 0z" fill="#fff"></path></g>
+          <text class="hv-lbl" x="280" y="118" text-anchor="middle">You</text>
+          <text class="hv-lbl" x="448" y="198" text-anchor="middle">Research</text>
+          <text class="hv-lbl" x="490" y="380" text-anchor="middle">Design</text>
+          <text class="hv-lbl" x="373" y="526" text-anchor="middle">Front-end</text>
+          <text class="hv-lbl" x="187" y="526" text-anchor="middle">Data</text>
+          <text class="hv-lbl" x="70" y="380" text-anchor="middle">Writing</text>
+          <text class="hv-lbl" x="112" y="198" text-anchor="middle">Strategy</text>
+        </svg>
+        <div class="mock hv-card">
+          <div class="mock-h"><span class="dot"></span>Project overview</div>
+          <div class="mock-b">
+            <div class="mock-t">Your project</div>
+            <div class="task"><span class="st d"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>Research the problem</div>
+            <div class="task"><span class="st p"></span>Review a prototype</div>
+            <div class="task hide-m"><span class="st"></span>Organise project info</div>
+            <div class="ms"><svg class="ico" aria-hidden="true"><use href="#i-flag"></use></svg>Next milestone · Prototype review</div>
+          </div>
+        </div>
+      </div>
+      <figcaption class="illus">Illustrative preview of the Ceempod experience</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec soft" id="problem">
+  <div class="wrap">
+    <div class="split s57 top">
+      <div class="col">
+        <span class="eyebrow">The gap between learning and doing</span>
+        <h2>You can learn a skill. But where do you go to use it?</h2>
+        <p class="p">Learning is everywhere. Opportunities to apply what you've learned are not always easy to find.</p>
+        <div class="gapviz" aria-hidden="true"><span class="gv-node">Learning</span><span class="gv-gap"><i></i><b>?</b><i></i></span><span class="gv-node gv-do">Doing</span></div>
+      </div>
+      <div>
+        <p class="lbl">You might be:</p>
+        <ul class="pains">
+          <li class="pain"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-book"></use></svg></span><p>Learning a new skill but struggling to gain practical experience.</p></li>
+          <li class="pain"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-layers"></use></svg></span><p>Interested in building something but missing the people or capabilities to make it happen.</p></li>
+          <li class="pain"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-compass"></use></svg></span><p>A beginner who wants to contribute but doesn't know where to start.</p></li>
+          <li class="pain"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-grad"></use></svg></span><p>A graduate trying to move beyond certificates and demonstrate what you can actually do.</p></li>
+          <li class="pain"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-bulb"></use></svg></span><p>A founder with an idea who needs complementary people to bring it to life.</p></li>
+        </ul>
+      </div>
+    </div>
+    <div class="bridge">
+      <div class="col" style="gap:16px">
+        <p class="p">The missing piece isn't always another course, another certificate, or another opportunity to apply.</p>
+        <p class="p" style="color:#10152D;font-weight:500">Sometimes, it's the right environment to learn by doing—with people who are growing alongside you.</p>
+      </div>
+      <div class="bridge-big">
+        <span>That's where Ceempod comes in.</span>
+        <a class="go" href="#ecosystem" aria-label="Continue to meet Ceempod"><svg class="ico" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="intro">
+  <div class="wrap split">
+    <svg class="venn" viewBox="0 0 520 470" role="img" aria-label="Ceempod connects people, learning and meaningful work">
+      <circle cx="260" cy="170" r="130" fill="#4338E8" fill-opacity=".10" stroke="#4338E8" stroke-opacity=".55" stroke-width="1.5"></circle>
+      <circle cx="175" cy="315" r="130" fill="#4338E8" fill-opacity=".10" stroke="#4338E8" stroke-opacity=".55" stroke-width="1.5"></circle>
+      <circle cx="345" cy="315" r="130" fill="#4338E8" fill-opacity=".10" stroke="#4338E8" stroke-opacity=".55" stroke-width="1.5"></circle>
+      <text class="vt" x="260" y="104" text-anchor="middle">People</text>
+      <text class="vs" x="260" y="126" text-anchor="middle">complementary skills</text>
+      <text class="vt" x="120" y="352" text-anchor="middle">Learning</text>
+      <text class="vs" x="120" y="374" text-anchor="middle">guided practice</text>
+      <text class="vt" x="400" y="352" text-anchor="middle">Meaningful work</text>
+      <text class="vs" x="400" y="374" text-anchor="middle">real projects</text>
+      <circle cx="260" cy="262" r="14" fill="#FFB020"></circle>
+      <text class="vc" x="260" y="296" text-anchor="middle">Ceempod</text>
+    </svg>
+    <div class="col">
+      <span class="eyebrow">Meet Ceempod</span>
+      <h2>An ecosystem where learning meets real-world collaboration.</h2>
+      <p class="lead">Ceempod connects people, learning and meaningful work in one collaborative environment.</p>
+      <p class="p">Discover projects. Identify the skills you want to develop. Find people with complementary capabilities. Work together, learn through practice, and build a record of your contributions.</p>
+      <p class="p">Whether you're developing your first skill, exploring an idea, or contributing to a venture, there's a path to meaningful participation.</p>
+      <div class="btn-row" style="margin-top:8px"><a class="btn btn-primary" href="#start">Find Your Starting Point <svg class="ico" aria-hidden="true"><use href="#i-arrow"></use></svg></a></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec soft" id="how">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Your journey starts here</span>
+      <h2>From where you are to what you can become.</h2>
+    </div>
+    <div class="howgrid">
+      <div class="ringwrap">
+        <svg class="ring" viewBox="0 0 560 440" role="img" aria-label="Seven steps in a cycle around you: Discover, Define, Connect, Learn, Build, Demonstrate, Grow">
+          <g stroke="#D9DCF7" stroke-width="1.5">
+            <line x1="280" y1="220" x2="280" y2="70"></line><line x1="280" y1="220" x2="397.3" y2="126.5"></line><line x1="280" y1="220" x2="426.2" y2="253.4"></line><line x1="280" y1="220" x2="345.1" y2="355.1"></line><line x1="280" y1="220" x2="214.9" y2="355.1"></line><line x1="280" y1="220" x2="133.8" y2="253.4"></line><line x1="280" y1="220" x2="162.7" y2="126.5"></line>
+          </g>
+          <circle cx="280" cy="220" r="150" fill="none" stroke="#C9CDF8" stroke-width="2"></circle>
+          <circle cx="280" cy="220" r="34" fill="#FFB020"></circle>
+          <text class="rg-you" x="280" y="226" text-anchor="middle">You</text>
+          <g class="rg-nodes">
+            <circle cx="280" cy="70" r="24" fill="#4338E8"></circle><text class="rg-n" x="280" y="76" text-anchor="middle">1</text>
+            <circle cx="397.3" cy="126.5" r="24" fill="#4338E8"></circle><text class="rg-n" x="397.3" y="132.5" text-anchor="middle">2</text>
+            <circle cx="426.2" cy="253.4" r="24" fill="#4338E8"></circle><text class="rg-n" x="426.2" y="259.4" text-anchor="middle">3</text>
+            <circle cx="345.1" cy="355.1" r="24" fill="#4338E8"></circle><text class="rg-n" x="345.1" y="361.1" text-anchor="middle">4</text>
+            <circle cx="214.9" cy="355.1" r="24" fill="#4338E8"></circle><text class="rg-n" x="214.9" y="361.1" text-anchor="middle">5</text>
+            <circle cx="133.8" cy="253.4" r="24" fill="#4338E8"></circle><text class="rg-n" x="133.8" y="259.4" text-anchor="middle">6</text>
+            <circle cx="162.7" cy="126.5" r="24" fill="#4338E8"></circle><text class="rg-n" x="162.7" y="132.5" text-anchor="middle">7</text>
+          </g>
+          <text class="rg-lbl" x="280" y="32" text-anchor="middle">Discover</text>
+          <text class="rg-lbl" x="432" y="132" text-anchor="start">Define</text>
+          <text class="rg-lbl" x="461" y="259" text-anchor="start">Connect</text>
+          <text class="rg-lbl" x="345" y="402" text-anchor="middle">Learn</text>
+          <text class="rg-lbl" x="215" y="402" text-anchor="middle">Build</text>
+          <text class="rg-lbl" x="99" y="259" text-anchor="end">Demonstrate</text>
+          <text class="rg-lbl" x="128" y="132" text-anchor="end">Grow</text>
+        </svg>
+      </div>
+      <ol class="steps">
+        <li class="step"><span class="n">01</span><div><h4>Discover</h4><p>Start with your interests, goals, current skills and the things you want to explore.</p><p>You don't need a perfect profile or an impressive portfolio. You need a starting point.</p></div></li>
+        <li class="step"><span class="n">02</span><div><h4>Define</h4><p>Explore a venture or project, understand its objectives, and discover where your interests and developing capabilities can contribute.</p><p>Have an idea of your own? Bring it forward and begin shaping it.</p></div></li>
+        <li class="step"><span class="n">03</span><div><h4>Connect</h4><p>Find people with complementary skills, goals and availability.</p><p>Ceempod's intelligent collaboration system can help recommend people and form teams around project needs and learning opportunities.</p></div></li>
+        <li class="step"><span class="n">04</span><div><h4>Learn</h4><p>Understand the skills required for your role. Access guided learning, practical exercises and support that help you prepare for meaningful contributions.</p></div></li>
+        <li class="step"><span class="n">05</span><div><h4>Build</h4><p>Collaborate with your team through tasks, discussions, project check-ins and shared workspaces.</p><p>Turn ideas into tangible progress.</p></div></li>
+        <li class="step"><span class="n">06</span><div><h4>Demonstrate</h4><p>Capture your contributions, work artifacts, feedback and learning progress.</p><p>Build a clearer picture of what you've practiced, what you've contributed and what you've demonstrated.</p></div></li>
+        <li class="step"><span class="n">07</span><div><h4>Grow</h4><p>Use your experience to take on new challenges, deepen your skills, explore opportunities and contribute at greater levels.</p></div></li>
+      </ol>
+    </div>
+    <div class="cta-row"><a class="btn btn-primary" href="#start">Begin Your Journey <svg class="ico" aria-hidden="true"><use href="#i-arrow"></use></svg></a></div>
+  </div>
+</section>
+
+<section class="sec" id="ecosystem">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Two pathways. One ecosystem.</span>
+      <h2>Grow your capabilities. Put them to work.</h2>
+      <p class="lead">Ceempod is built around two connected systems that reinforce one another.</p>
+    </div>
+    <div class="sys">
+      <article class="card sys-card">
+        <span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-book"></use></svg></span>
+        <h3>Capability-Building System</h3>
+        <p class="sys-tag">Develop the skills to contribute.</p>
+        <p class="p">A structured environment for learning through practical participation.</p>
+        <ul class="checks">
+          <li><span class="tick"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>Discover skills relevant to your interests and goals.</li>
+          <li><span class="tick"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>Identify gaps between your current capabilities and project needs.</li>
+          <li><span class="tick"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>Follow guided learning pathways.</li>
+          <li><span class="tick"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>Practice through exercises and real project tasks.</li>
+          <li><span class="tick"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>Receive feedback and build evidence of your progress.</li>
+          <li><span class="tick"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>Develop toward demonstrated competence.</li>
+        </ul>
+        <a class="tlink" href="#capability">Explore Capability Development <svg class="ico" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+        <div class="cbox">
+          <div class="mock">
+            <div class="mock-h"><span class="dot"></span>Learning path<span class="sp"></span><span class="illus">Illustrative concept</span></div>
+            <div class="mock-b">
+              <div class="mock-t">Skill goal: User research</div>
+              <div style="display:flex;flex-direction:column;gap:6px">
+                <div class="bar"><i style="width:60%"></i></div>
+                <div class="note" style="display:flex;justify-content:space-between"><span>Guided pathway</span><span>Step 3 of 5</span></div>
+              </div>
+              <div class="task"><span class="st d"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>Guided activity · Plan an interview</div>
+              <div class="task"><span class="st p"></span>Practice task · Interview a peer</div>
+              <div class="task"><span class="st"></span>Feedback from a collaborator</div>
+              <div class="ms" style="background:#ECEDFE;color:#3328CB"><svg class="ico" aria-hidden="true" style="color:#4338E8"><use href="#i-file"></use></svg>Evidence of contribution · Interview notes</div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <div class="sys-join" aria-hidden="true"><span><svg class="ico" aria-hidden="true"><use href="#i-swap"></use></svg></span></div>
+
+      <article class="card sys-card">
+        <span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-layers"></use></svg></span>
+        <h3>Venture-Building System</h3>
+        <p class="sys-tag">Collaborate to turn ideas into outcomes.</p>
+        <p class="p">An environment for people to work together on projects and ventures.</p>
+        <ul class="checks">
+          <li><span class="tick"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>Discover meaningful projects.</li>
+          <li><span class="tick"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>Shape ideas into defined objectives.</li>
+          <li><span class="tick"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>Form complementary teams.</li>
+          <li><span class="tick"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>Organize tasks and responsibilities.</li>
+          <li><span class="tick"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>Collaborate and track progress.</li>
+          <li><span class="tick"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>Produce work, outcomes and contribution evidence.</li>
+        </ul>
+        <a class="tlink" href="#venture">Explore Venture Building <svg class="ico" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+        <div class="cbox">
+          <div class="mock">
+            <div class="mock-h"><span class="dot"></span>Project overview<span class="sp"></span><span class="illus">Illustrative concept</span></div>
+            <div class="mock-b">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+                <div class="mock-t">Your venture</div>
+                <div class="avs" aria-label="Pod members"><span class="av"><svg aria-hidden="true"><use href="#p-user"></use></svg></span><span class="av a2"><svg aria-hidden="true"><use href="#p-user"></use></svg></span><span class="av a3"><svg aria-hidden="true"><use href="#p-user"></use></svg></span><span class="av a4"><svg aria-hidden="true"><use href="#p-user"></use></svg></span></div>
+              </div>
+              <div class="kb">
+                <div class="kb-col"><div class="kb-t">To do</div><div class="kb-c">Draft interview guide</div></div>
+                <div class="kb-col"><div class="kb-t">In progress</div><div class="kb-c hl">Prototype review</div><div class="kb-c">Research summary</div></div>
+                <div class="kb-col"><div class="kb-t">Done</div><div class="kb-c">Define project goal</div></div>
+              </div>
+              <div class="ms"><svg class="ico" aria-hidden="true"><use href="#i-flag"></use></svg>Milestone · First prototype shared</div>
+            </div>
+          </div>
+        </div>
+      </article>
+    </div>
+    <div class="sysay"><p class="say">Your learning can strengthen your contribution. Your contribution can deepen your learning.</p></div>
+  </div>
+</section>
+
+<section class="sec soft" id="beginner">
+  <div class="wrap split top">
+    <div class="col">
+      <span class="eyebrow">You can start from zero</span>
+      <h2>No experience? You still have a place to begin.</h2>
+      <p class="lead">You don't have to arrive as an expert to become a valuable contributor.</p>
+      <p class="p">Ceempod is designed to help people grow into meaningful participation—not simply reward those who already know how to do everything.</p>
+      <p class="p">Start with an interest. Discover what you need to learn. Practice through guided activities. Take on manageable responsibilities. Grow with feedback and support.</p>
+      <div class="btn-row" style="margin-top:8px"><a class="btn btn-primary" href="#start">Start Where You Are <svg class="ico" aria-hidden="true"><use href="#i-arrow"></use></svg></a></div>
+      <p class="say" style="font-size:16px">You don't have to be ready for everything. You need a place to grow.</p>
+    </div>
+    <div>
+      <p class="lbl">You could begin by:</p>
+      <ul class="path">
+        <li class="pstep"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-compass"></use></svg></span>Researching a problem people experience.</li>
+        <li class="pstep"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-layers"></use></svg></span>Reviewing a prototype and sharing observations.</li>
+        <li class="pstep"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-file"></use></svg></span>Organizing project information.</li>
+        <li class="pstep"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-chat"></use></svg></span>Helping document a team's progress.</li>
+        <li class="pstep"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-target"></use></svg></span>Practicing a new skill through a guided task.</li>
+        <li class="pstep"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-flag"></use></svg></span>Contributing to a small piece of a larger project.</li>
+        <li class="pend">Every meaningful contribution can become a step toward greater capability.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="engine">
+  <div class="wrap split s57">
+    <div class="col">
+      <span class="eyebrow">Better collaboration, intelligently supported</span>
+      <h2>The right people. Complementary capabilities. Shared progress.</h2>
+      <p class="p">Great projects need more than a group of people. They need people whose skills, goals, availability and contributions work together.</p>
+      <p class="p">Ceempod's Intelligent Pod Engine is designed to help recommend and form collaborative teams around project requirements and individual development goals.</p>
+      <p class="lbl" style="margin:8px 0 -4px">It considers:</p>
+      <ul class="considers">
+        <li><span class="tick"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>Existing and developing skills.</li>
+        <li><span class="tick"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>Project needs and objectives.</li>
+        <li><span class="tick"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>Learning goals and interests.</li>
+        <li><span class="tick"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>Availability and workload.</li>
+        <li><span class="tick"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>Complementary capabilities.</li>
+        <li><span class="tick"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>Opportunities for supported participation.</li>
+      </ul>
+      <p class="p" style="margin-top:8px">The aim isn't to place everyone into a team and hope for the best.</p>
+      <p class="p" style="color:#10152D;font-weight:500">It's to help create teams where people can contribute meaningfully, learn from one another and move projects forward.</p>
+      <p class="say">Your potential matters—not just your current skill level.</p>
+      <div class="btn-row" style="margin-top:8px"><a class="btn btn-primary" href="#engine">Discover Intelligent Collaboration <svg class="ico" aria-hidden="true"><use href="#i-arrow"></use></svg></a></div>
+    </div>
+    <div class="mock">
+      <div class="mock-h"><span class="dot"></span>Pod composition<span class="sp"></span><span class="illus">Illustrative concept</span></div>
+      <div class="mock-b" style="gap:14px">
+        <p class="mk">Team coverage</p>
+        <div class="cover"><div class="cov">Research</div><div class="cov">Design</div><div class="cov">Front-end</div><div class="cov open">Data · open</div></div>
+        <p class="mk" style="margin-top:6px">Suggested teammates</p>
+        <div class="rec">
+          <span class="av"><svg aria-hidden="true"><use href="#p-user"></use></svg></span>
+          <div class="rec-b">
+            <div class="rec-t">UX researcher<span class="chip">Complements your skills</span></div>
+            <div class="chips"><span class="chip n">Interviewing</span><span class="chip n">Synthesis</span></div>
+            <div class="rec-m"><span><svg class="ico" aria-hidden="true"><use href="#i-cal"></use></svg>Weekday evenings</span><span><svg class="ico" aria-hidden="true"><use href="#i-target"></use></svg>Fits your goal: User research</span></div>
+          </div>
+        </div>
+        <div class="rec">
+          <span class="av a2"><svg aria-hidden="true"><use href="#p-user"></use></svg></span>
+          <div class="rec-b">
+            <div class="rec-t">Front-end builder<span class="chip a">Learning-goal fit</span></div>
+            <div class="chips"><span class="chip n">HTML &amp; CSS</span><span class="chip n">Prototyping</span></div>
+            <div class="rec-m"><span><svg class="ico" aria-hidden="true"><use href="#i-cal"></use></svg>Weekends</span><span><svg class="ico" aria-hidden="true"><use href="#i-target"></use></svg>Wants to practise: Facilitation</span></div>
+          </div>
+        </div>
+        <div class="rec">
+          <span class="av a3"><svg aria-hidden="true"><use href="#p-user"></use></svg></span>
+          <div class="rec-b">
+            <div class="rec-t">Data analyst<span class="chip">Fills an open need</span></div>
+            <div class="chips"><span class="chip n">Surveys</span><span class="chip n">Dashboards</span></div>
+            <div class="rec-m"><span><svg class="ico" aria-hidden="true"><use href="#i-cal"></use></svg>Flexible hours</span><span><svg class="ico" aria-hidden="true"><use href="#i-target"></use></svg>Supported participation</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec soft" id="evidence">
+  <div class="wrap split s57">
+    <div class="col">
+      <span class="eyebrow">Learning that leaves evidence</span>
+      <h2>Go beyond what you know. Show what you can do.</h2>
+      <p class="lead">Knowledge matters. Practical application matters too.</p>
+      <p class="p">Ceempod helps connect learning with real contributions so that your development can be reflected in tangible work.</p>
+      <p class="p" style="color:#10152D;font-weight:500">Your experience should tell a richer story than a list of courses or certificates.</p>
+      <p class="say">Participation is a beginning. Demonstrated capability is built through practice, evidence and feedback.</p>
+      <div class="btn-row" style="margin-top:8px"><a class="btn btn-primary" href="#start">Build Your Experience <svg class="ico" aria-hidden="true"><use href="#i-arrow"></use></svg></a></div>
+    </div>
+    <div>
+      <p class="lbl" style="margin-bottom:12px">As you progress, you can build a record of:</p>
+      <ul class="evgrid">
+        <li class="ev"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-up"></use></svg></span><h4>Skills you are developing.</h4></li>
+        <li class="ev"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-target"></use></svg></span><h4>Practical exercises you have completed.</h4></li>
+        <li class="ev"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-layers"></use></svg></span><h4>Projects you have contributed to.</h4></li>
+        <li class="ev"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-file"></use></svg></span><h4>Work artifacts and deliverables.</h4></li>
+        <li class="ev"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-chat"></use></svg></span><h4>Feedback from collaborators.</h4></li>
+        <li class="ev"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-award"></use></svg></span><h4>Competencies demonstrated through evidence.</h4></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="members">
+  <div class="wrap split s75 rev">
+    <div class="mock">
+      <div class="mock-h"><span class="dot"></span>Member profile<span class="sp"></span><span class="illus">Illustrative concept</span></div>
+      <div class="mock-b" style="gap:16px">
+        <div class="prof-top">
+          <span class="av lg"><svg aria-hidden="true"><use href="#p-user"></use></svg></span>
+          <div><div class="mock-t">Your name</div><div class="note">Your journey, in your own words</div></div>
+        </div>
+        <div class="chips"><span class="chip o">Interested in: Community health</span><span class="chip o">Learning: Prototyping</span></div>
+        <div class="prof-grid">
+          <div class="pbox">
+            <p class="mk">Skills</p>
+            <div class="skill"><div class="skill-r">User research<small>Demonstrated</small></div><div class="seg"><i class="on"></i><i class="on"></i><i class="on"></i></div></div>
+            <div class="skill"><div class="skill-r">Prototyping<small>Practising</small></div><div class="seg"><i class="on"></i><i class="on"></i><i></i></div></div>
+            <div class="skill"><div class="skill-r">Facilitation<small>Developing</small></div><div class="seg"><i class="on"></i><i></i><i></i></div></div>
+          </div>
+          <div class="pbox">
+            <p class="mk">Contributions</p>
+            <ul class="tl">
+              <li><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-file"></use></svg></span><div>Interview summary<small>Work artifact</small></div></li>
+              <li><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-chat"></use></svg></span><div>Prototype review notes<small>Feedback received</small></div></li>
+              <li><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-award"></use></svg></span><div>Guided task completed<small>Competency evidence</small></div></li>
+            </ul>
+          </div>
+        </div>
+        <div class="ms" style="background:#ECEDFE;color:#3328CB"><svg class="ico" aria-hidden="true" style="color:#4338E8"><use href="#i-up"></use></svg>Ready to grow next · Data analysis</div>
+      </div>
+    </div>
+    <div class="col">
+      <span class="eyebrow">Your growth, made visible</span>
+      <h2>Build a profile that reflects your journey—not just your résumé.</h2>
+      <p class="lead">Your Ceempod profile can evolve as you do.</p>
+      <p class="p">Showcase your interests, learning goals, developing skills, project contributions and work.</p>
+      <p class="p">Whether you're starting out or building on years of experience, your profile can help others understand:</p>
+      <ul class="checks">
+        <li><span class="tick"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>What you're interested in.</li>
+        <li><span class="tick"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>What you're learning.</li>
+        <li><span class="tick"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>What you can contribute.</li>
+        <li><span class="tick"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>What you've worked on.</li>
+        <li><span class="tick"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>What you've demonstrated.</li>
+        <li><span class="tick"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg></span>Where you're ready to grow next.</li>
+      </ul>
+      <p class="p" style="color:#10152D;font-weight:500">Your journey is more than a title. It's the work you do and the capabilities you develop along the way.</p>
+      <div class="btn-row" style="margin-top:8px"><a class="btn btn-primary" href="#start">Create Your Profile <svg class="ico" aria-hidden="true"><use href="#i-arrow"></use></svg></a></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec soft" id="community">
+  <div class="wrap split s57">
+    <div class="col">
+      <span class="eyebrow">Grow with people who are building</span>
+      <h2>Your next breakthrough might begin with a conversation.</h2>
+      <p class="lead">Ceempod brings people together to exchange ideas, share knowledge, ask questions and discover opportunities to collaborate.</p>
+      <p class="p">Learn from the experiences of others. Share your progress. Ask for feedback. Discover projects and resources relevant to your interests.</p>
+      <p class="p">The community is designed around constructive interaction and meaningful participation—not popularity contests.</p>
+      <p class="p" style="color:#10152D;font-weight:500">Here, your questions can matter. Your ideas can find collaborators. Your progress can inspire someone else.</p>
+      <div class="btn-row" style="margin-top:8px"><a class="btn btn-primary" href="#community">Explore the Community <svg class="ico" aria-hidden="true"><use href="#i-arrow"></use></svg></a></div>
+    </div>
+    <div class="mock">
+      <div class="mock-h"><span class="dot"></span>Community<span class="sp"></span><span class="illus">Illustrative concept</span></div>
+      <div class="tabs"><span class="tab-i on">Questions</span><span class="tab-i">Progress</span><span class="tab-i">Projects</span><span class="tab-i">Resources</span></div>
+      <div class="post">
+        <div class="post-h"><span class="av"><svg aria-hidden="true"><use href="#p-user"></use></svg></span><div>Learner<small>Asking for help</small></div><span class="chip">Question</span></div>
+        <p>How do I structure my first user interview?</p>
+        <div class="reply"><span class="av a3" style="width:28px;height:28px"><svg aria-hidden="true"><use href="#p-user"></use></svg></span><div><b>Experienced contributor</b> · Start with one goal and three open questions, then listen for stories rather than opinions.</div></div>
+      </div>
+      <div class="post">
+        <div class="post-h"><span class="av a2"><svg aria-hidden="true"><use href="#p-user"></use></svg></span><div>Pod member<small>Sharing progress</small></div><span class="chip a">Progress</span></div>
+        <p>We shared our first prototype and would value your observations.</p>
+        <div class="post-f"><span><svg class="ico" aria-hidden="true"><use href="#i-chat"></use></svg>Give feedback</span><span><svg class="ico" aria-hidden="true"><use href="#i-layers"></use></svg>View project</span></div>
+      </div>
+      <div class="post">
+        <div class="post-h"><span class="av a4"><svg aria-hidden="true"><use href="#p-user"></use></svg></span><div>Founder<small>Looking for collaborators</small></div><span class="chip n">Project</span></div>
+        <p>Looking for a front-end builder and a researcher to help shape an early idea.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="crosspod">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Connected by opportunity</span>
+      <h2>Your team doesn't have to build alone.</h2>
+      <p class="lead">Sometimes the people who can help your project move forward are working in another team.</p>
+    </div>
+
+    <svg class="xp xp-wide" viewBox="0 0 1000 330" role="img" aria-label="Three pods connected by shared knowledge, peer feedback, mentorship, complementary expertise and joint project opportunities">
+      <path d="M150 112 Q500 -30 850 112" fill="none" stroke="#FFB020" stroke-width="2" stroke-dasharray="6 6"></path>
+      <g stroke="#B3B8F4" stroke-width="2" stroke-dasharray="6 6" fill="none"><path d="M232 175H418"></path><path d="M232 205H418"></path><path d="M582 175H768"></path><path d="M582 205H768"></path></g>
+      <use href="#podring" x="65" y="105" width="170" height="170"></use>
+      <use href="#podring" x="415" y="105" width="170" height="170"></use>
+      <use href="#podring" x="765" y="105" width="170" height="170"></use>
+      <g><rect x="255" y="136" width="140" height="30" rx="15" fill="#fff" stroke="#E5E7EB"></rect><text class="xp-lbl" x="325" y="156" text-anchor="middle">Shared knowledge</text></g>
+      <g><rect x="255" y="214" width="140" height="30" rx="15" fill="#fff" stroke="#E5E7EB"></rect><text class="xp-lbl" x="325" y="234" text-anchor="middle">Peer feedback</text></g>
+      <g><rect x="605" y="136" width="140" height="30" rx="15" fill="#fff" stroke="#E5E7EB"></rect><text class="xp-lbl" x="675" y="156" text-anchor="middle">Mentorship</text></g>
+      <g><rect x="583" y="214" width="184" height="30" rx="15" fill="#fff" stroke="#E5E7EB"></rect><text class="xp-lbl" x="675" y="234" text-anchor="middle">Complementary expertise</text></g>
+      <g><rect x="382" y="26" width="236" height="32" rx="16" fill="#FFF6E0" stroke="#FFB020"></rect><text class="xp-lbl" x="500" y="47" text-anchor="middle">Joint project opportunities</text></g>
+      <text class="xp-pod" x="150" y="300" text-anchor="middle">Your pod</text>
+      <text class="xp-pod" x="500" y="300" text-anchor="middle">Another pod</text>
+      <text class="xp-pod" x="850" y="300" text-anchor="middle">Another pod</text>
+    </svg>
+
+    <svg class="xp xp-tall" viewBox="0 0 340 540" role="img" aria-label="Three pods connected by shared knowledge and mentorship">
+      <g stroke="#B3B8F4" stroke-width="2" stroke-dasharray="6 6" fill="none"><path d="M170 150V192"></path><path d="M170 330V372"></path></g>
+      <use href="#podring" x="95" y="5" width="150" height="150"></use>
+      <use href="#podring" x="95" y="185" width="150" height="150"></use>
+      <use href="#podring" x="95" y="365" width="150" height="150"></use>
+      <g><rect x="95" y="156" width="150" height="28" rx="14" fill="#fff" stroke="#E5E7EB"></rect><text class="xp-lbl" x="170" y="175" text-anchor="middle">Shared knowledge</text></g>
+      <g><rect x="95" y="336" width="150" height="28" rx="14" fill="#fff" stroke="#E5E7EB"></rect><text class="xp-lbl" x="170" y="355" text-anchor="middle">Mentorship</text></g>
+      <text class="xp-pod" x="60" y="86" text-anchor="middle">Your</text>
+      <text class="xp-pod" x="60" y="106" text-anchor="middle">pod</text>
+      <text class="xp-pod" x="285" y="266" text-anchor="middle">Another</text>
+      <text class="xp-pod" x="285" y="286" text-anchor="middle">pod</text>
+      <text class="xp-pod" x="60" y="446" text-anchor="middle">Another</text>
+      <text class="xp-pod" x="60" y="466" text-anchor="middle">pod</text>
+    </svg>
+
+    <div class="xp-list"><span class="chip">Shared knowledge</span><span class="chip">Peer feedback</span><span class="chip">Mentorship</span><span class="chip">Complementary expertise</span><span class="chip a">Joint project opportunities</span></div>
+
+    <div class="xp-text">
+      <p class="p">Ceempod is designed to support collaboration across pods through shared knowledge, peer feedback, mentorship, complementary expertise and joint project opportunities.</p>
+      <p class="p" style="color:#10152D;font-weight:500">Your pod can maintain its own focus while connecting with others when collaboration creates value.</p>
+    </div>
+    <div class="xp-foot">
+      <p class="say">Independent teams. Shared opportunities. Greater possibilities.</p>
+      <a class="btn btn-primary" href="#crosspod">Discover Cross-Pod Collaboration <svg class="ico" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+    </div>
+  </div>
+</section>
+
+<section class="sec soft" id="paths">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">One ecosystem. Different starting points.</span>
+      <h2>Wherever you are in your journey, there's room to grow.</h2>
+    </div>
+    <div class="aud">
+      <article class="card aud-card">
+        <span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-book"></use></svg></span>
+        <h3>For Learners</h3>
+        <p class="p">Develop practical skills, learn through guided activities, collaborate on projects and build evidence of your capabilities.</p>
+        <a class="tlink" href="#start">Start Learning <svg class="ico" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+      </article>
+      <article class="card aud-card">
+        <span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-brief"></use></svg></span>
+        <h3>For Aspiring Professionals</h3>
+        <p class="p">Move beyond theoretical knowledge. Gain practical exposure, develop a portfolio and learn to collaborate in real project environments.</p>
+        <a class="tlink" href="#start">Build Your Experience <svg class="ico" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+      </article>
+      <article class="card aud-card">
+        <span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-bulb"></use></svg></span>
+        <h3>For Founders</h3>
+        <p class="p">Bring your ideas forward, define meaningful projects, discover complementary collaborators and work toward venture outcomes.</p>
+        <a class="tlink" href="#start">Bring Your Idea <svg class="ico" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+      </article>
+      <article class="card aud-card">
+        <span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-users"></use></svg></span>
+        <h3>For Experienced Contributors</h3>
+        <p class="p">Share your expertise, collaborate with emerging talent, support meaningful work and explore new opportunities to contribute.</p>
+        <a class="tlink" href="#start">Contribute Your Skills <svg class="ico" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+      </article>
+      <article class="card aud-card wide">
+        <div class="gtxt">
+          <span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-shield"></use></svg></span>
+          <h3>For Guild Members</h3>
+          <p class="p">Help guide collaboration, support member development, review project progress and strengthen the quality of the Ceempod ecosystem.</p>
+          <a class="tlink" href="#guild">Learn About Guild <svg class="ico" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+        </div>
+        <div class="mock">
+          <div class="mock-h"><span class="dot"></span>Guild command centre<span class="sp"></span><span class="illus">Illustrative concept</span></div>
+          <div class="mock-b" style="padding:12px">
+            <div class="gd">
+              <div class="gt">
+                <p class="mk">Member overview</p>
+                <div class="stack-bar" aria-hidden="true"><i style="width:34%;background:#D9DBFB"></i><i style="width:38%;background:#8C85F2"></i><i style="width:28%;background:#4338E8"></i></div>
+                <div class="legend"><span>Starting</span><span>Practising</span><span>Contributing</span></div>
+              </div>
+              <div class="gt">
+                <p class="mk">Pod health</p>
+                <div class="ph"><span class="dot" style="background:#4338E8"></span>Pod A<span class="chip">On track</span></div>
+                <div class="ph"><span class="dot"></span>Pod B<span class="chip a">Needs support</span></div>
+                <div class="ph"><span class="dot" style="background:#4338E8"></span>Pod C<span class="chip">On track</span></div>
+              </div>
+              <div class="gt">
+                <p class="mk">Participation</p>
+                <div class="cols" aria-hidden="true"><i style="height:40%"></i><i style="height:55%"></i><i style="height:48%"></i><i style="height:70%" class="on"></i><i style="height:62%" class="on"></i><i style="height:84%" class="on"></i><i style="height:76%" class="on"></i></div>
+              </div>
+              <div class="gt">
+                <p class="mk">Progress</p>
+                <div style="display:flex;flex-direction:column;gap:4px"><span class="legend"><span>Learning progression</span></span><div class="bar"><i style="width:66%"></i></div></div>
+                <div style="display:flex;flex-direction:column;gap:4px"><span class="legend"><span>Project progress</span></span><div class="bar"><i style="width:44%"></i></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="ai">
+  <div class="wrap split">
+    <div class="col">
+      <span class="eyebrow">Intelligence with purpose</span>
+      <h2>AI should help people become more capable—not replace their growth.</h2>
+      <p class="lead">Ceempod integrates AI to support the journey from learning to collaboration and practical contribution.</p>
+      <p class="p">AI is a support system—not a substitute for human judgment, meaningful work, feedback or demonstrated competence.</p>
+      <p class="p" style="color:#10152D;font-weight:500">The goal is to make collaboration more accessible, learning more contextual and progress more intentional.</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="aipanel a">
+        <p class="mk">AI can help members:</p>
+        <ul class="ailist">
+          <li><svg class="ico" aria-hidden="true"><use href="#i-spark"></use></svg>Understand project requirements.</li>
+          <li><svg class="ico" aria-hidden="true"><use href="#i-spark"></use></svg>Identify relevant skills and learning needs.</li>
+          <li><svg class="ico" aria-hidden="true"><use href="#i-spark"></use></svg>Explore guided learning pathways.</li>
+          <li><svg class="ico" aria-hidden="true"><use href="#i-spark"></use></svg>Prepare for tasks and responsibilities.</li>
+          <li><svg class="ico" aria-hidden="true"><use href="#i-spark"></use></svg>Discover complementary collaborators.</li>
+          <li><svg class="ico" aria-hidden="true"><use href="#i-spark"></use></svg>Reflect on progress and next steps.</li>
+        </ul>
+      </div>
+      <div class="ai-link">A support system—not a substitute for</div>
+      <div class="aipanel h">
+        <div style="display:flex;align-items:center;gap:12px"><div class="avs"><span class="av"><svg aria-hidden="true"><use href="#p-user"></use></svg></span><span class="av a2"><svg aria-hidden="true"><use href="#p-user"></use></svg></span><span class="av a3"><svg aria-hidden="true"><use href="#p-user"></use></svg></span></div><p class="mk">People remain in charge of</p></div>
+        <div class="chips"><span class="chip big">Human judgment</span><span class="chip big">Meaningful work</span><span class="chip big">Feedback</span><span class="chip big">Demonstrated competence</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec soft" id="why">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Built around meaningful progress</span>
+      <h2>More than learning. More than collaboration.</h2>
+    </div>
+    <div class="why">
+      <article class="card"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-target"></use></svg></span><div><h4>Learn through application</h4><p class="p" style="margin-top:8px">Connect learning with practical activities and real project work.</p></div></article>
+      <article class="card"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-users"></use></svg></span><div><h4>Find complementary people</h4><p class="p" style="margin-top:8px">Discover collaborators with relevant skills, interests and goals.</p></div></article>
+      <article class="card"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-up"></use></svg></span><div><h4>Grow from your starting point</h4><p class="p" style="margin-top:8px">Develop capabilities through structured practice and feedback.</p></div></article>
+      <article class="card"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-flag"></use></svg></span><div><h4>Contribute to meaningful work</h4><p class="p" style="margin-top:8px">Participate in projects where your effort can create tangible outcomes.</p></div></article>
+      <article class="card"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-file"></use></svg></span><div><h4>Build evidence of your growth</h4><p class="p" style="margin-top:8px">Document contributions, work artifacts and demonstrated capabilities.</p></div></article>
+      <article class="card"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-globe"></use></svg></span><div><h4>Become part of a wider ecosystem</h4><p class="p" style="margin-top:8px">Discover ideas, people, knowledge and collaboration opportunities beyond your immediate team.</p></div></article>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="values">
+  <div class="wrap split s48 top">
+    <div class="col stick">
+      <span class="eyebrow">The way we build together</span>
+      <h2>A place where growth and contribution go hand in hand.</h2>
+      <p class="p">Ceempod is shaped by a commitment to:</p>
+    </div>
+    <ul class="vals">
+      <li class="val"><h4>Learning</h4><p>We believe people can develop capabilities through consistent practice and meaningful experiences.</p></li>
+      <li class="val"><h4>Collaboration</h4><p>We believe complementary people can accomplish more together.</p></li>
+      <li class="val"><h4>Contribution</h4><p>We value purposeful work, responsibility and tangible progress.</p></li>
+      <li class="val"><h4>Inclusion</h4><p>We believe beginners and experienced contributors alike deserve meaningful pathways to participate.</p></li>
+      <li class="val"><h4>Integrity</h4><p>We value honest representation of skills, work and demonstrated outcomes.</p></li>
+      <li class="val"><h4>Growth</h4><p>We believe development is a journey—and every meaningful step counts.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="sec soft" id="start">
+  <div class="wrap">
+    <div class="cta on-ind">
+      <div class="col" style="gap:20px">
+        <span class="eyebrow">Your next chapter starts here</span>
+        <h2>You have something to learn. Something to contribute. Something to build.</h2>
+        <p class="lead">You don't need to have everything figured out.</p>
+        <p class="p">Start with your interests. Develop your capabilities. Find your people. Work on something meaningful.</p>
+        <p class="p" style="color:#fff;font-weight:600">Let your growth become something you can demonstrate.</p>
+        <div class="btn-row" style="margin-top:8px">
+          <a class="btn btn-light" href="#start">Get Started with Ceempod <svg class="ico" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+          <a class="btn btn-outline-w" href="#how">Explore How It Works</a>
+        </div>
+        <p class="micro">Start where you are. Build toward what you can become.</p>
+      </div>
+      <svg class="cta-art" viewBox="0 0 380 380" aria-hidden="true">
+        <circle cx="190" cy="190" r="140" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="2"></circle>
+        <circle cx="190" cy="190" r="96" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="1.5"></circle>
+        <circle cx="190" cy="50" r="22" fill="#fff" fill-opacity=".26"></circle>
+        <circle cx="301.9" cy="101.9" r="22" fill="#fff" fill-opacity=".38"></circle>
+        <circle cx="329.6" cy="212.2" r="22" fill="#fff" fill-opacity=".5"></circle>
+        <circle cx="250.7" cy="311.2" r="22" fill="#fff" fill-opacity=".62"></circle>
+        <circle cx="129.3" cy="311.2" r="22" fill="#fff" fill-opacity=".74"></circle>
+        <circle cx="50.4" cy="212.2" r="22" fill="#fff" fill-opacity=".87"></circle>
+        <circle cx="78.1" cy="101.9" r="22" fill="#fff"></circle>
+        <circle cx="190" cy="190" r="40" fill="#FFB020"></circle>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="faq">
+  <div class="wrap">
+    <div class="sec-head"><h2>Frequently Asked Questions</h2></div>
+    <div class="faqs">
+      <details class="faq" open=""><summary>What is Ceempod?<span class="fq-i"><svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></span></summary><p>Ceempod is a collaborative learning and venture-building ecosystem that helps people develop practical capabilities, work together on meaningful projects and build real-world experience.</p></details>
+      <details class="faq" open=""><summary>Do I need experience to join Ceempod?<span class="fq-i"><svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></span></summary><p>No. Ceempod is designed to support people at different stages of development, including beginners. Your starting point helps shape your learning and contribution pathway.</p></details>
+      <details class="faq"><summary>Do I need to know how to code?<span class="fq-i"><svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></span></summary><p>No. Projects can require different kinds of capabilities. Research, design, communication, documentation, business development, analysis and other contributions can all be meaningful depending on the project.</p></details>
+      <details class="faq"><summary>What is a Pod?<span class="fq-i"><svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></span></summary><p>A Pod is a collaborative team working toward a shared project or venture objective. Pods are intended to bring together complementary capabilities and support coordinated work.</p></details>
+      <details class="faq"><summary>How does Ceempod help me develop skills?<span class="fq-i"><svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></span></summary><p>Ceempod connects learning goals with project requirements and practical participation. Members can develop skills through guided learning, exercises, tasks, feedback and contribution evidence.</p></details>
+      <details class="faq"><summary>Can I bring my own idea?<span class="fq-i"><svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></span></summary><p>Ceempod is designed to support members who want to bring forward ideas and explore venture-building opportunities, subject to the platform's proposal and review process.</p></details>
+      <details class="faq"><summary>Does Ceempod guarantee employment?<span class="fq-i"><svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></span></summary><p>No. Ceempod is intended to help members develop capabilities, practical experience and evidence of their work. It does not guarantee employment, income or venture success.</p></details>
+      <details class="faq"><summary>How does AI work within Ceempod?<span class="fq-i"><svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></span></summary><p>AI is intended to support learning, project understanding, collaboration and team recommendations. It does not replace member responsibility, human review or evidence-based assessment.</p></details>
+      <details class="faq"><summary>Can I collaborate with people outside my Pod?<span class="fq-i"><svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></span></summary><p>Ceempod is designed to support cross-Pod collaboration when teams can benefit from shared knowledge, expertise, peer feedback or joint work.</p></details>
+      <details class="faq"><summary>What is the Guild?<span class="fq-i"><svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></span></summary><p>The Guild is Ceempod's designated guidance and governance layer. Guild members help support participants, review proposals, guide collaboration and strengthen ecosystem quality within defined permissions.</p></details>
+      <details class="faq"><summary>What can I show on my profile?<span class="fq-i"><svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></span></summary><p>Your profile is intended to reflect your interests, skills, goals, learning progress, project contributions and work evidence, subject to your visibility settings.</p></details>
+      <details class="faq"><summary>How do I get started?<span class="fq-i"><svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></span></summary><p>Create your account, set up your profile, identify your interests and goals, and explore the available learning and collaboration pathways.</p></details>
+    </div>
+  </div>
+</section>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="logo" href="#top" aria-label="Ceempod home">
+          <svg viewBox="0 0 280 64" role="img" aria-label="Ceempod"><circle cx="47.56" cy="16.44" r="5.2" fill="#fff"></circle><circle cx="32.00" cy="10.00" r="5.2" fill="#fff"></circle><circle cx="16.44" cy="16.44" r="5.2" fill="#fff"></circle><circle cx="10.00" cy="32.00" r="5.2" fill="#fff"></circle><circle cx="16.44" cy="47.56" r="5.2" fill="#fff"></circle><circle cx="32.00" cy="54.00" r="5.2" fill="#fff"></circle><circle cx="47.56" cy="47.56" r="5.2" fill="#fff"></circle><circle cx="32" cy="32" r="7.6" fill="#FFB020"></circle><text x="76" y="44" font-family="Inter, Arial, sans-serif" font-weight="700" font-size="40" letter-spacing="-1.2" fill="#fff">ceem<tspan fill="#B9B5FF">pod</tspan></text></svg>
+        </a>
+        <p class="tagl">Turn what you want to learn into what you can build.</p>
+        <p>A collaborative ecosystem for learning, capability development, venture building and meaningful contribution.</p>
+      </div>
+      <nav aria-label="Explore"><p class="fh">Explore</p><ul><li><a href="#how">How It Works</a></li><li><a href="#capability">Capability Development</a></li><li><a href="#venture">Venture Building</a></li><li><a href="#community">Community</a></li><li><a href="#members">Member Profiles</a></li></ul></nav>
+      <nav aria-label="Participate"><p class="fh">Participate</p><ul><li><a href="#start">Get Started</a></li><li><a href="#signin">Sign In</a></li><li><a href="#idea">Bring an Idea</a></li><li><a href="#opportunities">Explore Opportunities</a></li></ul></nav>
+      <nav aria-label="Ecosystem"><p class="fh">Ecosystem</p><ul><li><a href="#about">About Ceempod</a></li><li><a href="#guild">Guild</a></li><li><a href="#guidelines">Community Guidelines</a></li><li><a href="#help">Help &amp; Support</a></li></ul></nav>
+      <nav aria-label="Legal"><p class="fh">Legal</p><ul><li><a href="#privacy">Privacy Policy</a></li><li><a href="#terms">Terms of Service</a></li><li><a href="#cookies">Cookie Policy</a></li></ul></nav>
+    </div>
+    <div class="foot-bar"><b>Learn. Collaborate. Build. Grow.</b><span>© Ceempod Technologies Limited. All rights reserved.</span></div>
+  </div>
+</footer>
+</div>
+</body>
+</html>
