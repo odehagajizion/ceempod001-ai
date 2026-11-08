@@ -30,8 +30,9 @@ export const ROUTES = {
   // The five destinations (handoff §1, §7)
   appHome: { href: '/home', title: 'Home', area: 'member', status: 'interface', plannedBatch: 'Data after batch C1 and the B1 database', purpose: 'Your next step, Pod updates and anything waiting for you.' },
   learn: { href: '/learn', title: 'Learn', area: 'member', status: 'placeholder', plannedBatch: 'Batch D1–D4 (goals, evidence, review, appeals)', purpose: 'One learning goal, activities, evidence, review and appeal, with full history.' },
-  discover: { href: '/discover', title: 'Discover', area: 'member', status: 'placeholder', plannedBatch: 'Batch E1 (ventures and Discover)', purpose: 'Find beginner tasks and ventures.' },
-  pods: { href: '/pods', title: 'My Pods', area: 'member', status: 'placeholder', plannedBatch: 'Batch E2–E3 (Pods, Pod Engine)', purpose: 'Your Pods and their workspaces; before you join one, explained Pod suggestions.' },
+  discover: { href: '/discover', title: 'Discover', area: 'member', status: 'interface', plannedBatch: 'Listings after batch C1, the B1 database and the Pod Engine (E2–E3); ventures in E1', purpose: 'Find open Pods to join; later, beginner tasks and ventures.' },
+  pods: { href: '/pods', title: 'My Pods', area: 'member', status: 'interface', plannedBatch: 'Data after batch C1 and the B1 database; suggestions with the Pod Engine (E2–E3)', purpose: 'Your Pods and their workspaces; before you join one, explained Pod suggestions.' },
+  podNew: { href: '/pods/new', title: 'Start a Pod', area: 'member', status: 'interface', plannedBatch: 'Saving after batch C1 and the B1 database', purpose: 'Describe a new Pod: purpose, shape and the responsibilities it needs.' },
   inbox: { href: '/inbox', title: 'Inbox', area: 'member', status: 'placeholder', plannedBatch: 'Batch F1–F4 (messaging, report, block)', purpose: 'Pod, direct and support conversations, with report and block.' },
 
   // Account menu (provisional placement, readiness plan GAP-09)
