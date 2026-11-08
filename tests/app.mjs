@@ -89,7 +89,7 @@ await section('account menu', async () => {
 
 // ---------- 5. Touch targets: interactive controls at least 44 px (handoff §8.9)
 await section('targets', async () => {
-  const pages = ['/home', '/design', '/settings/privacy', '/sign-in', '/this-route-does-not-exist'];
+  const pages = ['/home', '/design', '/settings/privacy', '/sign-in', '/sign-up', '/onboarding', '/design/dashboard', '/this-route-does-not-exist'];
   for (const [p, vp] of pages.flatMap((p) => [[p, VIEWPORTS.desktop], [p, VIEWPORTS.mobile]])) {
     const page = await newPage(browser, vp);
     await open(page, url(p));
@@ -133,8 +133,8 @@ await section('skip and notice', async () => {
   for (const [name, vp] of Object.entries(VIEWPORTS)) {
     const page = await newPage(browser, vp);
     await open(page, url('/home'));
-    const shown = await page.evaluate(() => [...document.querySelectorAll('p')].filter((p) => p.textContent.includes('Nothing here is functional yet') && p.offsetParent && p.getBoundingClientRect().height > 0).length);
-    check(shown === 1, `${name}: exactly one "nothing is functional yet" notice is visible`, `${shown} visible`);
+    const shown = await page.evaluate(() => [...document.querySelectorAll('p')].filter((p) => p.textContent.includes('accounts and saved data are not connected yet') && p.offsetParent && p.getBoundingClientRect().height > 0).length);
+    check(shown === 1, `${name}: exactly one "not connected yet" preview notice is visible`, `${shown} visible`);
     await page.close();
   }
 });
@@ -192,11 +192,124 @@ const axeRun = async (p, vp, label) => {
   const v = r.violations;
   check(v.length === 0, `axe ${label}: no violations`, v.map((x) => `${x.id} (${x.impact}, ${x.nodes.length})`).join(', '));
 };
-for (const [p, label] of [['/home', '/home'], ['/design', '/design'], ['/settings/access-log', '/settings/access-log'], ['/onboarding', '/onboarding']]) {
+for (const [p, label] of [['/home', '/home'], ['/design', '/design'], ['/settings/access-log', '/settings/access-log'], ['/onboarding', '/onboarding'], ['/sign-up', '/sign-up'], ['/design/dashboard', '/design/dashboard']]) {
   await section(`axe ${p}`, () => axeRun(p, VIEWPORTS.desktop, `${label} @1440`));
   await section(`axe ${p} mobile`, () => axeRun(p, VIEWPORTS.mobile, `${label} @390`));
 }
 await section('axe /home tablet', () => axeRun('/home', VIEWPORTS.tablet, '/home @768'));
+
+// ---------- 7b. UI-1A journeys: one sign-in/sign-up experience, onboarding, dashboard states.
+// Accounts and data are not connected yet, so every journey must work in the browser and send nothing.
+const trackWrites = (page) => {
+  const writes = [];
+  page.on('request', (r) => { if (r.method() !== 'GET') writes.push(`${r.method()} ${r.url()}`); });
+  return writes;
+};
+
+await section('ui-1a auth', async () => {
+  const page = await newPage(browser, VIEWPORTS.desktop);
+  const writes = trackWrites(page);
+  await open(page, url('/sign-in'));
+  const sw = await page.$$eval('nav[aria-label="Account"] a', (as) => as.map((a) => [a.textContent.trim(), a.getAttribute('href'), a.getAttribute('aria-current')]));
+  check(JSON.stringify(sw) === JSON.stringify([['Sign in', '/sign-in', 'page'], ['Create account', '/sign-up', null]]), 'one auth experience: Sign in / Create account switch, current mode marked', JSON.stringify(sw));
+  await page.click('button[type="submit"]');
+  const focused = await page.evaluate(() => document.activeElement?.id);
+  const invalid = await page.$$eval('[aria-invalid="true"]', (els) => els.map((e) => e.id));
+  check(focused === 'auth-email' && invalid.includes('auth-email') && invalid.includes('auth-password'), 'empty sign-in: both fields flagged, focus moves to the email field', `${focused} | ${invalid}`);
+  await page.fill('#auth-email', 'not-an-email');
+  await page.fill('#auth-password', 'x');
+  await page.click('button[type="submit"]');
+  check((await page.$eval('#auth-email', (e) => e.getAttribute('aria-invalid'))) === 'true', 'an invalid email address is rejected');
+  await open(page, url('/sign-up'));
+  await page.fill('#auth-email', 'ada@example.com');
+  await page.fill('#auth-password', 'short');
+  await page.click('button[type="submit"]');
+  check((await page.evaluate(() => document.activeElement?.id)) === 'auth-password', 'sign-up: a password under 12 characters is rejected and focused');
+  await page.click('button:has-text("Show password")');
+  check((await page.$eval('#auth-password', (e) => e.type)) === 'text', 'Show password reveals the password');
+  await page.fill('#auth-password', 'correct horse battery');
+  await page.click('button[type="submit"]');
+  const result = (await page.textContent('[role="status"] h2'))?.trim();
+  check(result === 'Account creation is not open yet', 'valid sign-up shows the honest "not open yet" result', result);
+  check(!(await page.$('#auth-password')), 'the password is cleared after the attempt');
+  check(writes.length === 0, 'nothing is sent: no non-GET requests from sign-in or sign-up', writes.slice(0, 3).join(', '));
+  await page.close();
+});
+
+await section('ui-1a onboarding', async () => {
+  const page = await newPage(browser, VIEWPORTS.desktop);
+  const writes = trackWrites(page);
+  const h1 = async () => (await page.textContent('h1'))?.trim();
+  const cont = () => page.click('button:has-text("Continue")');
+  await open(page, url('/onboarding'));
+  check((await h1()) === 'Welcome to Ceempod', 'onboarding starts with a welcome step');
+  check((await page.$$eval('ol[aria-label="Setup steps"] li', (l) => l.length)) === 5, 'the five setup steps are listed');
+  check(!!(await page.$('[data-backend-notice]')), 'every step says answers stay in this tab and are not sent');
+  await page.click('button:has-text("Get started")');
+  check((await h1()) === 'About you' && (await page.evaluate(() => document.activeElement?.tagName)) === 'H1', 'moving on changes the heading and moves focus to it');
+  await cont();
+  check((await page.evaluate(() => document.activeElement?.id)) === 'onboarding-errors', 'missing answers: the error summary appears and receives focus');
+  const stages = await page.$$eval('fieldset:first-of-type input[name="stage"] + label', (ls) => ls.map((l) => l.textContent.trim()));
+  check(stages.length === 6 && stages.some((s) => /school, college or university/.test(s)) && stages.some((s) => /Working/.test(s)), 'stage options are not limited to university students', stages.join(' | '));
+  await page.fill('input[autocomplete="given-name"]', 'Ada');
+  await page.getByRole('radio', { name: 'Changing careers' }).check();
+  await page.getByRole('radio', { name: /^Both/ }).check();
+  await cont();
+  check((await h1()) === 'What you want to work on', 'valid answers move to the next step');
+  for (const n of ['Software development', 'Design and user experience', 'Data and AI', 'Product management', 'Marketing and growth']) await page.getByRole('checkbox', { name: n }).check();
+  check(await page.getByRole('checkbox', { name: 'Writing and content' }).isDisabled(), 'at most five areas: further choices are disabled');
+  await page.getByRole('checkbox', { name: 'Marketing and growth' }).uncheck();
+  await cont();
+  await page.getByRole('radio', { name: 'Build a project with other people' }).check();
+  await page.getByRole('radio', { name: '3 to 6 hours a week' }).check();
+  await cont();
+  check((await h1()) === 'Privacy and review', 'the last step is privacy and review');
+  const rows = await page.$$eval('dl > div', (ds) => ds.map((d) => [d.querySelector('dt').textContent.trim(), d.querySelector('dd').textContent.trim()]));
+  const row = (k) => rows.find((r) => r[0] === k)?.[1];
+  check(row('Name') === 'Ada' && row('How you take part') === 'Both' && row('Areas') === 'Software development, Design and user experience, Data and AI, Product management', 'review shows the answers in plain words', JSON.stringify(rows));
+  await page.getByRole('button', { name: 'Change name' }).click();
+  check((await h1()) === 'About you' && (await page.inputValue('input[autocomplete="given-name"]')) === 'Ada', 'Change returns to the right step with the answer kept');
+  await cont(); await cont(); await cont();
+  await page.click('button:has-text("Finish setup")');
+  check((await h1()) === 'You are set up, Ada', 'finishing shows the completion screen');
+  await page.reload({ waitUntil: 'networkidle' });
+  check((await page.textContent('main')).includes('We kept your earlier answers in this tab.'), 'answers survive a reload in the same tab');
+  await page.click('button:has-text("Start over")');
+  const stored = await page.evaluate(() => sessionStorage.getItem('ceempod:onboarding-draft:v1'));
+  check(stored === null && !(await page.textContent('main')).includes('We kept your earlier answers'), 'Start over clears the stored answers');
+  check(writes.length === 0, 'nothing is sent: no non-GET requests during onboarding', writes.slice(0, 3).join(', '));
+  await page.close();
+});
+
+await section('ui-1a dashboard', async () => {
+  const page = await newPage(browser, VIEWPORTS.desktop);
+  await open(page, url('/home'));
+  check((await page.textContent('h1'))?.trim() === 'Welcome to Ceempod' && !!(await page.$('[data-backend-notice]')), 'signed-out /home: welcome and an honest "nothing personal to show" notice');
+  const journey = await page.$$eval('main ol li a', (as) => as.map((a) => a.getAttribute('href')));
+  check(JSON.stringify(journey) === JSON.stringify(['/sign-up', '/onboarding', '/discover', '/pods']), 'getting-started journey links in order', journey.join(', '));
+  const text = await page.textContent('main');
+  check(!/\d+\s*%|\b\d+\s+(members?|tasks?|projects?|pods?|hours?)\b/i.test(text), 'no invented statistics on the signed-out dashboard');
+  await open(page, url('/design/dashboard'));
+  const panels = await page.$$eval('main section[aria-labelledby] > div > h2, main section[aria-labelledby] > h2', (hs) => hs.map((h) => h.textContent.trim()));
+  check(['Your next steps', 'Your Pods', 'Projects', 'Assigned to you', 'Coming up', 'Recent activity', 'Progress'].every((t) => panels.includes(t)), 'signed-in dashboard: next steps and all six sections', panels.join(', '));
+  const empties = await page.$$eval('main h3', (hs) => hs.map((h) => h.textContent.trim()));
+  const expected = ['You are not in a Pod yet', 'No projects yet', 'Nothing assigned to you', 'Nothing scheduled', 'No activity yet', 'No progress recorded yet'];
+  check(expected.every((t) => empties.includes(t)), 'every empty section explains itself', empties.join(', '));
+  check(empties.includes('Finish setting up your profile') && empties.includes('Find a Pod'), 'new-member guidance comes from the member’s own (empty) data');
+  await page.close();
+});
+
+await section('ui-1a responsive', async () => {
+  for (const w of [320, 390, 768, 1024, 1440]) {
+    const page = await newPage(browser, { width: w, height: 900 });
+    for (const p of ['/home', '/sign-in', '/sign-up', '/onboarding', '/design/dashboard']) {
+      await open(page, url(p));
+      const sw = await page.evaluate(() => document.documentElement.scrollWidth);
+      check(sw <= w, `no horizontal overflow on ${p} at ${w}px`, `scrollWidth ${sw}`);
+    }
+    await page.close();
+  }
+});
 
 // ---------- 8. No external font requests anywhere in the app (self-hosted, A1)
 await section('fonts', async () => {

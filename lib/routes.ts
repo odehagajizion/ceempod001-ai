@@ -3,10 +3,13 @@
  *
  * `status: 'placeholder'` means the route exists so the structure is in place, but it has NO working
  * functionality: no authentication, no data, no forms. Placeholder pages say so on screen.
+ * `status: 'interface'` means the screen is built and works in the browser, but the backend it needs is not
+ * connected yet (accounts: batch C1; data: B1 database, blocked). Such screens say so on screen
+ * (`data-backend-notice`) and never show sample data as real.
  * `plannedBatch` is shown on the placeholder page and refers to the Phase 2B readiness plan (docs/phase2/PHASE_2B_ENGINEERING_READINESS.md).
  */
 export type RouteArea = 'marketing' | 'auth' | 'onboarding' | 'member' | 'account' | 'reviewer' | 'guild';
-export type RouteStatus = 'live' | 'placeholder';
+export type RouteStatus = 'live' | 'interface' | 'placeholder';
 
 export interface PlatformRoute {
   href: string;
@@ -20,12 +23,12 @@ export interface PlatformRoute {
 
 export const ROUTES = {
   home: { href: '/', title: 'Landing page', area: 'marketing', status: 'live', purpose: 'Public introduction to Ceempod.' },
-  signUp: { href: '/sign-up', title: 'Sign up', area: 'auth', status: 'placeholder', plannedBatch: 'Batch C1 (authentication)', purpose: 'Create a Ceempod account.' },
-  signIn: { href: '/sign-in', title: 'Sign in', area: 'auth', status: 'placeholder', plannedBatch: 'Batch C1 (authentication)', purpose: 'Sign in to an existing Ceempod account.' },
-  onboarding: { href: '/onboarding', title: 'Onboarding', area: 'onboarding', status: 'placeholder', plannedBatch: 'Batch C2 (onboarding)', purpose: 'A five-step onboarding after you sign up. Your profile stays private by default.' },
+  signUp: { href: '/sign-up', title: 'Sign up', area: 'auth', status: 'interface', plannedBatch: 'Batch C1 (authentication)', purpose: 'Create a Ceempod account. One account for everyone.' },
+  signIn: { href: '/sign-in', title: 'Sign in', area: 'auth', status: 'interface', plannedBatch: 'Batch C1 (authentication)', purpose: 'Sign in to an existing Ceempod account.' },
+  onboarding: { href: '/onboarding', title: 'Onboarding', area: 'onboarding', status: 'interface', plannedBatch: 'Batch C2 (saving answers to the profile)', purpose: 'A five-step onboarding after you sign up. Your profile stays private by default.' },
 
   // The five destinations (handoff §1, §7)
-  appHome: { href: '/home', title: 'Home', area: 'member', status: 'placeholder', plannedBatch: 'After Learn, My Pods and Inbox, because Home summarises them (plan §9.1)', purpose: 'Your next step, Pod updates and anything waiting for you.' },
+  appHome: { href: '/home', title: 'Home', area: 'member', status: 'interface', plannedBatch: 'Data after batch C1 and the B1 database', purpose: 'Your next step, Pod updates and anything waiting for you.' },
   learn: { href: '/learn', title: 'Learn', area: 'member', status: 'placeholder', plannedBatch: 'Batch D1–D4 (goals, evidence, review, appeals)', purpose: 'One learning goal, activities, evidence, review and appeal, with full history.' },
   discover: { href: '/discover', title: 'Discover', area: 'member', status: 'placeholder', plannedBatch: 'Batch E1 (ventures and Discover)', purpose: 'Find beginner tasks and ventures.' },
   pods: { href: '/pods', title: 'My Pods', area: 'member', status: 'placeholder', plannedBatch: 'Batch E2–E3 (Pods, Pod Engine)', purpose: 'Your Pods and their workspaces; before you join one, explained Pod suggestions.' },

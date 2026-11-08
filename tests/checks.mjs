@@ -172,12 +172,16 @@ const axeRun = async (path, viewport, label) => {
 await section('axe landing desktop', () => axeRun('/', VIEWPORTS.desktop, 'landing @1440'));
 await section('axe landing mobile', () => axeRun('/', VIEWPORTS.mobile, 'landing @390'));
 
-// ---------- 7. Placeholder routes (Next.js only): honest placeholder states, no fake functionality
+// ---------- 7. Placeholder and interface routes (Next.js only): honest states, no fake functionality
 if (TARGET === 'next') {
   await section('routes', async () => {
     const src = await readFile(join(root, 'lib', 'routes.ts'), 'utf8');
     const placeholders = [...src.matchAll(/href: '([^']+)'[^}]*status: 'placeholder'/g)].map((m) => m[1]);
-    placeholders.length >= 14 ? pass('route registry lists the planned areas', `${placeholders.length} placeholder routes`) : fail('route registry', placeholders.join(', '));
+    const interfaces = [...src.matchAll(/href: '([^']+)'[^}]*status: 'interface'/g)].map((m) => m[1]);
+    // UI-1A moved /home, /sign-in, /sign-up and /onboarding from placeholder to interface (screen built, backend not connected).
+    placeholders.length + interfaces.length >= 14 && interfaces.length >= 4
+      ? pass('route registry lists the planned areas', `${placeholders.length} placeholder, ${interfaces.length} interface routes`)
+      : fail('route registry', `placeholder: ${placeholders.join(', ')}; interface: ${interfaces.join(', ')}`);
     const problems = [];
     for (const p of placeholders) {
       const res = await fetch(server.url + p);
@@ -189,6 +193,18 @@ if (TARGET === 'next') {
       if (!/<meta name="robots" content="noindex, nofollow"/.test(html)) problems.push(`${p}: not marked noindex`);
     }
     problems.length ? fail('placeholder routes', problems.join(' | ')) : pass('every placeholder route: 200, h1, visible placeholder notice, no forms/inputs, noindex');
+    const iproblems = [];
+    for (const p of interfaces) {
+      const res = await fetch(server.url + p);
+      const html = await res.text();
+      if (res.status !== 200) iproblems.push(`${p}: HTTP ${res.status}`);
+      if (!/<h1[^>]*>/.test(html)) iproblems.push(`${p}: no h1`);
+      if (!html.includes('data-backend-notice')) iproblems.push(`${p}: no backend-status notice`);
+      if (html.includes('Placeholder: not available yet')) iproblems.push(`${p}: still shows the placeholder notice`);
+      if (/<form[^>]*action="(?!javascript)/i.test(html)) iproblems.push(`${p}: form posts somewhere`);
+      if (!/<meta name="robots" content="noindex, nofollow"/.test(html)) iproblems.push(`${p}: not marked noindex`);
+    }
+    iproblems.length ? fail('interface routes', iproblems.join(' | ')) : pass('every interface route: 200, h1, visible backend-status notice, no placeholder, no form action, noindex');
     const nf = await fetch(server.url + '/this-route-does-not-exist');
     nf.status === 404 ? pass('unknown route returns 404') : fail('unknown route status', String(nf.status));
     const home = await (await fetch(server.url)).text();
@@ -196,8 +212,10 @@ if (TARGET === 'next') {
       ? fail('landing page links to placeholder routes (links must stay as approved in Phase 0)')
       : pass('landing page links unchanged: no links to unfinished routes');
   });
-  await section('axe placeholder', () => axeRun('/home', VIEWPORTS.desktop, '/home @1440'));
-  await section('axe placeholder mobile', () => axeRun('/sign-in', VIEWPORTS.mobile, '/sign-in @390'));
+  await section('axe placeholder', () => axeRun('/pods', VIEWPORTS.desktop, '/pods @1440'));
+  await section('axe placeholder mobile', () => axeRun('/profile', VIEWPORTS.mobile, '/profile @390'));
+  await section('axe interface', () => axeRun('/home', VIEWPORTS.desktop, '/home @1440'));
+  await section('axe interface mobile', () => axeRun('/sign-in', VIEWPORTS.mobile, '/sign-in @390'));
 }
 
 await browser.close(); server.stop();

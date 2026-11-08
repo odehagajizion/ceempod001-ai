@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
-import { PlaceholderPage } from '@/components/placeholder/PlaceholderPage';
+import { AuthPanel } from '@/features/account/AuthPanel';
 import { ROUTES } from '@/lib/routes';
 
 export const metadata: Metadata = { title: ROUTES.signIn.title };
 
 export default function Page() {
-  return <PlaceholderPage route="signIn" />;
+  return <AuthPanel mode="sign-in" />;
 }
