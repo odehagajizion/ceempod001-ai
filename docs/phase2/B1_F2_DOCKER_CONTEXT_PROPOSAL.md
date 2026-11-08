@@ -1,7 +1,7 @@
 # Ceempod B1: F-2 Docker context isolation: investigation, proposed remediation and test plan
 
-**Status: PROPOSAL ONLY. Nothing is implemented.** Approval is required before any code changes.
-**Repository:** `C:/Users/Admin/Downloads/Ceempod Technologies Limited/Approved/ceempod-landing-phase0/ceempod-landing`, branch `phase-2/b1-database-tooling`, written on top of `5334fd1`. This document is the only file in its commit; no source or test file was changed.
+**Status: Phase 1 IMPLEMENTED in the working tree (uncommitted), awaiting independent review.** See §8, "Phase 1 implementation record". Phase 2 (re-enabling engine commands) is not started. §1–§7 are the original proposal, kept as written.
+**Repository:** `C:/Users/Admin/Downloads/Ceempod Technologies Limited/Approved/ceempod-landing-phase0/ceempod-landing`, branch `phase-2/b1-database-tooling`. The proposal was committed as `d9b58c1`; the implementation is on top of it.
 **Trigger:** independent review of the pushed branch raised F-2: Docker context isolation in `scripts/db/cli-policy.mjs` and `scripts/db/run-supabase.mjs`.
 **Date:** 2026-11-08.
 
@@ -178,6 +178,75 @@ All tests are file-system fixtures in temporary folders. No Docker, no Supabase 
 **Blocking status (if approved and implemented):** F-2 would move from "open" to "mitigated by disabling engine commands". The engine commands would stay disabled until Phase 2 verification is approved and done. That does not change the existing blockers for `db reset`, `test db` and `gen types` (F-2, F-6), or for the seed and test scripts (F-4, F-10).
 
 ---
+
+## 8. Phase 1 implementation record
+
+### 8.1 Changed files (working tree, on top of `d9b58c1`)
+
+| File | Change |
+|---|---|
+| `scripts/db/engine-context.mjs` | **New** (187 lines). Read-only inspection: `homeCandidates`, `dockerContextFindings`, `podmanFindings`, `onPath`, `engineContextRefusal`, `LOCAL_ENGINE_ENDPOINT`. |
+| `scripts/db/cli-policy.mjs` | +73/−11. Engine commands inactive with an F-2 reason (`inactiveReason`); `requiresEngine` on all 7 engine commands; new refused variables; Docker variables removed from the child allowlist; `enginePreflight` gate called by `prepareRun`. |
+| `scripts/db/run-supabase.mjs` | +6/−1. Header comment only. |
+| `tests/db/guards/docker-context.test.mjs` | **New** (397 lines). 72 F-2 tests. |
+| `tests/db/guards/run-supabase.test.mjs` | +45/−38. Engine-command specifications are now tested with `includeInactive`; `prepareRun` tests use `migration new`; the child-environment expectation no longer has `DOCKER_HOST`; the npm-script test states the enabled/disabled split. |
+| `docs/phase2/B1_F2_DOCKER_CONTEXT_PROPOSAL.md` | This section and the status header. |
+
+No other file changed. `package.json` and `package-lock.json` are unchanged, and no application, UI or product file changed.
+
+### 8.2 What was implemented, and how the review clarifications were applied
+
+| Item | Implementation | Departure from §4 |
+|---|---|---|
+| **P1** engine commands | `start`, `stop`, `status` and `db lint` are `active: false`, refused with "requires a container engine verified as local (finding F-2); disabled until positive local-engine verification exists". `db reset`, `test db` and `gen types` remain inactive (Decision 4) and are now also marked `requiresEngine`. **A clean inspection does not enable anything**: "do not assume a local-looking socket proves a local engine". | none |
+| **P2** environment | **Refused (by name only):** `DOCKER_CONFIG`, `DOCKER_CERT_PATH`, `DOCKER_TLS_VERIFY`, `DOCKER_TLS`, `CONTAINER_HOST`, `CONTAINER_CONNECTION`, `CONTAINERS_CONF` and `CONTAINERS_CONF_OVERRIDE`, case-insensitively, even when empty. **Unchanged:** a non-local `DOCKER_HOST` and any `DOCKER_CONTEXT` are still refused. **Removed from the child allowlist:** `DOCKER_HOST`, `DOCKER_CONFIG`, `DOCKER_CERT_PATH` and `DOCKER_TLS_VERIFY`. | **`DOCKER_HOST` is also no longer forwarded.** No enabled command needs the engine, so forwarding it is not justified; Phase 2 will pin a verified endpoint explicitly. A local `DOCKER_HOST` in the parent is still not refused. |
+| **P3** inspection | Implemented for the behaviour established in the binary (§1.1) and documented by Docker: `DOCKER_CONFIG`, else `<home>/.docker`; `config.json` `currentContext`; `contexts/meta/<sha256>/meta.json` `Endpoints.docker.Host`. The CLI's exact home source is not established, so **every candidate is checked**: Windows `USERPROFILE`, `HOMEDRIVE`+`HOMEPATH` and `HOME`; POSIX `HOME`. A finding in any one refuses. **Fails closed** with no home, malformed JSON, a non-object, an invalid `currentContext`, missing or invalid metadata, no endpoint, a file over 1 MiB, a symbolic link or a non-regular file. **Only local endpoints pass:** `npipe:////./pipe/<name>` and `unix:///<path>`. | It checks all home candidates instead of one. The gate is factored into `enginePreflight` so it can be tested while the commands are inactive. |
+| **Podman** | Refused when: a `podman` executable is on `PATH` (with Windows `PATHEXT`); `podman-connections.json` exists in any user or system configuration folder (`APPDATA`, `PROGRAMDATA`, `XDG_CONFIG_HOME`, `<home>/.config`, `/etc`, `/usr/share`); or a `containers.conf` there selects `active_service` or `service_destinations`. Plus the refused Podman variables (P2). No Podman support. | It also refuses Podman on `PATH`, because the CLI falls back to Podman when Docker is missing. |
+| **`migration new`** | **Kept enabled, with evidence.** The real CLI 3.0.0 `migration new probe_local_only` was run once in a throwaway temporary project, with an empty temporary home and stand-in `docker`/`podman` executables on `PATH` that record calls. Result: **0** engine invocations; exit 0; only `supabase/migrations/<timestamp>_probe_local_only.sql` was created. A positive control, `status` in the same harness, made 1 invocation (`docker container inspect supabase_db_ceempod-local`), which proves the stand-ins catch engine calls. The binary's `migration.new` handler only checks the path, creates the folder and writes the file. | Resolves D-1 (keep enabled) with runtime evidence, not only code reading |
+| **D-2** | `tcp://127.0.0.1` and `tcp://localhost` are refused | as proposed |
+| **D-3** | Any Podman connection configuration, or Podman on `PATH`, refuses | as proposed, plus Podman on `PATH` |
+| **D-4** | Credential helpers, plugins and proxies in `config.json` are not inspected (they do not select the endpoint) | as proposed; Phase 2's isolated `DOCKER_CONFIG` removes them |
+
+### 8.3 Test evidence
+
+**New tests** (72), in `tests/db/guards/docker-context.test.mjs`. Each refusal also asserts that no fixture path, host or context name is revealed.
+
+| Group | Tests |
+|---|---|
+| P1: engine commands disabled; registry of engine commands; `migration new`, `--version` and `--help` available; refusal before any binary inspection | 9 |
+| P2: 10 variables refused by name, plus lower-case and empty forms; nothing Docker or Podman forwarded; `prepareRun` refusal | 22 |
+| P3: remote TCP via the profile folder, SSH via `HOME`, a `DOCKER_CONFIG` folder, 8 refused endpoint forms, missing metadata, 6 malformed forms, size and type limits, hostile context names, no home | 21 |
+| Windows variations: candidate order, a remote context in any one of `USERPROFILE`, `HOMEDRIVE`+`HOMEPATH` or `HOME`, lower-case names | 3 |
+| Podman: `PATH` forms, connection files (`APPDATA`, `XDG`, `~/.config`), 3 `containers.conf` forms, a negative | 6 |
+| Safe local configurations (6, on both platforms); a clean result does not enable a command | 7 |
+| `enginePreflight` gate | 1 |
+| End to end (real wrapper): remote context → refused; `DOCKER_CONFIG` → refused by name; `--version` still works with a remote context configured | 3 |
+
+**Mutation check:** with `dockerContextFindings` replaced by `return []`, a remote TCP context is allowed. The real module refuses it, so the tests above detect a disabled inspection.
+
+**Full B1 run in this session** (2026-11-08 16:09–16:16, Node v24.21.0):
+
+| Command | Result |
+|---|---|
+| `npm run test:guards` | **523 passed (523)**, 7 files (previously 451; +72) |
+| `npm run test:rules` | 65/65 |
+| `npm run test:unit` | 12/12 |
+| `npm run typecheck` | exit 0 |
+| `npm run lint` | exit 0, no problems |
+| `npm run format:check` | all files formatted |
+| `npm run db:guard` | 156 files, no hosted references |
+| `npm run build` | compiled successfully |
+| `npm run test:checks` | 47/47 |
+| `npm run test:app` | 75/75 |
+| `npm run test:visual` | all screenshots match |
+| `npm audit --omit=dev` | first attempt: **network error** (TLS connection to registry.npmjs.org not established), exit 1. Retry: **0 vulnerabilities**. |
+| `npm audit` | first attempt: **network error** (`ECONNRESET`), exit 1. Retry: 8 moderate (unchanged `minimatch` advisory). |
+
+### 8.4 Remaining limitations
+- **F-2 status: mitigated by disabling.** Engine commands cannot run. Positive local-engine verification is Phase 2 (needs Docker and a separate approval).
+- The inspection mirrors only established behaviour. Whatever §6 lists as unverifiable still holds: other engine-selection paths in the CLI, Docker Desktop specifics, Podman selection, and forwarded sockets.
+- Refusing Podman on `PATH` and any Podman connection file may refuse machines that have both runtimes. That is intended until Podman is reviewed.
+- `migration new` evidence is from one run, without network monitoring. It shows no engine call; it says nothing about other network activity, such as update checks, with telemetry opt-outs forced.
 
 ## Appendix A: CLI 3.0.0 binary excerpts (read-only `grep -a`; code, no values)
 

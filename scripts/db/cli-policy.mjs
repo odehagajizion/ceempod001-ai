@@ -7,6 +7,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { LINK_STATE_FILE } from './hosted-patterns.mjs';
+import { LOCAL_ENGINE_ENDPOINT, engineContextRefusal } from './engine-context.mjs';
 
 /* ------------------------------------------------------------------ command allowlist */
 
@@ -34,23 +35,43 @@ const oneOf =
 /**
  * Each entry: active (usable now), flags { long-name: { aliases, value(v) => bool } }, positionals [min, max],
  * positional(v, ctx) => bool. All flags take a value. Each flag may appear at most once.
+ * requiresEngine: the command reaches the container engine (Docker). inactiveReason: why it is disabled.
  */
+// Finding F-2: the engine the CLI reaches is chosen by the Docker (or Podman) configuration, which can select
+// a remote engine. These commands stay disabled until positive local-engine verification exists; a clean
+// engine-context inspection (engine-context.mjs) is necessary but not sufficient. Re-enabling is a reviewed
+// code change. `migration new` stays enabled: run in a temporary project with stand-in docker/podman
+// executables, CLI 3.0.0 made no engine call and only wrote the migration file (F-2 evidence).
+const ENGINE_DISABLED =
+  'requires a container engine verified as local (finding F-2); disabled until positive local-engine verification exists';
 export const COMMANDS = Object.freeze({
   start: {
-    active: true,
+    active: false,
+    requiresEngine: true,
+    inactiveReason: ENGINE_DISABLED,
     flags: { exclude: { aliases: ['-x'], value: listOf(CONTAINERS) } },
     positionals: [0, 0],
   },
-  stop: { active: true, flags: {}, positionals: [0, 0] },
+  stop: {
+    active: false,
+    requiresEngine: true,
+    inactiveReason: ENGINE_DISABLED,
+    flags: {},
+    positionals: [0, 0],
+  },
   // Finding F-5: no output flags. The wrapper itself runs `status -o json` and prints only a safe summary
   // (output-safety.mjs), so `-o env|json|pretty` and `--override-name`, which would print keys, are refused.
   status: {
-    active: true,
+    active: false,
+    requiresEngine: true,
+    inactiveReason: ENGINE_DISABLED,
     flags: {},
     positionals: [0, 0],
   },
   'db lint': {
-    active: true,
+    active: false,
+    requiresEngine: true,
+    inactiveReason: ENGINE_DISABLED,
     flags: {
       schema: { aliases: ['-s'], value: listOf(new Set(['public', 'private', 'audit'])) },
       level: { aliases: [], value: oneOf('warning', 'error') },
@@ -68,6 +89,7 @@ export const COMMANDS = Object.freeze({
   // prerequisites are verified, and activation is a reviewed code change.
   'db reset': {
     active: false,
+    requiresEngine: true,
     destructive: true,
     note: 'Destroys local database data. When activated it must also require a separate, verified confirmation safeguard.',
     flags: {},
@@ -75,12 +97,14 @@ export const COMMANDS = Object.freeze({
   },
   'test db': {
     active: false,
+    requiresEngine: true,
     flags: {},
     positionals: [0, 50],
     positional: (v, ctx) => insideTestsFolder(v, ctx.root),
   },
   'gen types': {
     active: false,
+    requiresEngine: true,
     flags: {
       lang: { aliases: [], value: oneOf('typescript') },
       schema: { aliases: ['-s'], value: oneOf('public') },
@@ -168,7 +192,7 @@ export function validateArgs(args, { root = null, includeInactive = false } = {}
   if (!spec.active && !includeInactive)
     return {
       ok: false,
-      reason: `command "${name}" is defined but not enabled (requires Docker and verified database prerequisites)`,
+      reason: `command "${name}" is defined but not enabled (${spec.inactiveReason ?? 'requires Docker and verified database prerequisites'})`,
     };
 
   const rest = args.slice(name.split(' ').length);
@@ -219,7 +243,22 @@ export function validateArgs(args, { root = null, includeInactive = false } = {}
 
 /** Benign variables that may be present in the parent; they are never forwarded except as forced below. */
 const BENIGN_SUPABASE = new Set(['SUPABASE_TELEMETRY_DISABLED']);
-const LOCAL_DOCKER_HOST = /^(npipe:\/\/\/\/\.\/pipe\/[A-Za-z0-9_.-]+|unix:\/\/\/[A-Za-z0-9_./-]+)$/;
+// Finding F-2: variables that select or authenticate a container engine through configuration.
+// DOCKER_CONFIG moves the Docker config folder (contexts, credential helpers, plugins, proxies);
+// DOCKER_CERT_PATH, DOCKER_TLS_VERIFY and DOCKER_TLS only serve TCP (remote) engines.
+const DOCKER_ENGINE_CONFIG = new Set([
+  'DOCKER_CONFIG',
+  'DOCKER_CERT_PATH',
+  'DOCKER_TLS_VERIFY',
+  'DOCKER_TLS',
+]);
+// Podman is not supported: its connection and configuration variables refuse execution.
+const PODMAN_ENGINE_CONFIG = new Set([
+  'CONTAINER_HOST',
+  'CONTAINER_CONNECTION',
+  'CONTAINERS_CONF',
+  'CONTAINERS_CONF_OVERRIDE',
+]);
 
 /**
  * Returns the names (never values) of parent variables that could redirect or authenticate the CLI.
@@ -233,10 +272,20 @@ export function dangerousEnvNames(env) {
       found.push({ name, why: 'Supabase CLI configuration or credential variable' });
     else if (/^PG[A-Z]/.test(n)) found.push({ name, why: 'libpq connection variable' });
     else if (n === 'DATABASE_URL') found.push({ name, why: 'database connection URL' });
-    else if (n === 'DOCKER_HOST' && !LOCAL_DOCKER_HOST.test(String(value)))
+    else if (n === 'DOCKER_HOST' && !LOCAL_ENGINE_ENDPOINT.test(String(value)))
       found.push({ name, why: 'Docker host is not a local socket or named pipe' });
     else if (n === 'DOCKER_CONTEXT')
       found.push({ name, why: 'Docker context cannot be verified as local' });
+    else if (DOCKER_ENGINE_CONFIG.has(n))
+      found.push({
+        name,
+        why: 'Docker configuration or TLS variable could select a remote engine',
+      });
+    else if (PODMAN_ENGINE_CONFIG.has(n))
+      found.push({
+        name,
+        why: 'Podman connection or configuration variable (Podman is not supported)',
+      });
   }
   return found.sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -276,10 +325,8 @@ export const CHILD_ENV_ALLOWLIST = Object.freeze([
   'XDG_CONFIG_HOME',
   'XDG_CACHE_HOME',
   'XDG_DATA_HOME',
-  'DOCKER_HOST',
-  'DOCKER_CONFIG',
-  'DOCKER_CERT_PATH',
-  'DOCKER_TLS_VERIFY',
+  // Finding F-2: no Docker variable is forwarded. No enabled command needs the engine; a future engine
+  // command will receive an explicitly pinned, verified endpoint instead (F-2 Phase 2).
   'CI',
 ]);
 /** Always set in the child. */
@@ -421,6 +468,17 @@ export function verifyCli(
 }
 
 /**
+ * Finding F-2 engine gate: for a command that reaches the container engine, the refusal reason while any
+ * Docker or Podman configuration could select a remote or unverified engine; otherwise null. Null is
+ * necessary but not sufficient: engine commands are also inactive until positive local verification exists.
+ */
+export function enginePreflight(command, env, { platform = process.platform } = {}) {
+  const spec = COMMANDS[command];
+  if (!spec || !spec.requiresEngine) return null;
+  return engineContextRefusal(env, { platform });
+}
+
+/**
  * Full pre-flight for one invocation. Returns { ok, reason?, bin?, childEnv? }. Never includes env values.
  */
 export function prepareRun({ args, env, root, runVersion = true }) {
@@ -437,6 +495,10 @@ export function prepareRun({ args, env, root, runVersion = true }) {
       ok: false,
       reason: 'refusing: a hosted project link file exists (supabase/.temp/project-ref)',
     };
+  // Finding F-2: engine commands are refused while any configuration could select a remote or unverified
+  // engine. (They are also inactive; this gate stays in place for when they are re-enabled.)
+  const engine = enginePreflight(v.command, env);
+  if (engine) return { ok: false, reason: engine };
   const cli = verifyCli(root, { runVersion });
   if (!cli.ok) return { ok: false, reason: `refusing: ${cli.reason}` };
   return { ok: true, bin: cli.bin, version: cli.version, childEnv: buildChildEnv(env) };

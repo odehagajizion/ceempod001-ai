@@ -6,7 +6,12 @@
 //      commands, global flags, remote flags and unsafe combinations are refused. `db reset`, `test db` and
 //      `gen types` are defined but not enabled.
 //   2. Execution is refused if the environment contains variables that could redirect or authenticate the
-//      CLI (SUPABASE_*, PG*, DATABASE_URL, a non-local DOCKER_HOST, DOCKER_CONTEXT). Only names are reported.
+//      CLI (SUPABASE_*, PG*, DATABASE_URL, a non-local DOCKER_HOST, DOCKER_CONTEXT, DOCKER_CONFIG and the
+//      Docker TLS variables, Podman's CONTAINER_HOST/CONTAINER_CONNECTION/CONTAINERS_CONF*). Only names are
+//      reported.
+//   F-2: commands that reach the container engine (start, stop, status, db lint, and the inactive db reset,
+//      test db, gen types) are disabled until positive local-engine verification exists. When enabled, they
+//      are also refused while Docker or Podman configuration could select a remote engine (engine-context.mjs).
 //   3. Execution is refused if a hosted project link file exists.
 //   4. The platform CLI binary is located inside node_modules (no environment override). It must be the
 //      reviewed CLI version (REVIEWED_CLI_VERSION), agree with package.json and report that version itself.

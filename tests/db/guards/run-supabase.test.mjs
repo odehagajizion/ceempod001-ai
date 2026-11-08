@@ -33,35 +33,40 @@ const ok = (args, opts) =>
   expect(validateArgs(args, opts), args.join(' ')).toMatchObject({ ok: true });
 const no = (args, opts) => expect(validateArgs(args, opts).ok, args.join(' ')).toBe(false);
 
+// F-2: start, stop, status and db lint are inactive; their specifications are still tested with includeInactive.
+const S = { includeInactive: true };
 describe('allowlist: permitted commands, flags and values', () => {
   test('start, with and without --exclude', () => {
-    ok(['start']);
-    ok(['start', '--exclude', 'studio,logflare']);
-    ok(['start', '--exclude=vector']);
-    ok(['start', '-x', 'mailpit']);
+    ok(['start'], S);
+    ok(['start', '--exclude', 'studio,logflare'], S);
+    ok(['start', '--exclude=vector'], S);
+    ok(['start', '-x', 'mailpit'], S);
   });
-  test('stop with no flags', () => ok(['stop']));
+  test('stop with no flags', () => ok(['stop'], S));
   test('status with no flags only (F-5: output flags are refused)', () => {
-    ok(['status']);
+    ok(['status'], S);
     for (const o of ['env', 'json', 'pretty']) {
-      no(['status', '-o', o]);
-      no(['status', `--output=${o}`]);
+      no(['status', '-o', o], S);
+      no(['status', `--output=${o}`], S);
     }
-    no(['status', '-o', 'env', '--override-name', 'api.url=NEXT_PUBLIC_SUPABASE_URL']);
+    no(['status', '-o', 'env', '--override-name', 'api.url=NEXT_PUBLIC_SUPABASE_URL'], S);
   });
   test('db lint with each flag and value, in any order', () => {
-    ok(['db', 'lint']);
-    ok([
-      'db',
-      'lint',
-      '--schema',
-      'public,private,audit',
-      '--level',
-      'error',
-      '--fail-on',
-      'warning',
-    ]);
-    ok(['db', 'lint', '--fail-on', 'none', '-s', 'public', '--level', 'warning']);
+    ok(['db', 'lint'], S);
+    ok(
+      [
+        'db',
+        'lint',
+        '--schema',
+        'public,private,audit',
+        '--level',
+        'error',
+        '--fail-on',
+        'warning',
+      ],
+      S,
+    );
+    ok(['db', 'lint', '--fail-on', 'none', '-s', 'public', '--level', 'warning'], S);
   });
   test('migration new with a valid name', () => {
     ok(['migration', 'new', 'schemas_and_default_privileges']);
@@ -189,7 +194,8 @@ describe('denied: remote and global flags on every permitted command', () => {
     ['--log-level', 'debug'],
   ];
   for (const base of [['start'], ['stop'], ['status'], ['db', 'lint'], ['migration', 'new', 'x']]) {
-    for (const f of flags) test(`refuses ${[...base, ...f].join(' ')}`, () => no([...base, ...f]));
+    for (const f of flags)
+      test(`refuses ${[...base, ...f].join(' ')}`, () => no([...base, ...f], S));
   }
 });
 
@@ -222,7 +228,7 @@ describe('denied: unsafe combinations and malformed input', () => {
     ['--help', 'start'],
     [],
   ];
-  for (const args of cases) test(`refuses ${JSON.stringify(args)}`, () => no(args));
+  for (const args of cases) test(`refuses ${JSON.stringify(args)}`, () => no(args, S));
 });
 
 describe('Decision 2: dangerous environment variables refuse execution', () => {
@@ -266,7 +272,7 @@ describe('Decision 2: dangerous environment variables refuse execution', () => {
   });
   test('prepareRun refuses before touching the binary and reports names only', () => {
     const r = prepareRun({
-      args: ['status'],
+      args: ['migration', 'new', 'x'],
       env: { PATH: process.env.PATH, ...families },
       root: ROOT,
       runVersion: false,
@@ -294,14 +300,7 @@ describe('explicit child environment', () => {
       GITHUB_TOKEN: 'x',
     });
     expect(Object.keys(child).sort()).toEqual(
-      [
-        'DOCKER_HOST',
-        'DO_NOT_TRACK',
-        'PATH',
-        'SUPABASE_TELEMETRY_DISABLED',
-        'SystemRoot',
-        'USERPROFILE',
-      ].sort(),
+      ['DO_NOT_TRACK', 'PATH', 'SUPABASE_TELEMETRY_DISABLED', 'SystemRoot', 'USERPROFILE'].sort(),
     );
     expect(child.SUPABASE_TELEMETRY_DISABLED).toBe(CHILD_ENV_FORCED.SUPABASE_TELEMETRY_DISABLED);
     expect(child.DO_NOT_TRACK).toBe('1');
@@ -319,7 +318,7 @@ describe('link state and binary verification', { timeout: 60000 }, () => {
     );
     expect(linkStatePresent(root)).toBe(true);
     const r = prepareRun({
-      args: ['status'],
+      args: ['migration', 'new', 'x'],
       env: { PATH: process.env.PATH },
       root,
       runVersion: false,
@@ -413,7 +412,7 @@ describe('F-1: execution is bound to the reviewed CLI version', () => {
     test('prepareRun refuses an unreviewed version before running anything', () => {
       const root = fakeCliTree({ pin: '3.1.0' });
       const r = prepareRun({
-        args: ['stop'],
+        args: ['migration', 'new', 'x'],
         env: { PATH: process.env.PATH },
         root,
         runVersion: false,
@@ -484,14 +483,22 @@ describe('F-1: execution is bound to the reviewed CLI version', () => {
 });
 
 describe('the npm scripts use permitted arguments', () => {
-  test('every script that calls run-supabase.mjs validates', () => {
+  test('every script that calls run-supabase.mjs validates; engine scripts are refused under F-2', () => {
     const scripts = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).scripts;
     const calls = Object.entries(scripts).filter(([, cmd]) => cmd.includes('run-supabase.mjs'));
-    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.map(([n]) => n).sort()).toEqual(
+      ['db:lint', 'db:migration:new', 'db:start', 'db:status', 'db:stop'].sort(),
+    );
     for (const [name, cmd] of calls) {
       const args = cmd.split('run-supabase.mjs')[1].trim().split(/\s+/).filter(Boolean);
       const withName = name === 'db:migration:new' ? [...args, 'example_name'] : args;
-      expect(validateArgs(withName).ok, name).toBe(true);
+      expect(validateArgs(withName, S).ok, `${name} specification`).toBe(true);
+      const r = validateArgs(withName);
+      if (name === 'db:migration:new') expect(r.ok, name).toBe(true);
+      else
+        expect(r.reason, name).toMatch(
+          /not enabled \(requires a container engine verified as local \(finding F-2\)/,
+        );
     }
   });
 });
@@ -514,7 +521,7 @@ describe('end-to-end: the wrapper never prints values', { timeout: 60000 }, () =
     expect(r.stdout + r.stderr).not.toContain('LEAK_MARKER_A');
   });
   test('a credential variable is refused and its value is not printed', () => {
-    const r = run(['status'], {
+    const r = run(['--version'], {
       [envNames.accessToken]: 'sbp_LEAK_MARKER_B',
       PGPASSWORD: 'LEAK_MARKER_C',
     });
