@@ -1,7 +1,8 @@
-/* Ceempod design tokens on :root, for new components (CSS Modules).
-   Values mirror the tokens the landing page defines on .lp in styles/landing.css.
-   The landing CSS is intentionally left unchanged in Phase 1; consolidating the two is Phase 2 work. */
+/* Ceempod design tokens: the single source of colour, type, spacing, radius and motion values.
+   Phase 2 A1: styles/landing.css now reads its .lp colour tokens from here (identical values).
+   App components (CSS Modules) use these --cp-* tokens directly. */
 :root {
+  /* Brand palette (values from the approved landing page) */
   --cp-indigo: #4338E8;
   --cp-indigo-dark: #3328CB;
   --cp-navy: #10152D;
@@ -15,13 +16,111 @@
   --cp-amber-tint: #FFF6E0;
   --cp-amber-text: #8A5A00;
 
+  /* Status colours for app UI. Each text/background pair is at least 4.5:1.
+     Meaning is never carried by colour alone: status components always pair colour with text and an icon. */
+  --cp-success-bg: #E7F5EC;
+  --cp-success-text: #12663A;
+  --cp-danger-bg: #FDECEA;
+  --cp-danger-text: #B42318;
+  --cp-danger: #C8331F;
+  --cp-warning-bg: var(--cp-amber-tint);
+  --cp-warning-text: var(--cp-amber-text);
+  --cp-info-bg: var(--cp-tint);
+  --cp-info-text: var(--cp-indigo-dark);
+  --cp-neutral-bg: #F1F2F6;
+  --cp-neutral-text: var(--cp-ink-2);
+
+  /* Semantic aliases */
+  --cp-bg: #FFFFFF;
+  --cp-bg-subtle: var(--cp-soft);
+  --cp-text: var(--cp-navy);
+  --cp-text-muted: var(--cp-ink-2);
+  --cp-border: var(--cp-line);
+  --cp-border-strong: #CFD3F4;
+  --cp-primary: var(--cp-indigo);
+  --cp-primary-hover: var(--cp-indigo-dark);
+  --cp-focus: var(--cp-indigo);
+
+  /* Typography */
   --cp-font-body: 'Inter', system-ui, sans-serif;
   --cp-font-display: 'Plus Jakarta Sans', 'Inter', sans-serif;
 
+  /* Spacing (4 px base) */
+  --cp-space-1: 4px;
+  --cp-space-2: 8px;
+  --cp-space-3: 12px;
+  --cp-space-4: 16px;
+  --cp-space-5: 20px;
+  --cp-space-6: 24px;
+  --cp-space-8: 32px;
+  --cp-space-10: 40px;
+  --cp-space-12: 48px;
+
+  /* Radius */
   --cp-radius-sm: 10px;
   --cp-radius-md: 12px;
   --cp-radius-lg: 20px;
+  --cp-radius-pill: 999px;
+
+  /* Sizing: 44 px minimum touch target (handoff §8.9) */
+  --cp-target: 44px;
+
+  /* Elevation */
+  --cp-shadow-sm: 0 1px 2px rgba(16, 21, 45, .08);
+  --cp-shadow-md: 0 10px 28px -10px rgba(16, 21, 45, .22);
+  --cp-shadow-lg: 0 24px 60px -16px rgba(16, 21, 45, .35);
+
+  /* Motion */
+  --cp-duration: .15s;
+
+  /* Layering */
+  --cp-z-shell: 20;
+  --cp-z-overlay: 50;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --cp-duration: 0s; }
 }
 
 /* The approved design sets body{margin:0} (Phase 0, F-16). landing.css also sets it. */
 body { margin: 0; }
+
+/* Skip link: off-screen until it receives keyboard focus, then clearly visible (WCAG 2.4.1, 2.4.7). */
+.cp-skip-link {
+  position: absolute;
+  left: 16px;
+  top: -100px;
+  z-index: 100;
+  padding: 12px 18px;
+  border-radius: var(--cp-radius-sm);
+  background: var(--cp-primary);
+  color: #fff;
+  font: 600 15px/1.2 var(--cp-font-body);
+  text-decoration: none;
+}
+
+.cp-skip-link:focus {
+  top: 12px;
+  outline: 3px solid var(--cp-navy);
+  outline-offset: 2px;
+}
+
+/* A standalone link (not inside a sentence) with the approved 44 px touch target (handoff §8.9). */
+.cp-target-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cp-target);
+}
+
+/* Visually hidden but available to screen readers. */
+.cp-visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

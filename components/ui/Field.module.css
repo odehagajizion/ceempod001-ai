@@ -1,0 +1,133 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label {
+  font: 600 15px/1.4 var(--cp-font-body);
+  color: var(--cp-text);
+  padding: 0;
+}
+
+.req,
+.opt {
+  font-weight: 400;
+  color: var(--cp-text-muted);
+}
+
+.hint {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--cp-text-muted);
+}
+
+.control {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--cp-target);
+  padding: 10px 14px;
+  border: 1px solid #A9AFC2;
+  border-radius: var(--cp-radius-sm);
+  background: #fff;
+  color: var(--cp-text);
+  font: 400 16px/1.4 var(--cp-font-body);
+}
+
+.control:focus-visible {
+  outline: 3px solid var(--cp-focus);
+  outline-offset: 1px;
+  border-color: var(--cp-primary);
+}
+
+.control[aria-invalid='true'] {
+  border-color: var(--cp-danger);
+  box-shadow: inset 0 0 0 1px var(--cp-danger);
+}
+
+.control:disabled {
+  background: var(--cp-neutral-bg);
+  color: #5B6478;
+}
+
+.textarea {
+  min-height: 112px;
+  resize: vertical;
+}
+
+.selectWrap { position: relative; }
+.select { appearance: none; padding-right: 40px; }
+.chev {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--cp-text-muted);
+}
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--cp-danger-text);
+}
+
+.error svg { flex: none; margin-top: 1px; }
+
+.fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.fieldset > .label { margin-bottom: 4px; }
+
+.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: var(--cp-target);
+  padding: 10px 0;
+  box-sizing: border-box;
+}
+
+.box,
+.radio {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+  accent-color: var(--cp-primary);
+  cursor: pointer;
+}
+
+.box:focus-visible,
+.radio:focus-visible {
+  outline: 3px solid var(--cp-focus);
+  outline-offset: 3px;
+}
+
+.choiceLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font: 500 15px/1.4 var(--cp-font-body);
+  color: var(--cp-text);
+  cursor: pointer;
+}
+
+.choiceHint {
+  font-weight: 400;
+  font-size: 14px;
+  color: var(--cp-text-muted);
+}

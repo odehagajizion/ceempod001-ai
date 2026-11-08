@@ -177,7 +177,7 @@ if (TARGET === 'next') {
   await section('routes', async () => {
     const src = await readFile(join(root, 'lib', 'routes.ts'), 'utf8');
     const placeholders = [...src.matchAll(/href: '([^']+)'[^}]*status: 'placeholder'/g)].map((m) => m[1]);
-    placeholders.length >= 11 ? pass('route registry lists the planned areas', `${placeholders.length} placeholder routes`) : fail('route registry', placeholders.join(', '));
+    placeholders.length >= 14 ? pass('route registry lists the planned areas', `${placeholders.length} placeholder routes`) : fail('route registry', placeholders.join(', '));
     const problems = [];
     for (const p of placeholders) {
       const res = await fetch(server.url + p);
@@ -192,11 +192,11 @@ if (TARGET === 'next') {
     const nf = await fetch(server.url + '/this-route-does-not-exist');
     nf.status === 404 ? pass('unknown route returns 404') : fail('unknown route status', String(nf.status));
     const home = await (await fetch(server.url)).text();
-    /href="\/(sign-in|sign-up|dashboard|onboarding|profile|discover|capability|ventures|community|inbox|guild)"/.test(home)
+    /href="\/(sign-in|sign-up|onboarding|home|learn|discover|pods|inbox|profile|settings|notices|community|guild|design|dashboard|capability|ventures)(\/[a-z-]+)?"/.test(home)
       ? fail('landing page links to placeholder routes (links must stay as approved in Phase 0)')
       : pass('landing page links unchanged: no links to unfinished routes');
   });
-  await section('axe placeholder', () => axeRun('/dashboard', VIEWPORTS.desktop, '/dashboard @1440'));
+  await section('axe placeholder', () => axeRun('/home', VIEWPORTS.desktop, '/home @1440'));
   await section('axe placeholder mobile', () => axeRun('/sign-in', VIEWPORTS.mobile, '/sign-in @390'));
 }
 

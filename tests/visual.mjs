@@ -1,10 +1,12 @@
-// Visual regression: full-page screenshots at desktop, tablet and mobile (plus open-menu states).
-// Usage:  node tests/visual.mjs            compare the current TARGET against the stored baselines
-//         node tests/visual.mjs --update   (re)create baselines for this platform from the current TARGET
+// Visual regression for the Next.js app: full-page screenshots of the landing page (desktop, tablet,
+// mobile, open-menu states) and the app shell (/home at three sizes).
+// Usage:  node tests/visual.mjs            compare against the stored baselines
+//         node tests/visual.mjs --update   (re)create baselines for this platform
 //
 // Baselines are stored per OS (tests/screenshots/<platform>/) because font rendering differs by OS.
-// Phase 1 workflow: create the baselines from the Phase 0 page (TARGET=legacy --update), then
-// compare the Next.js app against them (TARGET=next). A pixel-level diff is reported for any mismatch.
+// Since Phase 2 A1 the fonts are self-hosted, so the Next.js render uses the real fonts offline and no
+// longer matches a font-blocked render of the legacy page. Landing parity with the Phase 0 page is checked
+// separately, with real fonts on both sides, by tests/legacy-parity.mjs.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -18,6 +20,7 @@ await mkdir(dir, { recursive: true });
 const actualDir = join(root, 'tests', 'screenshots', '_actual');
 const diffDir = join(root, 'tests', 'screenshots', '_diff');
 
+if (TARGET !== 'next') { console.log('Visual baselines are for the Next.js app. For the Phase 0 page use: node tests/legacy-parity.mjs'); process.exit(0); }
 const server = await startServer(3101);
 const browser = await launch();
 let failed = 0;
@@ -31,9 +34,9 @@ function compare(expectedBuf, actualBuf) {
   return { diffPixels: n, total: a.width * a.height, diffPng: PNG.sync.write(diff) };
 }
 
-async function shot(name, viewport, prepare, fullPage = true) {
+async function shot(name, viewport, prepare, fullPage = true, path = '/') {
   const page = await newPage(browser, viewport);
-  await open(page, server.url);
+  await open(page, server.url + path);
   await page.evaluate(() => document.fonts && document.fonts.ready);
   if (prepare) await prepare(page);
   const buf = await page.screenshot({ fullPage, animations: 'disabled' });
@@ -67,6 +70,10 @@ const openMenu = async (p) => { await p.click('.nav-menu'); await p.waitForSelec
 // Open-menu states: viewport only (keeps the repository small)
 await shot('tablet-768-menu-open', VIEWPORTS.tablet, openMenu, false);
 await shot('mobile-390-menu-open', VIEWPORTS.mobile, openMenu, false);
+// App shell (Phase 2 A2): sidebar, icon rail and tab bar
+await shot('app-home-1440', VIEWPORTS.desktop, null, true, '/home');
+await shot('app-home-768', VIEWPORTS.tablet, null, true, '/home');
+await shot('app-home-390', VIEWPORTS.mobile, null, false, '/home');
 
 await browser.close();
 server.stop();

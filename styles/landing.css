@@ -1,12 +1,13 @@
 /* Ceempod landing page styles. Copied from legacy/static-landing/css/styles.css (Phase 0) in Phase 1.
-   Only change since then (Phase 1 cleanup, approved): card/list titles in .step, .ev, .why and .val are now <h3>
+   Changes since then. Phase 1 cleanup (approved): card/list titles in .step, .ev, .why and .val are now <h3>
    instead of <h4> (WCAG heading order). The selectors marked "a11y heading fix" keep their rendering identical.
+   Phase 2 (A1): the .lp colour tokens now reference the :root --cp-* tokens in styles/tokens.css (same values).
    Do not edit casually: the visual regression tests compare the Next.js page with the legacy page. */
 /* Ceempod landing page — shared design system styles
    Responsive: desktop (default), tablet (600-1023px), mobile (<=599px) via media queries; rule order matches the approved design */
 /* Fix F-16: the approved design sets body{margin:0}; it was dropped when the canvas was exported */
 body{margin:0}
-.lp{--indigo:#4338E8;--indigo-d:#3328CB;--navy:#10152D;--soft:#F5F6FF;--amber:#FFB020;--slate:#64748B;--ink2:#4B5870;--line:#E5E7EB;--tint:#ECEDFE;--tint2:#D9DBFB;
+.lp{--indigo:var(--cp-indigo);--indigo-d:var(--cp-indigo-dark);--navy:var(--cp-navy);--soft:var(--cp-soft);--amber:var(--cp-amber);--slate:var(--cp-slate);--ink2:var(--cp-ink-2);--line:var(--cp-line);--tint:var(--cp-tint);--tint2:var(--cp-tint-2); /* values live in styles/tokens.css (Phase 2 A1) */
   display:block;width:100%;font-family:'Inter',system-ui,sans-serif;font-size:17px;line-height:1.6;color:var(--navy);background:#fff;-webkit-font-smoothing:antialiased;overflow-x:clip}
 .lp *,.lp *::before,.lp *::after{box-sizing:border-box}
 .lp h1,.lp h2,.lp h3,.lp h4,.lp p,.lp figure,.lp ul,.lp ol{margin:0;padding:0}

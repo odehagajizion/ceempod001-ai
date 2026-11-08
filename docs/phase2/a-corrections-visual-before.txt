@@ -1,0 +1,10 @@
+ok       desktop-1440.png  (byte-identical)
+ok       tablet-768.png  (byte-identical)
+ok       mobile-390.png  (byte-identical)
+ok       tablet-768-menu-open.png  (byte-identical)
+ok       mobile-390-menu-open.png  (byte-identical)
+CHANGED  app-home-1440.png  2486 of 1296000 pixels differ (0.1918%); see _actual/ and _diff/
+CHANGED  app-home-768.png  106692 of 786432 pixels differ (13.5666%); see _actual/ and _diff/
+CHANGED  app-home-390.png  86998 of 329160 pixels differ (26.4303%); see _actual/ and _diff/
+
+3 screenshot(s) differ from the baseline.
