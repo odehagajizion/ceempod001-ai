@@ -5,7 +5,7 @@ Next.js (App Router), React and TypeScript.
 
 ## Project status
 
-**Phase 2 batches A1–A3 (design system, app shell, interaction patterns) are implemented on branch `phase-2/a-foundation`, awaiting review. No backend exists yet.**
+**Phase 2 batches A1–A3 (design system, app shell, interaction patterns) are merged into `main` (pull request #1). Batch B1 (local database tooling) is in progress on `phase-2/b1-database-tooling`. No product backend exists yet.**
 
 | Item | Status |
 |---|---|
@@ -80,7 +80,7 @@ docs/                      phase0/, phase1/, phase2/ (readiness plan, batch repo
 
 ## Git
 - `baseline-original` tag: the page exactly as first exported (before Phase 0).
-- `main`: the platform (Phase 1 merged). Remote: `origin` = github.com/odehagajizion/ceempod001-ai (private).
+- `main`: the platform (Phase 1 and Phase 2 A1–A3 merged). Remote: `origin` = github.com/odehagajizion/ceempod001-ai (private).
 - Line endings are normalised by `.gitattributes`.
 
 ## Notes

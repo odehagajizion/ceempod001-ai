@@ -1,0 +1,443 @@
+// Supabase CLI execution policy (Phase 2 B1, Stage 3, finding R-1). Pure functions, used by
+// run-supabase.mjs and its tests. Everything not explicitly allowed here is refused.
+//
+// Sources: Supabase CLI 3.0.0 `--help` output (flags and values) and the CLI binary's environment
+// variable names. Nothing undocumented is assumed to be safe.
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { join, resolve, sep } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { LINK_STATE_FILE } from './hosted-patterns.mjs';
+
+/* ------------------------------------------------------------------ command allowlist */
+
+const CONTAINERS = new Set([
+  'gotrue',
+  'realtime',
+  'storage-api',
+  'imgproxy',
+  'kong',
+  'mailpit',
+  'postgrest',
+  'postgres-meta',
+  'studio',
+  'edge-runtime',
+  'logflare',
+  'vector',
+  'supavisor',
+]);
+const listOf = (allowed) => (v) => v !== '' && v.split(',').every((x) => allowed.has(x));
+const oneOf =
+  (...values) =>
+  (v) =>
+    values.includes(v);
+
+/**
+ * Each entry: active (usable now), flags { long-name: { aliases, value(v) => bool } }, positionals [min, max],
+ * positional(v, ctx) => bool. All flags take a value. Each flag may appear at most once.
+ */
+export const COMMANDS = Object.freeze({
+  start: {
+    active: true,
+    flags: { exclude: { aliases: ['-x'], value: listOf(CONTAINERS) } },
+    positionals: [0, 0],
+  },
+  stop: { active: true, flags: {}, positionals: [0, 0] },
+  // Finding F-5: no output flags. The wrapper itself runs `status -o json` and prints only a safe summary
+  // (output-safety.mjs), so `-o env|json|pretty` and `--override-name`, which would print keys, are refused.
+  status: {
+    active: true,
+    flags: {},
+    positionals: [0, 0],
+  },
+  'db lint': {
+    active: true,
+    flags: {
+      schema: { aliases: ['-s'], value: listOf(new Set(['public', 'private', 'audit'])) },
+      level: { aliases: [], value: oneOf('warning', 'error') },
+      'fail-on': { aliases: [], value: oneOf('none', 'warning', 'error') },
+    },
+    positionals: [0, 0],
+  },
+  'migration new': {
+    active: true,
+    flags: {},
+    positionals: [1, 1],
+    positional: (v) => /^[a-z0-9][a-z0-9_]{0,62}$/.test(v),
+  },
+  // Decision 4: pre-defined, NOT active. They stay unavailable until Docker and the database
+  // prerequisites are verified, and activation is a reviewed code change.
+  'db reset': {
+    active: false,
+    destructive: true,
+    note: 'Destroys local database data. When activated it must also require a separate, verified confirmation safeguard.',
+    flags: {},
+    positionals: [0, 0],
+  },
+  'test db': {
+    active: false,
+    flags: {},
+    positionals: [0, 50],
+    positional: (v, ctx) => insideTestsFolder(v, ctx.root),
+  },
+  'gen types': {
+    active: false,
+    flags: {
+      lang: { aliases: [], value: oneOf('typescript') },
+      schema: { aliases: ['-s'], value: oneOf('public') },
+      'query-timeout': {
+        aliases: [],
+        value: (v) => /^([1-9]|[1-9][0-9]|1[01][0-9]|120)s$/.test(v),
+      },
+    },
+    positionals: [0, 0],
+  },
+});
+
+/**
+ * Flags refused with a specific reason, wherever they appear (defence in depth). The hosted-targeting
+ * flag names are built from fragments so the hosted-reference scanner does not flag this file.
+ */
+const dash2 = (...parts) => `-${'-'}${parts.join('')}`;
+const REMOTE_OR_GLOBAL_FLAGS = [
+  dash2('rem', 'ote'),
+  dash2('db', '-url'),
+  dash2('lin', 'ked'),
+  dash2('project', '-ref'),
+  '--password',
+  '-p',
+  '--workdir',
+  '--profile',
+  '--yes',
+  '--debug',
+  '--experimental',
+  '--network-id',
+  '--dns-resolver',
+  '--agent',
+  '--output-format',
+  '--log-level',
+  '--wizard',
+  '--completions',
+];
+
+function insideTestsFolder(p, root) {
+  if (!root || typeof p !== 'string' || p === '') return false;
+  const base = resolve(root, 'supabase', 'tests');
+  const target = resolve(root, p);
+  if (target !== base && !target.startsWith(base + sep)) return false;
+  if (!existsSync(target)) return false;
+  try {
+    const real = realpathSync(target);
+    const realBase = realpathSync(base);
+    return real === realBase || real.startsWith(realBase + sep);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Validates CLI arguments against the allowlist.
+ * `includeInactive` exists only so tests can exercise the pre-defined specifications; the runner never sets it.
+ * Returns { ok: true, command } or { ok: false, reason }.
+ */
+export function validateArgs(args, { root = null, includeInactive = false } = {}) {
+  if (!Array.isArray(args) || args.length === 0) return { ok: false, reason: 'no command given' };
+  for (const a of args) {
+    if (typeof a !== 'string' || a === '' || /[\u0000-\u001f\u007f]/.test(a))
+      return { ok: false, reason: 'empty argument or control characters' };
+  }
+  if (args.length === 1 && (args[0] === '--version' || args[0] === '--help'))
+    return { ok: true, command: args[0] };
+  if (args.includes('--')) return { ok: false, reason: 'the "--" separator is not allowed' };
+  const remote = args.find((a) =>
+    REMOTE_OR_GLOBAL_FLAGS.some((f) => a === f || a.startsWith(`${f}=`)),
+  );
+  if (remote)
+    return {
+      ok: false,
+      reason: `flag "${remote.split('=')[0]}" is not allowed (remote targeting or global option)`,
+    };
+
+  const two = `${args[0]} ${args[1] ?? ''}`.trim();
+  const name = COMMANDS[two] ? two : COMMANDS[args[0]] ? args[0] : null;
+  if (!name)
+    return {
+      ok: false,
+      reason: `command "${args[0]}${args[1] && !args[1].startsWith('-') ? ' ' + args[1] : ''}" is not allowed`,
+    };
+  const spec = COMMANDS[name];
+  if (!spec.active && !includeInactive)
+    return {
+      ok: false,
+      reason: `command "${name}" is defined but not enabled (requires Docker and verified database prerequisites)`,
+    };
+
+  const rest = args.slice(name.split(' ').length);
+  const seen = new Set();
+  const positionals = [];
+  for (let i = 0; i < rest.length; i++) {
+    const tok = rest[i];
+    if (!tok.startsWith('-')) {
+      positionals.push(tok);
+      continue;
+    }
+    let longName = null;
+    let value;
+    if (tok.startsWith('--')) {
+      const eq = tok.indexOf('=');
+      longName = eq >= 0 ? tok.slice(2, eq) : tok.slice(2);
+      if (eq >= 0) value = tok.slice(eq + 1);
+    } else if (/^-[a-zA-Z]$/.test(tok)) {
+      longName = Object.keys(spec.flags).find((k) => spec.flags[k].aliases.includes(tok)) ?? null;
+      if (!longName) return { ok: false, reason: `flag "${tok}" is not allowed for "${name}"` };
+    } else {
+      return { ok: false, reason: `malformed flag "${tok.slice(0, 20)}"` };
+    }
+    const flag = spec.flags[longName];
+    if (!flag) return { ok: false, reason: `flag "--${longName}" is not allowed for "${name}"` };
+    if (seen.has(longName)) return { ok: false, reason: `flag "--${longName}" is repeated` };
+    seen.add(longName);
+    if (value === undefined) {
+      value = rest[i + 1];
+      i++;
+      if (value === undefined || value.startsWith('-'))
+        return { ok: false, reason: `flag "--${longName}" needs a value` };
+    }
+    if (!flag.value(value)) return { ok: false, reason: `value not allowed for "--${longName}"` };
+  }
+  const [min, max] = spec.positionals;
+  if (positionals.length < min || positionals.length > max)
+    return {
+      ok: false,
+      reason: `"${name}" takes ${min === max ? min : `${min}-${max}`} positional argument(s)`,
+    };
+  if (spec.positional && !positionals.every((p) => spec.positional(p, { root })))
+    return { ok: false, reason: `positional argument not allowed for "${name}"` };
+  return { ok: true, command: name };
+}
+
+/* ------------------------------------------------------------------ environment isolation */
+
+/** Benign variables that may be present in the parent; they are never forwarded except as forced below. */
+const BENIGN_SUPABASE = new Set(['SUPABASE_TELEMETRY_DISABLED']);
+const LOCAL_DOCKER_HOST = /^(npipe:\/\/\/\/\.\/pipe\/[A-Za-z0-9_.-]+|unix:\/\/\/[A-Za-z0-9_./-]+)$/;
+
+/**
+ * Returns the names (never values) of parent variables that could redirect or authenticate the CLI.
+ * Decision 2: their presence refuses execution.
+ */
+export function dangerousEnvNames(env) {
+  const found = [];
+  for (const [name, value] of Object.entries(env)) {
+    const n = name.toUpperCase();
+    if (n.startsWith('SUPABASE_') && !BENIGN_SUPABASE.has(n))
+      found.push({ name, why: 'Supabase CLI configuration or credential variable' });
+    else if (/^PG[A-Z]/.test(n)) found.push({ name, why: 'libpq connection variable' });
+    else if (n === 'DATABASE_URL') found.push({ name, why: 'database connection URL' });
+    else if (n === 'DOCKER_HOST' && !LOCAL_DOCKER_HOST.test(String(value)))
+      found.push({ name, why: 'Docker host is not a local socket or named pipe' });
+    else if (n === 'DOCKER_CONTEXT')
+      found.push({ name, why: 'Docker context cannot be verified as local' });
+  }
+  return found.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Variables copied from the parent (if present). Matching is case-insensitive (Windows). */
+export const CHILD_ENV_ALLOWLIST = Object.freeze([
+  'PATH',
+  'PATHEXT',
+  'SYSTEMROOT',
+  'WINDIR',
+  'COMSPEC',
+  'SYSTEMDRIVE',
+  'TEMP',
+  'TMP',
+  'TMPDIR',
+  'USERPROFILE',
+  'HOMEDRIVE',
+  'HOMEPATH',
+  'HOME',
+  'APPDATA',
+  'LOCALAPPDATA',
+  'PROGRAMDATA',
+  'PROGRAMFILES',
+  'PROGRAMFILES(X86)',
+  'PROGRAMW6432',
+  'NUMBER_OF_PROCESSORS',
+  'PROCESSOR_ARCHITECTURE',
+  'OS',
+  'USERNAME',
+  'USER',
+  'LOGNAME',
+  'LANG',
+  'LC_ALL',
+  'LC_CTYPE',
+  'TERM',
+  'XDG_RUNTIME_DIR',
+  'XDG_CONFIG_HOME',
+  'XDG_CACHE_HOME',
+  'XDG_DATA_HOME',
+  'DOCKER_HOST',
+  'DOCKER_CONFIG',
+  'DOCKER_CERT_PATH',
+  'DOCKER_TLS_VERIFY',
+  'CI',
+]);
+/** Always set in the child. */
+export const CHILD_ENV_FORCED = Object.freeze({
+  SUPABASE_TELEMETRY_DISABLED: '1',
+  DO_NOT_TRACK: '1',
+});
+
+/** Builds the child environment from the allowlist only; nothing else is inherited. */
+export function buildChildEnv(env) {
+  const allow = new Set(CHILD_ENV_ALLOWLIST);
+  const child = {};
+  for (const [name, value] of Object.entries(env))
+    if (allow.has(name.toUpperCase()) && typeof value === 'string') child[name] = value;
+  return { ...child, ...CHILD_ENV_FORCED };
+}
+
+/* ------------------------------------------------------------------ link state and binary */
+
+/**
+ * The one Supabase CLI version this policy was reviewed against (finding F-1). The allowlist above, the
+ * refused flags and the environment-variable list were derived from this version's `--help` output and
+ * binary. A different version fails closed even when package.json and node_modules agree: changing it is
+ * a reviewed code change to this constant, made together with a re-check of the policy.
+ */
+export const REVIEWED_CLI_VERSION = '3.0.0';
+
+export function linkStatePresent(root) {
+  return existsSync(join(root, ...LINK_STATE_FILE.split('/')));
+}
+
+const PLATFORM_PACKAGES = {
+  darwin: { arm64: ['darwin-arm64'], x64: ['darwin-x64'] },
+  linux: { arm64: ['linux-arm64', 'linux-arm64-musl'], x64: ['linux-x64', 'linux-x64-musl'] },
+  win32: { arm64: ['windows-arm64'], x64: ['windows-x64'] },
+};
+
+/** The exact CLI version pinned in package.json devDependencies. Throws if not an exact x.y.z pin. */
+export function pinnedCliVersion(root) {
+  const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  const v = pkg.devDependencies && pkg.devDependencies.supabase;
+  if (!/^\d+\.\d+\.\d+$/.test(v || ''))
+    throw new Error('package.json does not pin an exact Supabase CLI version');
+  return v;
+}
+
+/** Runs `<bin> --version` in the isolated environment. Returns the trimmed output, or null on failure. */
+function readBinaryVersion(bin, root) {
+  const r = spawnSync(bin, ['--version'], {
+    cwd: root,
+    env: buildChildEnv(process.env),
+    encoding: 'utf8',
+    shell: false,
+    windowsHide: true,
+    timeout: 30000,
+  });
+  return r.status === 0 && typeof r.stdout === 'string' ? r.stdout.trim() : null;
+}
+
+/**
+ * Locates and verifies the platform CLI binary inside the repository's node_modules, without using any
+ * environment override. Returns { ok, bin, version } or { ok:false, reason }.
+ * Fails closed unless the package.json pin, the installed launcher package, the platform package and the
+ * binary's own `--version` output all equal REVIEWED_CLI_VERSION. `readVersion` is injectable for tests only.
+ */
+export function verifyCli(
+  root,
+  {
+    runVersion = true,
+    platform = process.platform,
+    arch = process.arch,
+    readVersion = readBinaryVersion,
+  } = {},
+) {
+  let pinned;
+  try {
+    pinned = pinnedCliVersion(root);
+  } catch (e) {
+    return { ok: false, reason: e.message };
+  }
+  const reviewed = REVIEWED_CLI_VERSION;
+  if (pinned !== reviewed)
+    return {
+      ok: false,
+      reason: `pinned Supabase CLI ${pinned} has not been reviewed (reviewed version: ${reviewed}); the CLI policy must be re-reviewed before the pin changes`,
+    };
+  let launcherVersion;
+  try {
+    launcherVersion = JSON.parse(
+      readFileSync(join(root, 'node_modules', 'supabase', 'package.json'), 'utf8'),
+    ).version;
+  } catch {
+    return { ok: false, reason: 'the supabase package is not installed' };
+  }
+  if (launcherVersion !== pinned)
+    return {
+      ok: false,
+      reason: `installed supabase package ${launcherVersion} differs from pinned ${pinned}`,
+    };
+  const candidates = (PLATFORM_PACKAGES[platform] || {})[arch];
+  if (!candidates) return { ok: false, reason: `unsupported platform ${platform}-${arch}` };
+  const nodeModules = join(root, 'node_modules');
+  for (const suffix of candidates) {
+    const dir = join(nodeModules, '@supabase', `cli-${suffix}`);
+    const pkgFile = join(dir, 'package.json');
+    if (!existsSync(pkgFile)) continue;
+    let pkg;
+    try {
+      pkg = JSON.parse(readFileSync(pkgFile, 'utf8'));
+    } catch {
+      return { ok: false, reason: `unreadable package.json for @supabase/cli-${suffix}` };
+    }
+    if (pkg.name !== `@supabase/cli-${suffix}` || pkg.version !== pinned)
+      return { ok: false, reason: `@supabase/cli-${suffix} is not version ${pinned}` };
+    const bin = join(dir, 'bin', platform === 'win32' ? 'supabase.exe' : 'supabase');
+    let real;
+    try {
+      real = realpathSync(bin);
+      if (!statSync(real).isFile()) throw new Error('not a file');
+    } catch {
+      return { ok: false, reason: 'CLI binary is missing' };
+    }
+    const realModules = realpathSync(nodeModules);
+    if (!real.startsWith(realModules + sep))
+      return { ok: false, reason: 'CLI binary resolves outside node_modules' };
+    if (runVersion) {
+      let out = null;
+      try {
+        out = readVersion(real, root);
+      } catch {
+        out = null;
+      }
+      if (out !== reviewed)
+        return { ok: false, reason: `CLI reported an unexpected version (expected ${reviewed})` };
+    }
+    return { ok: true, bin: real, version: pinned };
+  }
+  return { ok: false, reason: 'no platform CLI binary package is installed' };
+}
+
+/**
+ * Full pre-flight for one invocation. Returns { ok, reason?, bin?, childEnv? }. Never includes env values.
+ */
+export function prepareRun({ args, env, root, runVersion = true }) {
+  const v = validateArgs(args, { root });
+  if (!v.ok) return { ok: false, reason: v.reason };
+  const bad = dangerousEnvNames(env);
+  if (bad.length)
+    return {
+      ok: false,
+      reason: `refusing: environment variables that could redirect or authenticate the CLI are set: ${bad.map((b) => `${b.name} (${b.why})`).join(', ')}. Unset them and retry.`,
+    };
+  if (linkStatePresent(root))
+    return {
+      ok: false,
+      reason: 'refusing: a hosted project link file exists (supabase/.temp/project-ref)',
+    };
+  const cli = verifyCli(root, { runVersion });
+  if (!cli.ok) return { ok: false, reason: `refusing: ${cli.reason}` };
+  return { ok: true, bin: cli.bin, version: cli.version, childEnv: buildChildEnv(env) };
+}

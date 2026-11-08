@@ -17,7 +17,16 @@
     "test:app": "node tests/app.mjs",
     "test:visual": "node tests/visual.mjs",
     "test:visual:update": "node tests/visual.mjs --update",
-    "test:parity": "node tests/legacy-parity.mjs"
+    "test:parity": "node tests/legacy-parity.mjs",
+    "test:rules": "node --test \"tests/rules/*.test.mjs\"",
+    "test:guards": "vitest run --project db tests/db/guards",
+    "format:check": "prettier --check scripts tests/db tests/rules vitest.config.ts .prettierrc.json",
+    "db:guard": "node scripts/db/check-no-hosted.mjs",
+    "db:start": "node scripts/db/run-supabase.mjs start",
+    "db:stop": "node scripts/db/run-supabase.mjs stop",
+    "db:status": "node scripts/db/run-supabase.mjs status",
+    "db:lint": "node scripts/db/run-supabase.mjs db lint",
+    "db:migration:new": "node scripts/db/run-supabase.mjs migration new"
   },
   "dependencies": {
     "next": "16.4.5",
@@ -26,6 +35,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
+    "@supabase/supabase-js": "2.119.0",
     "@types/node": "^22",
     "@types/react": "19.3.0",
     "@types/react-dom": "^19",
@@ -34,7 +44,10 @@
     "pixelmatch": "7.0.0",
     "playwright": "1.63.0",
     "pngjs": "7.0.0",
-    "typescript": "5.9.3"
+    "prettier": "3.9.10",
+    "supabase": "3.0.0",
+    "typescript": "5.9.3",
+    "vitest": "5.1.0"
   },
   "engines": { "node": ">=22.18" }
 }

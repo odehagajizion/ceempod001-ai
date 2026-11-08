@@ -1,2 +1,6 @@
 * text=auto
 *.png binary
+# Phase 2 B1: keep SQL, TOML and Node scripts LF on every OS (CRLF would change migration checksums)
+*.sql text eol=lf
+*.toml text eol=lf
+*.mjs text eol=lf
