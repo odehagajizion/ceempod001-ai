@@ -1,0 +1,68 @@
+# Batch A verification run (after corrections), 2026-11-08T00:52Z, Node v24.21.0, branch phase-2/a-foundation, clean build
+== typecheck
+0 errors
+== lint
+0 problems
+== build
+✓ Compiled successfully in 9.1s
+✓ Generating static pages using 7 workers (18/18) in 2.3s
+== unit
+ℹ tests 12
+ℹ pass 12
+ℹ fail 0
+== checks (landing + routes)
+PASS  axe landing @1440: no new serious/critical violations  27 rules passed
+PASS  axe landing @390: no new serious/critical violations  28 rules passed
+PASS  axe /home @1440: no new serious/critical violations  27 rules passed
+PASS  axe /sign-in @390: no new serious/critical violations  24 rules passed
+47 passed, 0 failed, 0 warnings
+== app (A1–A3)
+PASS  all controls and standalone links ≥44 px on /home @1440
+PASS  all controls and standalone links ≥44 px on /home @390
+PASS  all controls and standalone links ≥44 px on /design @1440
+PASS  all controls and standalone links ≥44 px on /design @390
+PASS  all controls and standalone links ≥44 px on /settings/privacy @1440
+PASS  all controls and standalone links ≥44 px on /settings/privacy @390
+PASS  all controls and standalone links ≥44 px on /sign-in @1440
+PASS  all controls and standalone links ≥44 px on /sign-in @390
+PASS  all controls and standalone links ≥44 px on /this-route-does-not-exist @1440
+PASS  all controls and standalone links ≥44 px on /this-route-does-not-exist @390
+PASS  /design: skip link is the first stop and visible when focused  184x42 at top 12
+PASS  /home: skip link is the first stop and visible when focused  194x50 at top 12
+PASS  /sign-in: skip link is the first stop and visible when focused  194x50 at top 12
+PASS  desktop: exactly one "nothing is functional yet" notice is visible  1 visible
+PASS  tablet: exactly one "nothing is functional yet" notice is visible  1 visible
+PASS  mobile: exactly one "nothing is functional yet" notice is visible  1 visible
+PASS  axe /home @1440: no violations
+PASS  axe /home @390: no violations
+PASS  axe /design @1440: no violations
+PASS  axe /design @390: no violations
+PASS  axe /settings/access-log @1440: no violations
+PASS  axe /settings/access-log @390: no violations
+PASS  axe /onboarding @1440: no violations
+PASS  axe /onboarding @390: no violations
+PASS  axe /home @768: no violations
+75 passed, 0 failed
+== visual (app-home baselines regenerated after the approved corrections; landing compared)
+ok       desktop-1440.png  (byte-identical)
+ok       tablet-768.png  (byte-identical)
+ok       mobile-390.png  (byte-identical)
+ok       tablet-768-menu-open.png  (byte-identical)
+ok       mobile-390-menu-open.png  (byte-identical)
+created  app-home-1440.png
+created  app-home-768.png
+created  app-home-390.png
+
+Visual regression: all screenshots match.
+== visual determinism
+8
+== legacy parity (real fonts)
+ok      desktop 1440x18557: 0 differing pixels | fonts legacy=[Inter, Plus Jakarta Sans] next=[Inter, Plus Jakarta Sans] | Google font requests: legacy=3 next=0
+ok      tablet 768x24457: 0 differing pixels | fonts legacy=[Inter, Plus Jakarta Sans] next=[Inter, Plus Jakarta Sans] | Google font requests: legacy=3 next=0
+ok      mobile 390x27817: 0 differing pixels | fonts legacy=[Inter, Plus Jakarta Sans] next=[Inter, Plus Jakarta Sans] | Google font requests: legacy=3 next=0
+
+Legacy parity: identical with real fonts; the Next.js page makes no Google Fonts requests.
+== lockfile / engines
+package.json >=22.18 | lockfile >=22.18
+== audit
+found 0 vulnerabilities

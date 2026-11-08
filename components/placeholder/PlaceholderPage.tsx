@@ -18,11 +18,11 @@ export function PlaceholderPage({ route }: { route: RouteKey }) {
       <p className={styles.purpose}>{r.purpose}</p>
       <dl className={styles.facts}>
         <div><dt>Status</dt><dd>Route structure only. No sign-in, data or features are connected.</dd></div>
-        {'plannedPhase' in r && <div><dt>Planned</dt><dd>{r.plannedPhase} (proposed, not yet approved)</dd></div>}
+        {'plannedBatch' in r && <div><dt>Planned</dt><dd>{r.plannedBatch}. Timing depends on decisions still open.</dd></div>}
         <div><dt>Path</dt><dd><code>{r.href}</code></dd></div>
       </dl>
       <p className={styles.back}>
-        <Link href="/">Back to the Ceempod home page</Link>
+        <Link href="/" className="cp-target-link">Back to the Ceempod home page</Link>
       </p>
     </section>
   );

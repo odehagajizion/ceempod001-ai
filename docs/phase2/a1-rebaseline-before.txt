@@ -1,0 +1,11 @@
+Target: next
+CHANGED  desktop-1440.png  size 1440x18374 vs 1440x18557
+CHANGED  tablet-768.png  size 768x24247 vs 768x24457
+CHANGED  mobile-390.png  size 390x27100 vs 390x27817
+CHANGED  tablet-768-menu-open.png  194332 of 786432 pixels differ (24.7106%); see _actual/ and _diff/
+CHANGED  mobile-390-menu-open.png  25419 of 329160 pixels differ (7.7224%); see _actual/ and _diff/
+created  app-home-1440.png
+created  app-home-768.png
+created  app-home-390.png
+
+5 screenshot(s) differ from the baseline.

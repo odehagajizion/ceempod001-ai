@@ -1,0 +1,114 @@
+.dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--cp-radius-lg);
+  background: #fff;
+  color: var(--cp-text);
+  box-shadow: var(--cp-shadow-lg);
+  font: 400 16px/1.6 var(--cp-font-body);
+}
+
+.dialog::backdrop {
+  background: rgba(16, 21, 45, .45);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--cp-space-4);
+  padding: var(--cp-space-6) var(--cp-space-6) 0;
+}
+
+.title {
+  margin: 0;
+  padding-top: 8px;
+  font: 700 22px/1.25 var(--cp-font-display);
+  letter-spacing: -.01em;
+}
+
+.close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--cp-target);
+  height: var(--cp-target);
+  margin: -4px -8px 0 0;
+  border: 0;
+  border-radius: var(--cp-radius-sm);
+  background: transparent;
+  color: var(--cp-text-muted);
+  cursor: pointer;
+}
+
+.close:hover { background: var(--cp-neutral-bg); color: var(--cp-text); }
+
+.dialog :focus-visible {
+  outline: 3px solid var(--cp-focus);
+  outline-offset: 2px;
+}
+
+.desc {
+  padding: var(--cp-space-2) var(--cp-space-6) 0;
+  color: var(--cp-text-muted);
+}
+
+.desc p { margin: 0 0 8px; }
+
+.body {
+  padding: var(--cp-space-4) var(--cp-space-6);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-4);
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--cp-space-3);
+  padding: var(--cp-space-4) var(--cp-space-6) var(--cp-space-6);
+  border-top: 1px solid var(--cp-border);
+  margin-top: var(--cp-space-2);
+}
+
+/* Sheet: right-hand panel on wide screens, bottom sheet on phones. */
+.sheet {
+  margin: 0 0 0 auto;
+  width: min(440px, 100vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: var(--cp-radius-lg) 0 0 var(--cp-radius-lg);
+}
+
+.sheet .panel { height: 100%; }
+.sheet .body { flex: 1; }
+
+@media (max-width: 599px) {
+  .sheet {
+    margin: auto 0 0;
+    width: 100vw;
+    max-width: 100vw;
+    height: fit-content; /* auto would stretch a fixed-position modal between its insets */
+    max-height: 85dvh;
+    border-radius: var(--cp-radius-lg) var(--cp-radius-lg) 0 0;
+  }
+
+  /* Size the bottom sheet to its content (scrolls when taller than 85% of the screen). */
+  .sheet .panel { height: auto; }
+  .sheet .body { flex: initial; }
+
+  .footer { flex-direction: column-reverse; }
+  .footer > * { width: 100%; }
+}
+
+:global(html:has(dialog[open])) { overflow: hidden; }

@@ -1,12 +1,11 @@
 /**
- * Single source of truth for the platform's route map.
+ * Single source of truth for the platform's route map (Phase 2 A2, design handoff rev 3).
  *
  * `status: 'placeholder'` means the route exists so the structure is in place, but it has NO working
  * functionality: no authentication, no data, no forms. Placeholder pages say so on screen.
- * `plannedPhase` follows the phased plan in LANDING_PAGE_TECHNICAL_AUDIT.md section 11.2. It is a
- * proposal, not an approved schedule.
+ * `plannedBatch` is shown on the placeholder page and refers to the Phase 2B readiness plan (docs/phase2/PHASE_2B_ENGINEERING_READINESS.md).
  */
-export type RouteArea = 'marketing' | 'auth' | 'member' | 'guild';
+export type RouteArea = 'marketing' | 'auth' | 'onboarding' | 'member' | 'account' | 'reviewer' | 'guild';
 export type RouteStatus = 'live' | 'placeholder';
 
 export interface PlatformRoute {
@@ -16,25 +15,50 @@ export interface PlatformRoute {
   status: RouteStatus;
   /** What the area is for, in one sentence. */
   purpose: string;
-  plannedPhase?: string;
+  plannedBatch?: string;
 }
 
 export const ROUTES = {
   home: { href: '/', title: 'Landing page', area: 'marketing', status: 'live', purpose: 'Public introduction to Ceempod.' },
-  signUp: { href: '/sign-up', title: 'Sign up', area: 'auth', status: 'placeholder', plannedPhase: 'Phase 3 (auth and profiles)', purpose: 'Create a Ceempod account.' },
-  signIn: { href: '/sign-in', title: 'Sign in', area: 'auth', status: 'placeholder', plannedPhase: 'Phase 3 (auth and profiles)', purpose: 'Sign in to an existing Ceempod account.' },
-  onboarding: { href: '/onboarding', title: 'Member onboarding', area: 'member', status: 'placeholder', plannedPhase: 'Phase 3 (auth and profiles)', purpose: 'Set up interests, goals, current skills and availability after signing up.' },
-  dashboard: { href: '/dashboard', title: 'Dashboard', area: 'member', status: 'placeholder', plannedPhase: 'Phase 3 onwards', purpose: "A member's home: current pods, tasks, learning steps and next actions." },
-  profile: { href: '/profile', title: 'Profile', area: 'member', status: 'placeholder', plannedPhase: 'Phase 3 (auth and profiles)', purpose: 'Interests, developing skills, contributions and evidence, subject to visibility settings.' },
-  discover: { href: '/discover', title: 'Discover', area: 'member', status: 'placeholder', plannedPhase: 'Phase 5 (community and opportunities)', purpose: 'Find projects, ventures, people and opportunities that fit your goals.' },
-  capability: { href: '/capability', title: 'Capability development', area: 'member', status: 'placeholder', plannedPhase: 'Not yet scheduled', purpose: 'Guided learning pathways, practice tasks, feedback and progress toward demonstrated competence.' },
-  ventures: { href: '/ventures', title: 'Ventures and Pods', area: 'member', status: 'placeholder', plannedPhase: 'Phase 4 (pods and projects)', purpose: 'Ventures and projects, the Pods working on them, tasks, milestones and contributions.' },
-  community: { href: '/community', title: 'Community', area: 'member', status: 'placeholder', plannedPhase: 'Phase 5 (community and opportunities)', purpose: 'Questions, progress updates, projects and resources shared between members.' },
-  inbox: { href: '/inbox', title: 'Inbox', area: 'member', status: 'placeholder', plannedPhase: 'Phase 4 (basic notifications)', purpose: 'Messages and notifications.' },
-  guild: { href: '/guild', title: 'Guild Command Centre', area: 'guild', status: 'placeholder', plannedPhase: 'Phase 5 (basic guild dashboard)', purpose: 'Guidance and governance: member overview, pod health, participation and proposal review, within defined permissions.' },
+  signUp: { href: '/sign-up', title: 'Sign up', area: 'auth', status: 'placeholder', plannedBatch: 'Batch C1 (authentication)', purpose: 'Create a Ceempod account.' },
+  signIn: { href: '/sign-in', title: 'Sign in', area: 'auth', status: 'placeholder', plannedBatch: 'Batch C1 (authentication)', purpose: 'Sign in to an existing Ceempod account.' },
+  onboarding: { href: '/onboarding', title: 'Onboarding', area: 'onboarding', status: 'placeholder', plannedBatch: 'Batch C2 (onboarding)', purpose: 'A five-step onboarding after you sign up. Your profile stays private by default.' },
+
+  // The five destinations (handoff §1, §7)
+  appHome: { href: '/home', title: 'Home', area: 'member', status: 'placeholder', plannedBatch: 'After Learn, My Pods and Inbox, because Home summarises them (plan §9.1)', purpose: 'Your next step, Pod updates and anything waiting for you.' },
+  learn: { href: '/learn', title: 'Learn', area: 'member', status: 'placeholder', plannedBatch: 'Batch D1–D4 (goals, evidence, review, appeals)', purpose: 'One learning goal, activities, evidence, review and appeal, with full history.' },
+  discover: { href: '/discover', title: 'Discover', area: 'member', status: 'placeholder', plannedBatch: 'Batch E1 (ventures and Discover)', purpose: 'Find beginner tasks and ventures.' },
+  pods: { href: '/pods', title: 'My Pods', area: 'member', status: 'placeholder', plannedBatch: 'Batch E2–E3 (Pods, Pod Engine)', purpose: 'Your Pods and their workspaces; before you join one, explained Pod suggestions.' },
+  inbox: { href: '/inbox', title: 'Inbox', area: 'member', status: 'placeholder', plannedBatch: 'Batch F1–F4 (messaging, report, block)', purpose: 'Pod, direct and support conversations, with report and block.' },
+
+  // Account menu (provisional placement, readiness plan GAP-09)
+  profile: { href: '/profile', title: 'Profile', area: 'account', status: 'placeholder', plannedBatch: 'Batch C3 (profile and privacy)', purpose: 'Your profile and portfolio. Every field is private until you choose to share it.' },
+  privacy: { href: '/settings/privacy', title: 'Privacy settings', area: 'account', status: 'placeholder', plannedBatch: 'Batch C3 (profile and privacy)', purpose: 'Choose who can see each part of your profile. Every change is confirmed and recorded.' },
+  accessLog: { href: '/settings/access-log', title: 'Access log', area: 'account', status: 'placeholder', plannedBatch: 'Batch C4 (access log)', purpose: 'See who viewed or changed information about you, and why.' },
+  notices: { href: '/notices', title: 'Notices', area: 'account', status: 'placeholder', plannedBatch: 'Batch G1–G4 (governance)', purpose: 'Removal notices, protective actions and appeal outcomes that concern you, with appeal routes.' },
+
+  // Role-gated (shown only to people who hold the role; roles arrive in batch B2)
+  guild: { href: '/guild', title: 'Guild Command Centre', area: 'guild', status: 'placeholder', plannedBatch: 'Batch H1–H3 (after Guild operations are defined)', purpose: 'Guidance and governance: cohort-safe activity measures, reviews, people and applications, within defined permissions.' },
+
+  // Deferred (kept in the architecture, not in the navigation; handoff §1)
+  community: { href: '/community', title: 'Community', area: 'member', status: 'placeholder', plannedBatch: 'Deferred in the approved design (handoff rev 3); not scheduled', purpose: 'Questions, progress updates and resources shared between members. Deferred, not in the navigation.' },
 } as const satisfies Record<string, PlatformRoute>;
 
 export type RouteKey = keyof typeof ROUTES;
 
-/** Member application navigation, in display order. */
-export const APP_NAV: readonly RouteKey[] = ['dashboard', 'discover', 'capability', 'ventures', 'community', 'inbox', 'profile', 'guild'];
+/** The five primary destinations, in order (handoff rev 3 §1, approved). */
+export const PRIMARY_NAV = ['appHome', 'learn', 'discover', 'pods', 'inbox'] as const satisfies readonly RouteKey[];
+
+/** Account menu entries (provisional placement until GAP-09 is decided). */
+export const ACCOUNT_NAV = ['profile', 'privacy', 'accessLog', 'notices'] as const satisfies readonly RouteKey[];
+
+/** Roles that see the Guild entry. Roles are separate from the account (handoff §8.2); none exist until batch B2. */
+export const GUILD_ROLES = ['guild_reviewer', 'guild_safety_reviewer', 'guild_lead'] as const;
+export type Role = 'reviewer' | (typeof GUILD_ROLES)[number];
+
+/** Old Phase 1 paths, redirected permanently (308) to the new structure. */
+export const LEGACY_REDIRECTS: ReadonlyArray<{ source: string; destination: string }> = [
+  { source: '/dashboard', destination: '/home' },
+  { source: '/capability', destination: '/learn' },
+  { source: '/ventures', destination: '/pods' },
+];
