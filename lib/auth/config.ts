@@ -11,7 +11,8 @@
  *
  * They are deliberately NOT `NEXT_PUBLIC_*`: those are copied into the build output, and the app has no
  * browser-side auth client. When any of the first three is missing or unsafe, authentication is "not
- * configured": sign-in sends nothing and every protected page redirects to /sign-in (fail closed).
+ * configured" (fail closed): sign-in sends nothing, and protected pages and the email-link callback answer
+ * 503 with no redirect (lib/supabase/proxy.ts, app/auth/callback/route.ts).
  */
 
 export interface AuthConfig {
