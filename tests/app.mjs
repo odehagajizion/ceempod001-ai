@@ -1,6 +1,7 @@
 // Application shell and design-system checks (Phase 2, batches A1–A3). Runs against the Next.js build.
 // Usage: npm run build && node tests/app.mjs
 import AxeBuilder from '@axe-core/playwright';
+import { request as httpRequest } from 'node:http';
 import { startServer, newPage, pageFor, launch, open, useTestSession, sessionCookie, signInAs, testPassword, VIEWPORTS, TARGET } from './lib.mjs';
 
 if (TARGET !== 'next') { console.log('tests/app.mjs applies to the Next.js app only (TARGET=next).'); process.exit(0); }
@@ -456,9 +457,20 @@ await section('c1 email links never use the request’s host', async () => {
   const link = server.stub.mailTo(email);
   const back = link && new URL(new URL(link).searchParams.get('redirect_to') || '/', 'http://x');
   check(!!back && back.origin === server.url && !link.includes('evil.example'), 'the reset link points at this site (SITE_URL), not the forged host', back ? back.toString() : 'no link');
-  const bounce = await fetch(url('/home'), { redirect: 'manual', headers: { 'x-forwarded-host': 'evil.example', host: 'evil.example' } });
-  const where = new URL(bounce.headers.get('location') || '/', server.url);
-  check(bounce.status === 307 && where.origin === server.url && where.pathname === '/sign-in', 'the sign-in redirect also stays on this site with a forged host', bounce.headers.get('location'));
+  // fetch() silently replaces a forged Host header, so these requests use node:http, which sends it as given.
+  const rawGet = (path, headers) => new Promise((resolve, reject) => {
+    const req = httpRequest({ host: '127.0.0.1', port: new URL(server.url).port, path, headers }, (res) => {
+      res.resume();
+      resolve({ status: res.statusCode, location: res.headers.location ?? '' });
+    });
+    req.on('error', reject);
+    req.end();
+  });
+  for (const [label, headers] of [['Host', { host: 'evil.example' }], ['X-Forwarded-Host', { 'x-forwarded-host': 'evil.example' }], ['Host and X-Forwarded-Host', { host: 'evil.example', 'x-forwarded-host': 'evil.example' }]]) {
+    const bounce = await rawGet('/home', headers);
+    const where = new URL(bounce.location || '/', server.url);
+    check(bounce.status === 307 && where.origin === server.url && where.pathname === '/sign-in' && !bounce.location.includes('evil'), `the sign-in redirect stays on this site with a forged ${label}`, `${bounce.status} ${bounce.location}`);
+  }
 });
 
 await section('c1 provisional sign-in and email limits (GAP-25)', async () => {
