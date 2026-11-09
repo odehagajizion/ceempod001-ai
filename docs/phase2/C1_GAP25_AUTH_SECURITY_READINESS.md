@@ -113,8 +113,11 @@ Every auth call is made server-side (`createServerClient` in actions, proxy and 
 - **Severity for the pilot:** high for availability, low for confidentiality.
 
 ### 3.2 Per-account sign-in limit
-- **Limit:** 10 failures per 15 min allows at most about 960 guesses a day against one account. With a 12-character minimum, online guessing is impractical. The real risk is **credential stuffing** (reused passwords), which a per-account limit only slows.
-- **Gap: targeted lockout.** Anyone can pause any account's sign-in by sending 10 wrong passwords every 15 minutes. The key is the email, regardless of where the attempts come from. A Guild member could be kept out indefinitely (§3.9).
+- **Limit (at `57e03ff`):** 10 failures per 15 min allows at most about 960 guesses a day against one account. With a 12-character minimum, online guessing is impractical. The real risk is **credential stuffing** (reused passwords), which a per-account limit only slows.
+- **Gap: targeted lockout (at `57e03ff`).** Anyone can pause any account's sign-in by sending 10 wrong passwords every 15 minutes. The key is the email, regardless of where the attempts come from. A Guild member could be kept out indefinitely (§3.9).
+- **Since `18d3b32` (approved pilot thresholds):**
+  - Failures are keyed by account and visitor address together, so one address can no longer lock an account. This needs a trusted address header; without one, every visitor shares one key, and 10 failures still pause the account.
+  - Failures from many addresses can still pause it, through the account-wide limit of 50 per hour.
 - **Gap: reset doesn't unlock.** A successful password reset does not clear the failures, so the rightful owner stays paused after resetting.
 
 ### 3.3 Per-client IP limit
@@ -179,7 +182,7 @@ The current design (Ceempod's own limits in front of Supabase's) stays. It chang
    - **Depends on the database batch** (B1, blocked by Docker).
    - **Alternatives:** a managed key-value store such as Redis. That is faster, but it adds a service and a dependency, so it is not proposed.
 2. **Pass the visitor's IP to Supabase.** Send `Sb-Forwarded-For` with the visitor IP the app already trusts, **if** §6 confirms that hosted Supabase honours it. Otherwise, ask Supabase to raise `sign_in_sign_ups` and `token_refresh` for the project, keeping Ceempod's own per-client limits as the real control.
-3. **Key per-account limits by (account, IP), with a softer account-wide ceiling.**
+3. **Key per-account limits by (account, IP), with a softer account-wide ceiling.** The keys and the ceiling were applied with the approved pilot thresholds in `18d3b32`. Clearing limits after a reset and the CAPTCHA challenge are still proposals.
    - **(account, IP):** 10 failures per 15 min is a pause for that address only.
    - **Account-wide:** a higher ceiling (§5) across all addresses, after which every attempt for that account needs a challenge (CAPTCHA, if approved) or is paused.
    - **Reset:** a successful password reset clears every bucket for that account.
@@ -289,7 +292,7 @@ Run against a **local** Supabase stack (`npm run db:start`, once Docker is avail
 | 2 | Choose the email provider and domain (GAP-26); configure SMTP with SPF/DKIM/DMARC (R-21) | GAP-26 | Operations [DECISION] |
 | 3 | Make Docker available; run V1 to V16 locally; fix anything they show | Docker | Engineering |
 | 4 | Harden `supabase/config.toml` (confirmations, `max_frequency`, `minimum_password_length`, `site_url`/redirects) and record the same values for the hosted pilot project | Steps 0 and 3 | Engineering |
-| 5 | Shared limiter in Postgres (§4.1), (account, IP) keys, account-wide ceiling, reset clears (§4.3) | Database batch (B1/B2), step 0 | Engineering |
+| 5 | Shared limiter in Postgres (§4.1); reset clears (§4.3). The (account, IP) keys and the account-wide ceiling are already applied (`18d3b32`) | Database batch (B1/B2), step 0 | Engineering |
 | 6 | Pass the visitor IP to Supabase, or raise its limits (§4.2) | V14 result; hosted plan | Engineering and operations |
 | 7 | Security events, alerts, runbook (§4.4, §7) | Hosting log destination | Engineering and operations |
 | 8 | MFA and session timeout for Guild roles (R-10) | Approval; plan features | Product, then engineering |
