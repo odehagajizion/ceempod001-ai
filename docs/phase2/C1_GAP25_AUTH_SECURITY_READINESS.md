@@ -219,7 +219,7 @@ These assume a cohort of at most a few hundred people and onboarding sessions on
 | Supabase `sign_in_sign_ups`, `token_refresh` | 30, 150 per 5 min | **Raise, or forward the visitor IP** (§4.2) | They currently apply to Ceempod's server, not to visitors |
 | Supabase `email_sent` | 2 / hour | **Custom SMTP** (GAP-26); limit per provider | The built-in limit makes confirmation unusable |
 
-**Note on standards:** NIST SP 800-63B allows at most 100 consecutive failed attempts per account before an account-level lockout. The proposal stays well under that while avoiding hard lockout.
+**Note on standards:** NIST SP 800-63B allows at most 100 consecutive failed attempts per account before an account-level lockout. The approved thresholds stay well under that while avoiding hard lockout.
 
 **Keep watching:** these numbers should be reviewed after the first two pilot weeks against the security-event logs (§4.4).
 
@@ -284,7 +284,7 @@ Run against a **local** Supabase stack (`npm run db:start`, once Docker is avail
 
 | Step | Work | Needs | Owner |
 |---|---|---|---|
-| 0 | Approve or adjust §4 and §5; decide on CAPTCHA (yes / not for the pilot) | — | Product and operations [DECISION] |
+| 0 | Approve or adjust §4 (§5 was approved on 2026-11-09); decide on CAPTCHA (yes / not for the pilot) | — | Product and operations [DECISION] |
 | 1 | Choose hosting and confirm its proxy chain, and so which IP header to trust | Hosting decision (§12) | Operations [DECISION] |
 | 2 | Choose the email provider and domain (GAP-26); configure SMTP with SPF/DKIM/DMARC (R-21) | GAP-26 | Operations [DECISION] |
 | 3 | Make Docker available; run V1 to V16 locally; fix anything they show | Docker | Engineering |
@@ -301,7 +301,7 @@ Run against a **local** Supabase stack (`npm run db:start`, once Docker is avail
 ## 9. Summary: verified, recommended, undecided
 
 **Verified in this repository:**
-- **Provisional limits** (§2.1) work against the stand-in.
+- **The approved pilot thresholds** (§2.1, §5) are implemented and pass their tests against the local Auth stand-in. They have **not** been tested against real Supabase Auth.
 - **Neutral answers** (§2.2).
 - **The visitor address** is taken only from a configured header's last entry.
 - **Counts are per process** and lost on restart.
