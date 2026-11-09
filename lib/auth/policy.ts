@@ -128,6 +128,8 @@ export const FAILURE_MESSAGES: Record<AuthFailure, string> = {
   'email-not-confirmed': 'Confirm your email address first, using the link we sent you. Then sign in.',
   'rate-limited': 'Too many attempts. Wait a few minutes, then try again.',
   'weak-password': 'Choose a stronger password: longer, and not one that is widely used.',
+  // Never shown on the sign-up form: an address that already has an account gets the same "check your
+  // email" answer as a new one (features/account/actions.ts), so sign-up cannot reveal who has an account.
   'account-exists':
     'We could not create an account with those details. If you already have one, sign in or reset your password.',
   'same-password': 'Choose a password you have not used for this account before.',
@@ -147,11 +149,23 @@ export function classifyAuthError(error: { code?: unknown; status?: unknown } | 
   return 'unavailable';
 }
 
-/** Email link types the callback accepts (token-hash links). Anything else is refused. */
-export const OTP_LINK_TYPES = ['signup', 'recovery', 'email', 'email_change', 'invite'] as const;
-export type OtpLinkType = (typeof OTP_LINK_TYPES)[number];
-export function otpLinkType(value: unknown): OtpLinkType | null {
-  return typeof value === 'string' && (OTP_LINK_TYPES as readonly string[]).includes(value)
-    ? (value as OtpLinkType)
-    : null;
+/** How long after opening a reset link the password can be changed. */
+export const RECOVERY_WINDOW_SECONDS = 15 * 60;
+
+/**
+ * True only for a session that was started by a password-reset link in the last RECOVERY_WINDOW_SECONDS.
+ * `amr` is the session's sign-in record from the auth service's verified token claims, where a reset link
+ * is recorded as method "recovery". An ordinary signed-in session can never change the password this way.
+ */
+export function isFreshRecovery(amr: unknown, nowSeconds: number): boolean {
+  if (!Array.isArray(amr)) return false;
+  return amr.some((entry: unknown) => {
+    const { method, timestamp } = (entry ?? {}) as { method?: unknown; timestamp?: unknown };
+    return (
+      method === 'recovery' &&
+      typeof timestamp === 'number' &&
+      timestamp <= nowSeconds + 60 &&
+      nowSeconds - timestamp <= RECOVERY_WINDOW_SECONDS
+    );
+  });
 }

@@ -214,7 +214,13 @@ const trackWrites = (page) => {
 // The stand-in implements the Supabase Auth HTTP API on 127.0.0.1; it is not Supabase itself.
 const visitorPage = (vp = VIEWPORTS.desktop) => newPage(browser, vp, { signedIn: false });
 const authCookies = async (page) => (await page.context().cookies()).filter((c) => /^sb-.+-auth-token(\.\d+)?$/.test(c.name));
-const stubFromBrowser = (page) => { const hits = []; page.on('request', (r) => { if (r.url().startsWith(server.stub.url)) hits.push(r.url()); }); return hits; };
+// Requests from the browser to the auth service. Opening the link in an email (/auth/v1/verify) is the one
+// expected visit: it is the person clicking the link, exactly as with Supabase Auth.
+const stubFromBrowser = (page) => {
+  const hits = [];
+  page.on('request', (r) => { const u = new URL(r.url()); if (u.origin === server.stub.url && u.pathname !== '/auth/v1/verify') hits.push(r.url()); });
+  return hits;
+};
 const signInWith = async (page, email, password) => {
   await page.fill('#auth-email', email);
   await page.fill('#auth-password', password);
@@ -226,6 +232,23 @@ const signInWith = async (page, email, password) => {
   await page.waitForFunction(() => !document.querySelector('form[aria-busy="true"]'));
 };
 const rand = () => Math.random().toString(36).slice(2, 10);
+const unescape = (v) => v.replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+/** The hidden fields of the first form in `html` (the action's id and state), as a no-JavaScript browser sends them. */
+const formFields = (html) => {
+  const form = html.slice(html.indexOf('<form'), html.indexOf('</form>'));
+  return [...form.matchAll(/<input type="hidden" name="([^"]+)"(?: value="([^"]*)")?/g)].map(([, n, v]) => [n, unescape(v ?? '')]);
+};
+/**
+ * Submits a page's form directly, without a browser, so a check can send headers a browser never would
+ * (a forged Origin or Host, a visitor address). `fields` come from formFields(); `headers` override.
+ */
+const postForm = async (path, hidden, values, headers = {}) => {
+  const body = new FormData();
+  for (const [n, v] of hidden) body.append(n, v);
+  for (const [n, v] of Object.entries(values)) body.append(n, v);
+  return fetch(url(path), { method: 'POST', body, redirect: 'manual', headers: { origin: server.url, ...headers } });
+};
+const pageForm = async (path, init) => formFields(await (await fetch(url(path), init)).text());
 
 await section('c1 sign-up, sign-out and sign-in', async () => {
   const page = await visitorPage();
@@ -235,9 +258,30 @@ await section('c1 sign-up, sign-out and sign-in', async () => {
   await open(page, url('/sign-up'));
   check(!(await page.$('[data-backend-notice]')), 'with the auth service configured, sign-up no longer says accounts are closed');
   check((await page.textContent('main')).includes('Minimum age') && (await page.textContent('main')).includes('no age check is made'), 'age rules are a marked placeholder only: no age check is built');
-  await signInWith(page, email, password);
+  // Email confirmation on (Supabase's default, required for launch): the link in the email finishes sign-up.
+  server.stub.setAutoConfirm(false);
+  let checkEmail;
+  let confirmLink;
+  try {
+    await signInWith(page, email, password);
+    checkEmail = (await page.textContent('main [role="status"]'))?.trim();
+    confirmLink = server.stub.mailTo(email);
+    check(checkEmail?.startsWith('Check your email') && !!confirmLink, 'sign-up asks you to confirm your email and sends a link', checkEmail);
+    const back = confirmLink && new URL(new URL(confirmLink).searchParams.get('redirect_to') || '/', 'http://x');
+    check(back?.origin === server.url && back.pathname === '/auth/callback' && back.searchParams.get('next') === '/onboarding', 'the confirmation link returns to this site (SITE_URL)', back?.toString());
+    const other = await visitorPage();
+    await open(other, url('/sign-up'));
+    await signInWith(other, email, testPassword());
+    check((await other.textContent('main [role="status"]'))?.trim() === checkEmail && server.stub.mailTo(email) === confirmLink, 'signing up with a used address gets exactly the same answer, and no email', await other.textContent('main'));
+    server.stub.setAutoConfirm(true);
+    await open(other, url('/sign-up'));
+    await signInWith(other, email, testPassword());
+    check((await other.textContent('main [role="status"]'))?.trim() === checkEmail && !(await other.$('main [role="alert"]')), 'with email confirmation off, a used address still gets no error message (full neutrality needs confirmation on)', await other.textContent('main'));
+    await other.close();
+  } finally { server.stub.setAutoConfirm(true); }
+  await open(page, confirmLink);
   await page.waitForURL('**/onboarding');
-  check((await page.textContent('h1'))?.trim() === 'Welcome to Ceempod', 'sign-up creates the account, signs in and continues to onboarding');
+  check((await page.textContent('h1'))?.trim() === 'Welcome to Ceempod', 'the confirmation link signs you in and continues to onboarding');
   const [cookie] = await authCookies(page);
   check(!!cookie && cookie.httpOnly && cookie.secure && cookie.sameSite === 'Lax', 'the session cookie is HttpOnly, Secure and SameSite=Lax', cookie ? `${cookie.name} httpOnly=${cookie.httpOnly} secure=${cookie.secure} ${cookie.sameSite}` : 'none');
   check(!(await page.evaluate(() => document.cookie)).includes('auth-token'), 'page scripts cannot read the session');
@@ -258,11 +302,7 @@ await section('c1 sign-up, sign-out and sign-in', async () => {
   check((await page.textContent('main [role="alert"]'))?.trim() === wrong, 'an unknown address gets the same message (accounts cannot be discovered)');
   check(!(await page.textContent('main')).includes('Invalid login credentials'), 'the auth service’s own error text is never shown');
   await signInWith(page, `limited-${rand()}@example.test`, 'any-password-123');
-  check((await page.textContent('main [role="alert"]'))?.includes('Too many attempts'), 'a rate-limited attempt says to wait (thresholds are the service’s; GAP-25)');
-
-  await open(page, url('/sign-up'));
-  await signInWith(page, email, testPassword());
-  check((await page.textContent('main [role="alert"]'))?.includes('If you already have one, sign in or reset your password'), 'signing up with a used address gives a neutral message');
+  check((await page.textContent('main [role="alert"]'))?.includes('Too many attempts'), 'when the auth service itself rate-limits, the person is told to wait');
 
   await open(page, url('/sign-in?next=%2Fsettings%2Fprivacy'));
   await signInWith(page, email, password);
@@ -336,7 +376,8 @@ await section('c1 password reset', async () => {
   const email = `reset-${rand()}@example.test`;
   const oldPassword = testPassword();
   const newPassword = testPassword();
-  server.stub.createUser(email, oldPassword);
+  // The account is also signed in on another device, which a password reset must sign out.
+  const otherDevice = await signInAs(browser, server, email, oldPassword);
   const page = await visitorPage();
   await open(page, url('/sign-in'));
   await page.click('a:has-text("Forgot your password?")');
@@ -357,6 +398,8 @@ await section('c1 password reset', async () => {
   check(!!back && back.origin === server.url && back.pathname === '/auth/callback' && back.searchParams.get('next') === '/reset-password', 'the reset email links back to this site’s callback', back ? back.toString() : 'no link');
   await open(page, link);
   check(new URL(page.url()).pathname === '/reset-password' && (await page.textContent('h1'))?.trim() === 'Choose a new password', 'the link signs you in for the reset and opens the new-password form', page.url());
+  const cookieOf = async (p) => (await p.context().cookies()).map((c) => `${c.name}=${c.value}`).join('; ');
+  const resetForm = await pageForm('/reset-password', { headers: { cookie: await cookieOf(page) } });
   await page.fill('#new-password', newPassword);
   await page.fill('#confirm-password', newPassword + 'x');
   await page.click('button:has-text("Save new password")');
@@ -369,6 +412,20 @@ await section('c1 password reset', async () => {
   await page.fill('#confirm-password', newPassword);
   await page.click('button:has-text("Save new password")');
   check((await page.textContent('[role="status"] h2'))?.trim() === 'Password changed', 'the new password is saved');
+  check(server.stub.sessionCount(email) === 1, 'changing the password signs out every other session of the account', String(server.stub.sessionCount(email)));
+  const elsewhere = await newPage(browser, VIEWPORTS.desktop, { storageState: otherDevice.state });
+  await open(elsewhere, url('/home'));
+  check(new URL(elsewhere.url()).pathname === '/sign-in', 'the other device is asked to sign in again', elsewhere.url());
+  await elsewhere.close();
+  // An ordinary signed-in session (not opened from a reset link) cannot change a password, even by
+  // sending the form directly.
+  const ordinary = await newPage(browser, VIEWPORTS.desktop);
+  await open(ordinary, url('/reset-password'));
+  check((await ordinary.textContent('h1'))?.trim() === 'This link has expired' && !(await ordinary.$('#new-password')), 'signed in without a reset link: no new-password form');
+  await ordinary.close();
+  const forced = await postForm('/reset-password', resetForm, { password: 'a whole new password', confirm: 'a whole new password' }, { cookie: sessionCookie() });
+  const fl = new URL(forced.headers.get('location') || '/', server.url);
+  check(forced.status === 303 && fl.pathname === '/sign-in' && fl.searchParams.get('reason') === 'link-expired', 'sending the form with an ordinary session is refused', `${forced.status} ${forced.headers.get('location')}`);
   await open(page, url('/home'));
   await page.click('button:has-text("Account")');
   await Promise.all([page.waitForURL('**/sign-in?reason=signed-out'), page.click('button:has-text("Sign out")')]);
@@ -386,6 +443,57 @@ await section('c1 password reset', async () => {
   await open(page, url('/reset-password'));
   check((await page.textContent('h1'))?.trim() === 'This link has expired' && !(await page.$('#new-password')), 'the reset page without a valid link offers a new link, not a form');
   await page.close();
+});
+
+await section('c1 email links never use the request’s host', async () => {
+  // A direct request can set Origin, Host and X-Forwarded-Host to anything (Next.js only checks that
+  // they agree). The reset link must still point at SITE_URL, never at the attacker's host.
+  const email = `host-${rand()}@example.test`;
+  server.stub.createUser(email, testPassword());
+  const r = await postForm('/forgot-password', await pageForm('/forgot-password'), { email }, { origin: 'http://evil.example', 'x-forwarded-host': 'evil.example' });
+  const html = await r.text();
+  check(r.status === 200 && html.includes('Check your email'), 'the forged-host request is answered normally (so the check below is meaningful)', String(r.status));
+  const link = server.stub.mailTo(email);
+  const back = link && new URL(new URL(link).searchParams.get('redirect_to') || '/', 'http://x');
+  check(!!back && back.origin === server.url && !link.includes('evil.example'), 'the reset link points at this site (SITE_URL), not the forged host', back ? back.toString() : 'no link');
+  const bounce = await fetch(url('/home'), { redirect: 'manual', headers: { 'x-forwarded-host': 'evil.example', host: 'evil.example' } });
+  const where = new URL(bounce.headers.get('location') || '/', server.url);
+  check(bounce.status === 307 && where.origin === server.url && where.pathname === '/sign-in', 'the sign-in redirect also stays on this site with a forged host', bounce.headers.get('location'));
+});
+
+await section('c1 provisional sign-in and email limits (GAP-25)', async () => {
+  const signIn = await pageForm('/sign-in');
+  const tokenCalls = () => server.stub.requests().filter((q) => q.includes('grant_type=password')).length;
+
+  // Per account: 10 failed sign-ins, then even the right password is refused for a while, without the
+  // auth service being asked.
+  const email = `locked-${rand()}@example.test`;
+  const password = testPassword();
+  server.stub.createUser(email, password);
+  for (let i = 0; i < 10; i++) await postForm('/sign-in', signIn, { email, password: 'wrong-password-' + i });
+  const before = tokenCalls();
+  const locked = await postForm('/sign-in', signIn, { email, password });
+  check(locked.status === 200 && (await locked.text()).includes('Too many attempts') && tokenCalls() === before, 'after 10 failed sign-ins the account is paused, and the auth service is not asked', String(locked.status));
+  const okElsewhere = `free-${rand()}@example.test`;
+  const pw2 = testPassword();
+  server.stub.createUser(okElsewhere, pw2);
+  check((await postForm('/sign-in', signIn, { email: okElsewhere, password: pw2 })).status === 303, 'other accounts still sign in');
+
+  // Per visitor address (only from the trusted header): 30 failed sign-ins across any accounts.
+  const ip = { 'x-real-ip': '203.0.113.9' };
+  for (let i = 0; i < 30; i++) await postForm('/sign-in', signIn, { email: `guess-${i}-${rand()}@example.test`, password: 'wrong-password' }, ip);
+  const victim = `ip-${rand()}@example.test`;
+  const pw3 = testPassword();
+  server.stub.createUser(victim, pw3);
+  check((await (await postForm('/sign-in', signIn, { email: victim, password: pw3 }, ip)).text()).includes('Too many attempts'), 'after 30 failed sign-ins from one address, that address is paused');
+  check((await postForm('/sign-in', signIn, { email: victim, password: pw3 }, { 'x-real-ip': '203.0.113.10' })).status === 303, 'another address is not affected');
+
+  // Account emails: 3 per address per hour, then "too many attempts" (no email is sent).
+  const forgot = await pageForm('/forgot-password');
+  const inbox = `mail-${rand()}@example.test`;
+  const answers = [];
+  for (let i = 0; i < 4; i++) answers.push(await (await postForm('/forgot-password', forgot, { email: inbox })).text());
+  check(answers.slice(0, 3).every((t) => t.includes('Check your email')) && answers[3].includes('Too many attempts'), 'the fourth reset request for one address within the hour is refused');
 });
 
 await section('c1 not configured fails closed', async () => {

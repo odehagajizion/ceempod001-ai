@@ -39,6 +39,8 @@ export async function updateSession(request: NextRequest) {
   }
 
   const path = request.nextUrl.pathname;
+  // Redirects go to this site's own origin (SITE_URL), never to the request's Host header.
+  const base = config?.siteUrl ?? request.url;
   const redirectTo = (target: URL) => {
     const r = NextResponse.redirect(target);
     for (const c of response.cookies.getAll()) r.cookies.set(c);
@@ -48,13 +50,13 @@ export async function updateSession(request: NextRequest) {
   };
 
   if (!signedIn && isProtectedPath(path)) {
-    const to = new URL('/sign-in', request.url);
+    const to = new URL('/sign-in', base);
     to.searchParams.set('next', safeNext(path + request.nextUrl.search));
     if (sessionEnded) to.searchParams.set('reason', 'expired');
     return redirectTo(to);
   }
   if (signedIn && isAuthOnlyPath(path)) {
-    return redirectTo(new URL(safeNext(request.nextUrl.searchParams.get('next')), request.url));
+    return redirectTo(new URL(safeNext(request.nextUrl.searchParams.get('next')), base));
   }
   return response;
 }

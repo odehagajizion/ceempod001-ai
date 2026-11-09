@@ -2,6 +2,7 @@
 
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { authConfig, clientIpHeader } from '@/lib/auth/config';
 import {
   FAILURE_MESSAGES,
   classifyAuthError,
@@ -13,15 +14,17 @@ import {
   type AuthFailure,
   type CredentialErrors,
 } from '@/lib/auth/policy';
+import { accountKey, authThrottle, clientAddress } from '@/lib/auth/throttle';
 import { createAuthClient } from '@/lib/supabase/server';
+import { hasFreshRecovery } from '@/lib/viewer';
 
 /**
  * Account actions (batch C1). Each one validates on the server (the browser checks are a convenience),
  * talks to the auth service with the publishable key only, and returns a fixed message: the service's own
  * error text, the password and any account detail never reach the page or the logs.
  *
- * Rate limits are the auth service's own (GAP-25 decides Ceempod's thresholds); a 429 shows a plain
- * "too many attempts" message.
+ * Rate limits: Ceempod's own provisional limits (lib/auth/throttle.ts, thresholds pending GAP-25) are
+ * checked first; the auth service's own limits still apply behind them. Either shows "too many attempts".
  */
 export type AuthFormState =
   | { status: 'idle' }
@@ -37,15 +40,19 @@ const failed = (f: AuthFailure, email?: string): AuthFormState => ({
   email,
 });
 
+/** The visitor's address, only from the header the host is trusted to set (null when none is configured). */
+async function visitor(): Promise<string | null> {
+  const h = await headers();
+  return clientAddress(clientIpHeader(), (name) => h.get(name));
+}
+
 /**
- * The link in an email comes back to /auth/callback on this site. The origin is the one the browser sent
- * with this action (Next.js refuses actions whose Origin does not match the host), and the auth service
- * only accepts redirect URLs on its own allow-list.
+ * The link in an email comes back to /auth/callback on this site. The origin is SITE_URL from the server's
+ * settings, never the request's Origin or Host headers, which a direct request can set to anything.
+ * authConfig() is null without SITE_URL, so no email is ever sent with a link built from the request.
  */
-async function callbackUrl(next: string): Promise<string | undefined> {
-  const origin = (await headers()).get('origin');
-  if (!origin || !/^https?:\/\/[^/]+$/.test(origin)) return undefined;
-  return `${origin}/auth/callback?next=${encodeURIComponent(next)}`;
+function callbackUrl(siteUrl: string, next: string): string {
+  return `${siteUrl}/auth/callback?next=${encodeURIComponent(next)}`;
 }
 
 export async function signInAction(_: AuthFormState, form: FormData): Promise<AuthFormState> {
@@ -55,9 +62,32 @@ export async function signInAction(_: AuthFormState, form: FormData): Promise<Au
   if (hasErrors(fields)) return { status: 'error', fields, email };
   const supabase = await createAuthClient();
   if (!supabase) return failed('not-configured', email);
+  const account = accountKey(email);
+  const client = await visitor();
+  if (authThrottle.blocked('signInPerAccount', account) || authThrottle.blocked('signInPerClient', client))
+    return failed('rate-limited', email);
   const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) return failed(classifyAuthError(error), email);
+  if (error) {
+    const failure = classifyAuthError(error);
+    if (failure === 'invalid-credentials') {
+      authThrottle.record('signInPerAccount', account);
+      authThrottle.record('signInPerClient', client);
+    }
+    return failed(failure, email);
+  }
+  authThrottle.clear('signInPerAccount', account);
   redirect(safeNext(form.get('next')));
+}
+
+/** Counts one account email (sign-up or reset); false when the address or the visitor has used them up. */
+async function allowEmail(email: string): Promise<boolean> {
+  const account = accountKey(email);
+  const client = await visitor();
+  if (authThrottle.blocked('emailPerAccount', account) || authThrottle.blocked('emailPerClient', client))
+    return false;
+  authThrottle.record('emailPerAccount', account);
+  authThrottle.record('emailPerClient', client);
+  return true;
 }
 
 export async function signUpAction(_: AuthFormState, form: FormData): Promise<AuthFormState> {
@@ -65,17 +95,24 @@ export async function signUpAction(_: AuthFormState, form: FormData): Promise<Au
   const password = text(form.get('password'));
   const fields = validateCredentials('sign-up', email, password);
   if (hasErrors(fields)) return { status: 'error', fields, email };
+  const config = authConfig();
   const supabase = await createAuthClient();
-  if (!supabase) return failed('not-configured', email);
+  if (!config || !supabase) return failed('not-configured', email);
+  if (!(await allowEmail(email))) return failed('rate-limited', email);
   // No metadata is sent: roles and participation are never set from the sign-up form.
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { emailRedirectTo: await callbackUrl('/onboarding') },
+    options: { emailRedirectTo: callbackUrl(config.siteUrl, '/onboarding') },
   });
-  if (error) return failed(classifyAuthError(error), email);
-  // With email confirmation on, there is no session yet. The same answer is given whether or not the
-  // address already had an account.
+  if (error) {
+    const failure = classifyAuthError(error);
+    // An address that already has an account gets exactly the answer a new address gets. (With email
+    // confirmation on, the auth service itself answers that way; this covers it being switched off.)
+    if (failure === 'account-exists') return { status: 'check-email', email };
+    return failed(failure, email);
+  }
+  // With email confirmation on (required for launch), there is no session until the link is opened.
   if (!data.session) return { status: 'check-email', email };
   redirect('/onboarding');
 }
@@ -87,10 +124,12 @@ export async function requestPasswordResetAction(
   const email = text(form.get('email')).trim();
   const emailError = validateEmail(email);
   if (emailError) return { status: 'error', fields: { email: emailError }, email };
+  const config = authConfig();
   const supabase = await createAuthClient();
-  if (!supabase) return failed('not-configured', email);
+  if (!config || !supabase) return failed('not-configured', email);
+  if (!(await allowEmail(email))) return failed('rate-limited', email);
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: await callbackUrl('/reset-password'),
+    redirectTo: callbackUrl(config.siteUrl, '/reset-password'),
   });
   // Only a rate limit is reported. Any other outcome looks the same, so this form cannot be used to
   // find out which addresses have accounts.
@@ -98,6 +137,11 @@ export async function requestPasswordResetAction(
   return { status: 'sent' };
 }
 
+/**
+ * Sets a new password. Only a session opened from a reset link in the last few minutes may do this
+ * (hasFreshRecovery): being signed in is not enough, so a borrowed or stolen session cannot be turned
+ * into a permanent takeover. Afterwards every other session of the account is signed out.
+ */
 export async function updatePasswordAction(
   _: AuthFormState,
   form: FormData,
@@ -107,10 +151,11 @@ export async function updatePasswordAction(
   if (hasErrors(fields)) return { status: 'error', fields };
   const supabase = await createAuthClient();
   if (!supabase) return failed('not-configured');
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) redirect('/sign-in?reason=link-expired');
+  if (!(await hasFreshRecovery())) redirect('/sign-in?reason=link-expired');
   const { error } = await supabase.auth.updateUser({ password });
   if (error) return failed(classifyAuthError(error));
+  // The password is already changed; a failure here only leaves other devices signed in until they expire.
+  await supabase.auth.signOut({ scope: 'others' });
   return { status: 'updated' };
 }
 

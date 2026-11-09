@@ -4,14 +4,16 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { parseAuthConfig } from '../../lib/auth/config.ts';
+import { PROVISIONAL_LIMITS, Throttle, accountKey, clientAddress } from '../../lib/auth/throttle.ts';
 import {
   FAILURE_MESSAGES,
   PROTECTED_PREFIXES,
+  RECOVERY_WINDOW_SECONDS,
   classifyAuthError,
   isAuthOnlyPath,
+  isFreshRecovery,
   isProtectedPath,
   noticeReason,
-  otpLinkType,
   safeNext,
   validateCredentials,
   validateNewPassword,
@@ -97,28 +99,87 @@ test('auth errors map to fixed, generic messages', () => {
   assert.ok(!/no account|not found|does not exist/i.test(FAILURE_MESSAGES['invalid-credentials']));
 });
 
-test('notice reasons and link types accept only fixed codes', () => {
+test('notice reasons accept only fixed codes', () => {
   assert.equal(noticeReason('expired'), 'expired');
   assert.equal(noticeReason('signed-out'), 'signed-out');
   assert.equal(noticeReason('<script>'), null);
   assert.equal(noticeReason(['expired']), null);
-  assert.equal(otpLinkType('recovery'), 'recovery');
-  assert.equal(otpLinkType('magiclink-admin'), null);
 });
 
-test('auth settings: https or loopback http only, and never a secret key', () => {
+test('only a fresh reset-link session may change the password', () => {
+  const now = 1_800_000_000;
+  assert.equal(isFreshRecovery([{ method: 'recovery', timestamp: now - 60 }], now), true);
+  assert.equal(isFreshRecovery([{ method: 'password', timestamp: now - 60 }], now), false, 'an ordinary sign-in');
+  assert.equal(isFreshRecovery([{ method: 'otp', timestamp: now }], now), false, 'a sign-up confirmation link');
+  assert.equal(
+    isFreshRecovery([{ method: 'recovery', timestamp: now - RECOVERY_WINDOW_SECONDS - 1 }], now),
+    false,
+    'too old',
+  );
+  assert.equal(isFreshRecovery([{ method: 'recovery', timestamp: now + 3600 }], now), false, 'from the future');
+  assert.equal(isFreshRecovery([{ method: 'recovery', timestamp: String(now) }], now), false);
+  for (const bad of [undefined, null, 'recovery', {}, [null], [{}]]) {
+    assert.equal(isFreshRecovery(bad, now), false, String(bad));
+  }
+});
+
+test('sign-in and email limits (provisional, GAP-25)', () => {
+  const t = new Throttle({ ...PROVISIONAL_LIMITS, signInPerAccount: { max: 3, windowMs: 1000 } });
+  const a = accountKey(' Ada@Example.com ');
+  assert.equal(a, accountKey('ada@example.com'), 'one account, however it is typed');
+  for (let i = 0; i < 3; i++) {
+    assert.equal(t.blocked('signInPerAccount', a, 100 + i), false);
+    t.record('signInPerAccount', a, 100 + i);
+  }
+  assert.equal(t.blocked('signInPerAccount', a, 200), true, 'blocked after the limit');
+  assert.equal(t.blocked('signInPerAccount', accountKey('grace@example.com'), 200), false, 'other accounts unaffected');
+  assert.equal(t.blocked('signInPerAccount', a, 1200), false, 'the window passes');
+  t.record('signInPerAccount', a, 1300);
+  t.clear('signInPerAccount', a);
+  assert.equal(t.blocked('signInPerAccount', a, 1301), false, 'cleared');
+  t.record('signInPerClient', null);
+  assert.equal(t.blocked('signInPerClient', null), false, 'no trusted address: no per-address limit');
+  assert.ok(Object.values(PROVISIONAL_LIMITS).every((l) => l.max > 0 && l.windowMs >= 60_000));
+});
+
+test('the visitor address comes only from the configured header, and must be an IP address', () => {
+  const h = (map: Record<string, string>) => (n: string) => map[n] ?? null;
+  assert.equal(clientAddress(null, h({ 'x-forwarded-for': '203.0.113.7' })), null, 'no header configured');
+  assert.equal(
+    clientAddress('x-forwarded-for', h({ 'x-forwarded-for': '198.51.100.1, 203.0.113.7' })),
+    '203.0.113.7',
+    'the entry the host added (last), not one the client sent (first)',
+  );
+  assert.equal(clientAddress('x-real-ip', h({ 'x-real-ip': '2001:db8::1' })), '2001:db8::1');
+  assert.equal(clientAddress('x-real-ip', h({ 'x-forwarded-for': '203.0.113.7' })), null, 'another header is ignored');
+  assert.equal(clientAddress('x-real-ip', h({ 'x-real-ip': 'evil' })), null, 'not an address');
+});
+
+test('auth settings: https or loopback http only, a fixed site URL, and never a secret key', () => {
   const key = 'sb_publishable_abcdefgh';
-  assert.deepEqual(parseAuthConfig('http://127.0.0.1:54321', key), { url: 'http://127.0.0.1:54321', key });
-  assert.deepEqual(parseAuthConfig('https://auth.example.org/', key), { url: 'https://auth.example.org', key });
-  assert.equal(parseAuthConfig('http://auth.example.org', key), null, 'plain http off the machine');
-  assert.equal(parseAuthConfig('https://user:pw@auth.example.org', key), null, 'credentials in the URL');
-  assert.equal(parseAuthConfig('ftp://127.0.0.1', key), null);
-  assert.equal(parseAuthConfig('not a url', key), null);
-  assert.equal(parseAuthConfig(undefined, key), null);
-  assert.equal(parseAuthConfig('https://auth.example.org', ''), null);
-  assert.equal(parseAuthConfig('https://auth.example.org', 'sb_secret_abcdefgh'), null, 'secret key refused');
+  const site = 'https://app.example.org';
+  const cfg = (url: string | undefined, k: string | undefined, s: string | undefined = site) =>
+    parseAuthConfig(url, k, s);
+  assert.deepEqual(cfg('http://127.0.0.1:54321', key), { url: 'http://127.0.0.1:54321', key, siteUrl: site });
+  assert.deepEqual(cfg('https://auth.example.org/', key), { url: 'https://auth.example.org', key, siteUrl: site });
+  assert.equal(cfg('http://auth.example.org', key), null, 'plain http off the machine');
+  assert.equal(cfg('https://user:pw@auth.example.org', key), null, 'credentials in the URL');
+  assert.equal(cfg('ftp://127.0.0.1', key), null);
+  assert.equal(cfg('not a url', key), null);
+  assert.equal(cfg(undefined, key), null);
+  assert.equal(cfg('https://auth.example.org', ''), null);
+  assert.equal(cfg('https://auth.example.org', 'sb_secret_abcdefgh'), null, 'secret key refused');
   const jwt = (role: string) =>
     ['{"alg":"HS256"}', JSON.stringify({ role })].map((s) => Buffer.from(s).toString('base64url')).join('.') + '.sig';
-  assert.ok(parseAuthConfig('https://auth.example.org', jwt('anon')), 'legacy public key accepted');
-  assert.equal(parseAuthConfig('https://auth.example.org', jwt('authenticated')), null, 'any other legacy role refused');
+  assert.ok(cfg('https://auth.example.org', jwt('anon')), 'legacy public key accepted');
+  assert.equal(cfg('https://auth.example.org', jwt('authenticated')), null, 'any other legacy role refused');
+  // SITE_URL (where email links return): required, an origin only, https or http on this machine.
+  assert.equal(parseAuthConfig('https://auth.example.org', key, undefined), null, 'no site URL: not configured');
+  assert.equal(parseAuthConfig('https://auth.example.org', key, ''), null, 'empty site URL: not configured');
+  assert.equal(cfg('https://auth.example.org', key, 'http://app.example.org'), null, 'plain http site off the machine');
+  assert.equal(cfg('https://auth.example.org', key, 'https://app.example.org/path'), null, 'a path is refused');
+  assert.equal(cfg('https://auth.example.org', key, 'https://app.example.org/?x=1'), null, 'a query is refused');
+  assert.equal(cfg('https://auth.example.org', key, 'javascript:alert(1)'), null);
+  assert.equal(cfg('https://auth.example.org', key, 'https://app.example.org/')?.siteUrl, site);
+  assert.equal(cfg('http://127.0.0.1:54321', key, 'http://localhost:3000')?.siteUrl, 'http://localhost:3000');
 });

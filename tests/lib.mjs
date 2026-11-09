@@ -29,9 +29,11 @@ async function waitForHttp(url, child, ms) {
 
 /**
  * Starts the app. For the Next.js target it also starts the local auth stand-in (tests/auth-stub.mjs) and
- * points the server at it. SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY are always overwritten, so a value in
- * the developer's shell can never send test traffic to a hosted project. `auth: false` starts the app with
- * no auth service configured. The key below is a made-up value accepted only by the stand-in.
+ * points the server at it. SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SITE_URL and AUTH_CLIENT_IP_HEADER are
+ * always overwritten, so a value in the developer's shell can never send test traffic to a hosted project.
+ * `auth: false` starts the app with no auth service configured. The key below is a made-up value accepted
+ * only by the stand-in. The visitor-address header is x-real-ip, which the browser never sends, so only the
+ * checks that set it are limited per address.
  */
 export async function startServer(port, { auth = true, stub: stubOptions } = {}) {
   let child;
@@ -45,7 +47,11 @@ export async function startServer(port, { auth = true, stub: stubOptions } = {})
     const nextBin = join(root, 'node_modules', 'next', 'dist', 'bin', 'next');
     stub = auth ? await startAuthStub(stubOptions) : null;
     if (stub && !/^http:\/\/127\.0\.0\.1:\d+$/.test(stub.url)) throw new Error('auth stand-in must be on 127.0.0.1');
-    const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1', SUPABASE_URL: stub ? stub.url : '', SUPABASE_PUBLISHABLE_KEY: stub ? 'sb_publishable_local_test_stand_in' : '' };
+    const env = {
+      ...process.env, NEXT_TELEMETRY_DISABLED: '1',
+      SUPABASE_URL: stub ? stub.url : '', SUPABASE_PUBLISHABLE_KEY: stub ? 'sb_publishable_local_test_stand_in' : '',
+      SITE_URL: `http://localhost:${port}`, AUTH_CLIENT_IP_HEADER: 'x-real-ip',
+    };
     child = spawn(process.execPath, [nextBin, 'start', '-H', '127.0.0.1', '-p', String(port)], {
       cwd: root, env, stdio: ['ignore', 'ignore', 'inherit'],
     });

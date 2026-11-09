@@ -1,12 +1,14 @@
 import type { Metadata } from 'next';
 import { ResetLinkExpired, ResetPasswordPanel } from '@/features/account/PasswordPanels';
 import { ROUTES } from '@/lib/routes';
-import { getViewer } from '@/lib/viewer';
+import { hasFreshRecovery } from '@/lib/viewer';
 
 export const metadata: Metadata = { title: ROUTES.resetPassword.title };
 
-/** Needs the session that the reset link creates (via /auth/callback). Without one, the link has expired. */
+/**
+ * Needs the session that a reset link has just created (via /auth/callback). Being signed in is not
+ * enough: an ordinary session, or a reset session older than a few minutes, gets "request a new link".
+ */
 export default async function Page() {
-  const viewer = await getViewer();
-  return viewer.signedIn ? <ResetPasswordPanel /> : <ResetLinkExpired />;
+  return (await hasFreshRecovery()) ? <ResetPasswordPanel /> : <ResetLinkExpired />;
 }
