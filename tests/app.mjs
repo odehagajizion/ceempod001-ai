@@ -1,7 +1,7 @@
 // Application shell and design-system checks (Phase 2, batches A1–A3). Runs against the Next.js build.
 // Usage: npm run build && node tests/app.mjs
 import AxeBuilder from '@axe-core/playwright';
-import { startServer, newPage, launch, open, VIEWPORTS, TARGET } from './lib.mjs';
+import { startServer, newPage, pageFor, launch, open, useTestSession, sessionCookie, signInAs, testPassword, VIEWPORTS, TARGET } from './lib.mjs';
 
 if (TARGET !== 'next') { console.log('tests/app.mjs applies to the Next.js app only (TARGET=next).'); process.exit(0); }
 
@@ -14,6 +14,10 @@ async function section(name, fn) { try { await fn(); } catch (e) { fail(`${name}
 const server = await startServer(3103);
 const browser = await launch();
 const url = (p) => server.url + p;
+// Batch C1: app pages need a session. Pages are signed in to a test account in the local auth stand-in
+// (tests/auth-stub.mjs) unless a check says otherwise; plain fetch() checks send the same session cookie.
+const member = await useTestSession(browser, server);
+const authedFetch = (p, init = {}) => fetch(url(p), { ...init, headers: { cookie: sessionCookie(), ...init.headers } });
 
 // ---------- 1. Navigation: exactly the five approved destinations
 await section('nav', async () => {
@@ -91,7 +95,7 @@ await section('account menu', async () => {
 await section('targets', async () => {
   const pages = ['/home', '/design', '/settings/privacy', '/sign-in', '/sign-up', '/onboarding', '/design/dashboard', '/discover', '/pods', '/pods/new', '/pods/design-pod-1', '/pods/plan', '/pods/design-pod-1/project', '/ventures/apply', '/ventures/applications', '/guild', '/design/guild', '/profile', '/settings', '/settings/notifications', '/settings/access-log', '/notices', '/inbox', '/help', '/design/states', '/this-route-does-not-exist'];
   for (const [p, vp] of pages.flatMap((p) => [[p, VIEWPORTS.desktop], [p, VIEWPORTS.mobile]])) {
-    const page = await newPage(browser, vp);
+    const page = await pageFor(browser, vp, p);
     await open(page, url(p));
     const small = await page.evaluate(() => {
       const out = [];
@@ -123,7 +127,7 @@ await section('targets', async () => {
 // ---------- 5b. Skip links appear on focus; preview notice visible at every size
 await section('skip and notice', async () => {
   for (const p of ['/design', '/home', '/sign-in']) {
-    const page = await newPage(browser, VIEWPORTS.desktop);
+    const page = await pageFor(browser, VIEWPORTS.desktop, p);
     await open(page, url(p));
     await page.keyboard.press('Tab');
     const r = await page.evaluate(() => { const a = document.activeElement; const b = a.getBoundingClientRect(); return { text: a.textContent.trim(), w: b.width, h: b.height, top: b.top }; });
@@ -133,7 +137,7 @@ await section('skip and notice', async () => {
   for (const [name, vp] of Object.entries(VIEWPORTS)) {
     const page = await newPage(browser, vp);
     await open(page, url('/home'));
-    const shown = await page.evaluate(() => [...document.querySelectorAll('p')].filter((p) => p.textContent.includes('accounts and saved data are not connected yet') && p.offsetParent && p.getBoundingClientRect().height > 0).length);
+    const shown = await page.evaluate(() => [...document.querySelectorAll('p')].filter((p) => p.textContent.includes('saved data are not connected yet') && p.offsetParent && p.getBoundingClientRect().height > 0).length);
     check(shown === 1, `${name}: exactly one "not connected yet" preview notice is visible`, `${shown} visible`);
     await page.close();
   }
@@ -185,7 +189,7 @@ await section('keyboard', async () => {
 
 // ---------- 7. axe (WCAG 2.0/2.1/2.2 A + AA)
 const axeRun = async (p, vp, label) => {
-  const page = await newPage(browser, vp);
+  const page = await pageFor(browser, vp, p);
   await open(page, url(p));
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   await page.close();
@@ -206,9 +210,200 @@ const trackWrites = (page) => {
   return writes;
 };
 
+// ---------- 7a. C1: real authentication, against the local auth stand-in (tests/auth-stub.mjs).
+// The stand-in implements the Supabase Auth HTTP API on 127.0.0.1; it is not Supabase itself.
+const visitorPage = (vp = VIEWPORTS.desktop) => newPage(browser, vp, { signedIn: false });
+const authCookies = async (page) => (await page.context().cookies()).filter((c) => /^sb-.+-auth-token(\.\d+)?$/.test(c.name));
+const stubFromBrowser = (page) => { const hits = []; page.on('request', (r) => { if (r.url().startsWith(server.stub.url)) hits.push(r.url()); }); return hits; };
+const signInWith = async (page, email, password) => {
+  await page.fill('#auth-email', email);
+  await page.fill('#auth-password', password);
+  // Wait for the server's answer (the action POST) and for the form to settle, never for a fixed time.
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).origin === new URL(page.url()).origin),
+    page.click('button[type="submit"]'),
+  ]);
+  await page.waitForFunction(() => !document.querySelector('form[aria-busy="true"]'));
+};
+const rand = () => Math.random().toString(36).slice(2, 10);
+
+await section('c1 sign-up, sign-out and sign-in', async () => {
+  const page = await visitorPage();
+  const direct = stubFromBrowser(page);
+  const email = `new-${rand()}@example.test`;
+  const password = testPassword();
+  await open(page, url('/sign-up'));
+  check(!(await page.$('[data-backend-notice]')), 'with the auth service configured, sign-up no longer says accounts are closed');
+  check((await page.textContent('main')).includes('Minimum age') && (await page.textContent('main')).includes('no age check is made'), 'age rules are a marked placeholder only: no age check is built');
+  await signInWith(page, email, password);
+  await page.waitForURL('**/onboarding');
+  check((await page.textContent('h1'))?.trim() === 'Welcome to Ceempod', 'sign-up creates the account, signs in and continues to onboarding');
+  const [cookie] = await authCookies(page);
+  check(!!cookie && cookie.httpOnly && cookie.secure && cookie.sameSite === 'Lax', 'the session cookie is HttpOnly, Secure and SameSite=Lax', cookie ? `${cookie.name} httpOnly=${cookie.httpOnly} secure=${cookie.secure} ${cookie.sameSite}` : 'none');
+  check(!(await page.evaluate(() => document.cookie)).includes('auth-token'), 'page scripts cannot read the session');
+  await open(page, url('/home'));
+  await page.click('button:has-text("Account")');
+  check((await page.textContent('header [id] p'))?.includes(`Signed in as ${email}`), 'the account menu shows who is signed in');
+  await Promise.all([page.waitForURL('**/sign-in?reason=signed-out'), page.click('button:has-text("Sign out")')]);
+  check((await page.textContent('[role="status"]'))?.includes('You have signed out.') && (await authCookies(page)).length === 0, 'Sign out ends the session, clears the cookie and says so');
+  await open(page, url('/home'));
+  check(new URL(page.url()).pathname === '/sign-in' && new URL(page.url()).searchParams.get('next') === '/home', 'after signing out, Home asks you to sign in again');
+
+  await signInWith(page, email, 'not-the-password-123');
+  const wrong = (await page.textContent('main [role="alert"]'))?.trim();
+  check(wrong === 'That email address and password do not match an account. Check them and try again.', 'a wrong password gets one generic message', wrong);
+  check((await page.inputValue('#auth-email')) === email && (await page.inputValue('#auth-password')) === '', 'after a failed attempt the email is kept and the password is cleared');
+  check((await page.evaluate(() => (document.activeElement?.closest('main') ? document.activeElement.getAttribute('role') : null))) === 'alert', 'the error message receives focus');
+  await signInWith(page, `nobody-${rand()}@example.test`, 'any-password-123');
+  check((await page.textContent('main [role="alert"]'))?.trim() === wrong, 'an unknown address gets the same message (accounts cannot be discovered)');
+  check(!(await page.textContent('main')).includes('Invalid login credentials'), 'the auth service’s own error text is never shown');
+  await signInWith(page, `limited-${rand()}@example.test`, 'any-password-123');
+  check((await page.textContent('main [role="alert"]'))?.includes('Too many attempts'), 'a rate-limited attempt says to wait (thresholds are the service’s; GAP-25)');
+
+  await open(page, url('/sign-up'));
+  await signInWith(page, email, testPassword());
+  check((await page.textContent('main [role="alert"]'))?.includes('If you already have one, sign in or reset your password'), 'signing up with a used address gives a neutral message');
+
+  await open(page, url('/sign-in?next=%2Fsettings%2Fprivacy'));
+  await signInWith(page, email, password);
+  await page.waitForURL('**/settings/privacy');
+  check(true, 'signing in continues to the page that asked for it (?next=)');
+  await open(page, url('/sign-up'));
+  check(new URL(page.url()).pathname === '/home', 'a signed-in visitor to sign-up is sent to Home');
+  check(direct.length === 0, 'the browser never talks to the auth service directly: every call is made by the server', direct.slice(0, 2).join(', '));
+  check(!page.url().includes(password), 'the password never appears in a URL');
+  await page.close();
+});
+
+await section('c1 redirects are same-site only', async () => {
+  const s = await signInAs(browser, server, `next-${rand()}@example.test`);
+  for (const evil of ['https://evil.example/x', '//evil.example/x', '/\\evil.example', '/%5Cevil.example', 'javascript:alert(1)', '/sign-in', '/auth/callback']) {
+    const page = await visitorPage();
+    await open(page, url('/sign-in?next=' + encodeURIComponent(evil)));
+    await signInWith(page, s.email, s.password);
+    await page.waitForURL((u) => u.pathname !== '/sign-in');
+    const u = new URL(page.url());
+    check(u.origin === server.url && u.pathname === '/home', `next=${evil} is ignored: Home on this site`, page.url());
+    await page.close();
+  }
+});
+
+await section('c1 protected routes', async () => {
+  const prefixes = ['/home', '/learn', '/discover', '/pods', '/pods/design-pod-1/project', '/inbox', '/community', '/ventures/apply', '/guild', '/profile', '/settings/privacy', '/notices', '/help', '/onboarding'];
+  const bad = [];
+  for (const p of prefixes) {
+    const r = await fetch(url(p), { redirect: 'manual' });
+    const loc = new URL(r.headers.get('location') || '/', server.url);
+    if (r.status !== 307 || loc.pathname !== '/sign-in' || loc.searchParams.get('next') !== p) bad.push(`${p}: ${r.status} ${r.headers.get('location')}`);
+  }
+  check(bad.length === 0, `signed out: all ${prefixes.length} app, account, Guild and onboarding paths redirect to sign-in with next=`, bad.join(' | '));
+  for (const p of ['/', '/sign-in', '/sign-up', '/forgot-password', '/reset-password']) {
+    const r = await fetch(url(p), { redirect: 'manual' });
+    check(r.status === 200, `${p} stays public`, String(r.status));
+  }
+  const forged = await fetch(url('/home'), { redirect: 'manual', headers: { cookie: 'sb-127-auth-token=base64-eyJhY2Nlc3NfdG9rZW4iOiJ4In0' } });
+  const fl = new URL(forged.headers.get('location') || '/', server.url);
+  check(forged.status === 307 && fl.pathname === '/sign-in', 'a forged session cookie is not trusted: the session is checked with the auth service', `${forged.status} ${forged.headers.get('location')}`);
+  const html = await (await fetch(url('/home'), { headers: { cookie: 'sb-127-auth-token=base64-eyJhY2Nlc3NfdG9rZW4iOiJ4In0' } })).text();
+  check(!html.includes('app-main'), 'no app content is served with a forged cookie');
+});
+
+await section('c1 expired and refreshed sessions', async () => {
+  const revoked = await signInAs(browser, server, `revoked-${rand()}@example.test`);
+  const page = await newPage(browser, VIEWPORTS.desktop, { storageState: revoked.state });
+  await open(page, url('/home'));
+  check(new URL(page.url()).pathname === '/home', 'a valid session opens Home');
+  server.stub.revoke(revoked.email);
+  await open(page, url('/pods'));
+  const u = new URL(page.url());
+  check(u.pathname === '/sign-in' && u.searchParams.get('reason') === 'expired' && u.searchParams.get('next') === '/pods', 'a session ended by the auth service redirects to sign-in, marked expired, keeping the page', page.url());
+  check((await page.textContent('[role="status"]'))?.includes('Your session ended'), 'the session-ended notice is shown');
+  await page.close();
+
+  const short = await signInAs(browser, server, `short-${rand()}@example.test`, testPassword(), { accessTtl: 2 });
+  const before = server.stub.requests().filter((r) => r.includes('grant_type=refresh_token')).length;
+  const p2 = await newPage(browser, VIEWPORTS.desktop, { storageState: short.state });
+  await new Promise((r) => setTimeout(r, 2500));
+  await open(p2, url('/inbox'));
+  const after = server.stub.requests().filter((r) => r.includes('grant_type=refresh_token')).length;
+  check(new URL(p2.url()).pathname === '/inbox' && after > before, 'an expired access token is refreshed by the proxy and the visit continues', `${before} -> ${after} refreshes, at ${p2.url()}`);
+  const fresh = (await authCookies(p2))[0]?.value;
+  check(!!fresh && fresh !== short.state.cookies.find((c) => /auth-token/.test(c.name))?.value, 'the refreshed session is written back to the cookie');
+  await p2.close();
+});
+
+await section('c1 password reset', async () => {
+  const email = `reset-${rand()}@example.test`;
+  const oldPassword = testPassword();
+  const newPassword = testPassword();
+  server.stub.createUser(email, oldPassword);
+  const page = await visitorPage();
+  await open(page, url('/sign-in'));
+  await page.click('a:has-text("Forgot your password?")');
+  await page.waitForURL('**/forgot-password');
+  await page.click('button[type="submit"]');
+  check((await page.evaluate(() => document.activeElement?.id)) === 'reset-email', 'an empty reset request is caught and focused');
+  const unknown = `nobody-${rand()}@example.test`;
+  await page.fill('#reset-email', unknown);
+  await page.click('button[type="submit"]');
+  const neutral = (await page.textContent('[role="status"]'))?.trim();
+  check(neutral?.startsWith('Check your email') && server.stub.mailTo(unknown) === null, 'an unknown address gets the normal answer and no email', neutral);
+  await open(page, url('/forgot-password'));
+  await page.fill('#reset-email', email);
+  await page.click('button[type="submit"]');
+  check((await page.textContent('[role="status"]'))?.trim() === neutral, 'a real address gets exactly the same answer');
+  const link = server.stub.mailTo(email);
+  const back = link && new URL(new URL(link).searchParams.get('redirect_to') || '/', 'http://x');
+  check(!!back && back.origin === server.url && back.pathname === '/auth/callback' && back.searchParams.get('next') === '/reset-password', 'the reset email links back to this site’s callback', back ? back.toString() : 'no link');
+  await open(page, link);
+  check(new URL(page.url()).pathname === '/reset-password' && (await page.textContent('h1'))?.trim() === 'Choose a new password', 'the link signs you in for the reset and opens the new-password form', page.url());
+  await page.fill('#new-password', newPassword);
+  await page.fill('#confirm-password', newPassword + 'x');
+  await page.click('button:has-text("Save new password")');
+  check((await page.textContent('form'))?.includes('The two passwords do not match.'), 'the two passwords must match');
+  await page.fill('#new-password', oldPassword);
+  await page.fill('#confirm-password', oldPassword);
+  await page.click('button:has-text("Save new password")');
+  check((await page.textContent('main [role="alert"]'))?.includes('not used for this account before'), 'the current password cannot be reused');
+  await page.fill('#new-password', newPassword);
+  await page.fill('#confirm-password', newPassword);
+  await page.click('button:has-text("Save new password")');
+  check((await page.textContent('[role="status"] h2'))?.trim() === 'Password changed', 'the new password is saved');
+  await open(page, url('/home'));
+  await page.click('button:has-text("Account")');
+  await Promise.all([page.waitForURL('**/sign-in?reason=signed-out'), page.click('button:has-text("Sign out")')]);
+  await signInWith(page, email, oldPassword);
+  check(!!(await page.textContent('main [role="alert"]')), 'the old password no longer works');
+  await signInWith(page, email, newPassword);
+  await page.waitForURL('**/home');
+  check(true, 'the new password signs in');
+  await page.context().clearCookies();
+  await open(page, link);
+  const used = new URL(page.url());
+  check(used.pathname === '/sign-in' && used.searchParams.get('reason') === 'link-expired' && (await page.textContent('[role="status"]'))?.includes('That link has expired'), 'a used link is refused with a clear notice', page.url());
+  await open(page, url('/auth/callback?code=forged&next=https%3A%2F%2Fevil.example'));
+  check(new URL(page.url()).pathname === '/sign-in' && new URL(page.url()).searchParams.get('reason') === 'link-expired', 'a forged code is refused and an outside next is never followed');
+  await open(page, url('/reset-password'));
+  check((await page.textContent('h1'))?.trim() === 'This link has expired' && !(await page.$('#new-password')), 'the reset page without a valid link offers a new link, not a form');
+  await page.close();
+});
+
+await section('c1 not configured fails closed', async () => {
+  const bare = await startServer(3104, { auth: false });
+  try {
+    const page = await newPage(browser, VIEWPORTS.desktop, { signedIn: false });
+    await open(page, bare.url + '/sign-in');
+    check((await page.textContent('[data-backend-notice]'))?.includes('Accounts are not open yet'), 'without auth settings, sign-in says accounts are not open');
+    await signInWith(page, 'someone@example.test', 'any-password-123');
+    check((await page.textContent('main [role="alert"]'))?.includes('Nothing you entered was sent'), 'submitting sends nothing and says so');
+    const r = await fetch(bare.url + '/home', { redirect: 'manual' });
+    check(r.status === 307 && (r.headers.get('location') || '').startsWith('/sign-in'), 'protected pages still redirect to sign-in (fail closed)', `${r.status} ${r.headers.get('location')}`);
+    await page.close();
+  } finally { bare.stop(); }
+});
+
 await section('ui-1a auth', async () => {
-  const page = await newPage(browser, VIEWPORTS.desktop);
-  const writes = trackWrites(page);
+  const page = await visitorPage();
   await open(page, url('/sign-in'));
   const sw = await page.$$eval('nav[aria-label="Account"] a', (as) => as.map((a) => [a.textContent.trim(), a.getAttribute('href'), a.getAttribute('aria-current')]));
   check(JSON.stringify(sw) === JSON.stringify([['Sign in', '/sign-in', 'page'], ['Create account', '/sign-up', null]]), 'one auth experience: Sign in / Create account switch, current mode marked', JSON.stringify(sw));
@@ -227,12 +422,7 @@ await section('ui-1a auth', async () => {
   check((await page.evaluate(() => document.activeElement?.id)) === 'auth-password', 'sign-up: a password under 12 characters is rejected and focused');
   await page.click('button:has-text("Show password")');
   check((await page.$eval('#auth-password', (e) => e.type)) === 'text', 'Show password reveals the password');
-  await page.fill('#auth-password', 'correct horse battery');
-  await page.click('button[type="submit"]');
-  const result = (await page.textContent('[role="status"] h2'))?.trim();
-  check(result === 'Account creation is not open yet', 'valid sign-up shows the honest "not open yet" result', result);
-  check(!(await page.$('#auth-password')), 'the password is cleared after the attempt');
-  check(writes.length === 0, 'nothing is sent: no non-GET requests from sign-in or sign-up', writes.slice(0, 3).join(', '));
+  check(!(await page.$('main [role="alert"]')), 'browser-side checks run before anything is sent: no server message for invalid input');
   await page.close();
 });
 
@@ -284,11 +474,11 @@ await section('ui-1a onboarding', async () => {
 await section('ui-1a dashboard', async () => {
   const page = await newPage(browser, VIEWPORTS.desktop);
   await open(page, url('/home'));
-  check((await page.textContent('h1'))?.trim() === 'Welcome to Ceempod' && !!(await page.$('[data-backend-notice]')), 'signed-out /home: welcome and an honest "nothing personal to show" notice');
+  check((await page.textContent('h1'))?.trim() === 'Welcome to Ceempod' && (await page.textContent('[data-backend-notice]'))?.includes('You are signed in. Pods, projects and activity are not connected yet'), 'signed-in /home with no data source: welcome and an honest "not connected yet" notice');
   const journey = await page.$$eval('main ol li a', (as) => as.map((a) => a.getAttribute('href')));
-  check(JSON.stringify(journey) === JSON.stringify(['/sign-up', '/onboarding', '/discover', '/pods']), 'getting-started journey links in order', journey.join(', '));
+  check(JSON.stringify(journey) === JSON.stringify(['/onboarding', '/discover', '/pods']), 'getting-started journey in order, without "create account" once signed in', journey.join(', '));
   const text = await page.textContent('main');
-  check(!/\d+\s*%|\b\d+\s+(members?|tasks?|projects?|pods?|hours?)\b/i.test(text), 'no invented statistics on the signed-out dashboard');
+  check(!/\d+\s*%|\b\d+\s+(members?|tasks?|projects?|pods?|hours?)\b/i.test(text), 'no invented statistics on the dashboard');
   await open(page, url('/design/dashboard'));
   const panels = await page.$$eval('main section[aria-labelledby] > div > h2, main section[aria-labelledby] > h2', (hs) => hs.map((h) => h.textContent.trim()));
   check(['Your next steps', 'Your Pods', 'Projects', 'Assigned to you', 'Coming up', 'Recent activity', 'Progress'].every((t) => panels.includes(t)), 'signed-in dashboard: next steps and all six sections', panels.join(', '));
@@ -301,13 +491,13 @@ await section('ui-1a dashboard', async () => {
 
 await section('ui-1a responsive', async () => {
   for (const w of [320, 390, 768, 1024, 1440]) {
-    const page = await newPage(browser, { width: w, height: 900 });
-    for (const p of ['/home', '/sign-in', '/sign-up', '/onboarding', '/design/dashboard']) {
+    for (const p of ['/home', '/sign-in', '/sign-up', '/forgot-password', '/onboarding', '/design/dashboard']) {
+      const page = await pageFor(browser, { width: w, height: 900 }, p);
       await open(page, url(p));
       const sw = await page.evaluate(() => document.documentElement.scrollWidth);
       check(sw <= w, `no horizontal overflow on ${p} at ${w}px`, `scrollWidth ${sw}`);
+      await page.close();
     }
-    await page.close();
   }
 });
 
@@ -336,14 +526,14 @@ await section('ui-1b discover', async () => {
 await section('ui-1b my pods and workspace route', async () => {
   const page = await newPage(browser, VIEWPORTS.desktop);
   await open(page, url('/pods'));
-  check((await page.textContent('h1'))?.trim() === 'My Pods' && !!(await page.$('[data-backend-notice]')), '/pods: heading and honest signed-out notice');
+  check((await page.textContent('h1'))?.trim() === 'My Pods' && !!(await page.$('[data-backend-notice]')), '/pods: heading and honest notice');
   const links = await page.$$eval('main header a', (as) => as.map((a) => [a.textContent.trim(), a.getAttribute('href')]));
   check(JSON.stringify(links) === JSON.stringify([['Find a Pod', '/discover'], ['Start a Pod', '/pods/new']]), 'My Pods offers Find a Pod and Start a Pod', JSON.stringify(links));
-  const ws = await fetch(url('/pods/design-pod-1'));
+  const ws = await authedFetch('/pods/design-pod-1');
   const html = await ws.text();
-  check(ws.status === 200 && html.includes('Pod workspaces are open to their members only') && html.includes('data-backend-notice'), 'a Pod workspace URL: members-only, signed-out state');
+  check(ws.status === 200 && html.includes('Pods are not connected yet, so this Pod cannot be shown') && html.includes('data-backend-notice') && !html.includes('could not be loaded'), 'a Pod workspace URL, signed in: an honest "not connected yet" state, not an error');
   for (const bad of ['/pods/BAD_ID', '/pods/a%20b', '/pods/-lead']) {
-    const r = await fetch(url(bad));
+    const r = await authedFetch(bad);
     check(r.status === 404, `malformed Pod id is 404 (${bad})`, String(r.status));
   }
   await open(page, url('/pods/new'));
@@ -428,10 +618,10 @@ await section('ui-1b responsive', async () => {
 
 // ---------- 7d. UI-1C: Plan a project (objectives, milestones, work board, evidence) and a Pod's project route.
 await section('ui-1c project route', async () => {
-  const r = await fetch(url('/pods/design-pod-1/project'));
+  const r = await authedFetch('/pods/design-pod-1/project');
   const html = await r.text();
-  check(r.status === 200 && html.includes('open to its members only') && html.includes('data-backend-notice'), "a Pod's project URL: members-only, signed-out state");
-  for (const bad of ['/pods/BAD_ID/project', '/pods/-x/project']) check((await fetch(url(bad))).status === 404, `malformed Pod id is 404 (${bad})`);
+  check(r.status === 200 && html.includes('Projects are not connected yet') && html.includes('data-backend-notice') && !html.includes('could not be loaded'), "a Pod's project URL, signed in: an honest not-connected state, not an error");
+  for (const bad of ['/pods/BAD_ID/project', '/pods/-x/project']) check((await authedFetch(bad)).status === 404, `malformed Pod id is 404 (${bad})`);
 });
 
 await section('ui-1c planner', async () => {
@@ -446,7 +636,7 @@ await section('ui-1c planner', async () => {
   await open(page, url('/pods/plan'));
   check((await h1()) === 'Plan a project' && !!(await page.$('[data-backend-notice]')), 'planner: heading and "stays in this tab" notice');
   await page.click('button:has-text("Create plan")');
-  check((await page.textContent('[role="alert"]'))?.includes('Give the project a name'), 'empty setup is rejected with a clear message');
+  check((await page.textContent('main [role="alert"]'))?.includes('Give the project a name'), 'empty setup is rejected with a clear message');
   await page.getByLabel('Project name').fill('Accessible maps');
   await page.getByLabel('Objective 1').fill('Ship a screen-reader friendly prototype');
   await page.click('button:has-text("Add another objective")');
@@ -570,13 +760,13 @@ await section('ui-1d apply with a venture', async () => {
 await section('ui-1d my applications and Guild gate', async () => {
   const page = await newPage(browser, VIEWPORTS.desktop);
   await open(page, url('/ventures/applications'));
-  check((await page.textContent('h1'))?.trim() === 'My applications' && !!(await page.$('[data-backend-notice]')) && !!(await page.$('#guide-title')), 'My applications: honest signed-out notice and the status guide');
+  check((await page.textContent('h1'))?.trim() === 'My applications' && !!(await page.$('[data-backend-notice]')) && !!(await page.$('#guide-title')), 'My applications: honest notice and the status guide');
   for (const p of ['/guild', '/guild/applications/app-1']) {
     await open(page, url(p));
     const text = await page.textContent('main');
-    check(text.includes('Sign in with a Guild role') && text.includes('GAP-13') && !(await page.$('form')), `${p}: permission state, role-granting marked undecided, no forms`);
+    check(text.includes('You need a Guild role to see this') && text.includes('GAP-13') && !(await page.$('main form')), `${p}: signed in without a Guild role: permission state, role-granting marked undecided, no forms`);
   }
-  check((await fetch(url('/guild/applications/BAD_ID'))).status === 404, 'a malformed application id is 404');
+  check((await authedFetch('/guild/applications/BAD_ID')).status === 404, 'a malformed application id is 404');
   const r = await fetch(url('/ventures'), { redirect: 'manual' });
   check(r.status === 308 && r.headers.get('location') === '/pods', 'the Phase 1 /ventures redirect still goes to /pods');
   await page.close();
@@ -647,7 +837,7 @@ await section('ui-1e profile and privacy', async () => {
   check(JSON.stringify(await preview()) === JSON.stringify(['Name']), 'preview as a signed-in member: only the shared name', JSON.stringify(await preview()));
   await page.getByRole('textbox', { name: /^Link 1/ }).fill('http://example.com/ada');
   await page.click('button:has-text("Save profile")');
-  check((await page.textContent('form')).includes('https://'), 'a non-https link is refused on save');
+  check((await page.textContent('form[aria-label="Edit profile"]')).includes('https://'), 'a non-https link is refused on save');
   await page.getByRole('textbox', { name: /^Link 1/ }).fill('https://example.com/ada');
   await page.click('button:has-text("Save profile")');
   check((await page.textContent('form [role="status"]'))?.includes('Saved in this browser tab'), 'saving says where it was saved');
@@ -705,12 +895,14 @@ await section('ui-1e notifications, inbox, settings, help', async () => {
 });
 
 await section('ui-1e interface states', async () => {
-  const page = await newPage(browser, VIEWPORTS.desktop);
-  await open(page, url('/sign-in?reason=expired'));
-  check((await page.textContent('[role="status"]'))?.includes('Your session ended'), 'sign-in shows the session-ended notice for ?reason=expired');
-  await open(page, url('/sign-in?reason=%3Cscript%3Ealert(1)%3C%2Fscript%3E'));
-  const t = await page.textContent('main');
+  const visitor = await newPage(browser, VIEWPORTS.desktop, { signedIn: false });
+  await open(visitor, url('/sign-in?reason=expired'));
+  check((await visitor.textContent('[role="status"]'))?.includes('Your session ended'), 'sign-in shows the session-ended notice for ?reason=expired');
+  await open(visitor, url('/sign-in?reason=%3Cscript%3Ealert(1)%3C%2Fscript%3E'));
+  const t = await visitor.textContent('main');
   check(!t.includes('Your session ended') && !t.includes('<script>') && !t.includes('alert(1)'), 'other reason values show nothing and are never echoed');
+  await visitor.close();
+  const page = await newPage(browser, VIEWPORTS.desktop);
   const menu = await (async () => {
     await open(page, url('/home'));
     await page.click('button:has-text("Account")');

@@ -118,7 +118,7 @@ test('parseDraft treats stored drafts as untrusted', () => {
 
 test('getDashboard never returns data without a data source', async () => {
   assert.deepEqual(await getDashboard({ signedIn: false, roles: [] }), { kind: 'signed-out' });
-  assert.deepEqual(await getDashboard({ signedIn: true, roles: [] }), { kind: 'unavailable' });
+  assert.deepEqual(await getDashboard({ signedIn: true, roles: [] }), { kind: 'not-connected' });
 });
 
 test('next steps come only from the member’s own data, in order', () => {

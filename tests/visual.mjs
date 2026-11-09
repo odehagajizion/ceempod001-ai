@@ -12,7 +12,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import pixelmatch from 'pixelmatch';
 import { PNG } from 'pngjs';
-import { root, startServer, newPage, launch, open, VIEWPORTS, TARGET } from './lib.mjs';
+import { root, startServer, newPage, launch, open, useTestSession, VIEWPORTS, TARGET } from './lib.mjs';
 
 const update = process.argv.includes('--update');
 const dir = join(root, 'tests', 'screenshots', process.platform);
@@ -23,6 +23,8 @@ const diffDir = join(root, 'tests', 'screenshots', '_diff');
 if (TARGET !== 'next') { console.log('Visual baselines are for the Next.js app. For the Phase 0 page use: node tests/legacy-parity.mjs'); process.exit(0); }
 const server = await startServer(3101);
 const browser = await launch();
+// Batch C1: /home needs a session (a test account in the local auth stand-in).
+await useTestSession(browser, server);
 let failed = 0;
 console.log(`Target: ${TARGET}${update ? ' (updating baselines)' : ''}`);
 
