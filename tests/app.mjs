@@ -76,7 +76,7 @@ await section('account menu', async () => {
   check((await btn.getAttribute('aria-expanded')) === 'false', 'account menu closed by default');
   await btn.click();
   const links = await page.$$eval('header [id] a', (as) => as.filter((a) => a.offsetParent).map((a) => a.textContent.trim()));
-  check((await btn.getAttribute('aria-expanded')) === 'true' && links.join('|') === 'Profile|Privacy settings|Access log|Notices', 'opens with Profile, Privacy settings, Access log, Notices', links.join(', '));
+  check((await btn.getAttribute('aria-expanded')) === 'true' && links.join('|') === 'Profile|Settings|Privacy settings|Access log|Notices|Help and support', 'opens with Profile, Settings, Privacy settings, Access log, Notices, Help and support', links.join(', '));
   await page.keyboard.press('Escape');
   const focusedIsButton = await page.evaluate(() => document.activeElement?.getAttribute('aria-expanded') === 'false');
   check(focusedIsButton, 'Escape closes the menu and returns focus to its button');
@@ -89,7 +89,7 @@ await section('account menu', async () => {
 
 // ---------- 5. Touch targets: interactive controls at least 44 px (handoff §8.9)
 await section('targets', async () => {
-  const pages = ['/home', '/design', '/settings/privacy', '/sign-in', '/sign-up', '/onboarding', '/design/dashboard', '/discover', '/pods', '/pods/new', '/pods/design-pod-1', '/pods/plan', '/pods/design-pod-1/project', '/ventures/apply', '/ventures/applications', '/guild', '/design/guild', '/this-route-does-not-exist'];
+  const pages = ['/home', '/design', '/settings/privacy', '/sign-in', '/sign-up', '/onboarding', '/design/dashboard', '/discover', '/pods', '/pods/new', '/pods/design-pod-1', '/pods/plan', '/pods/design-pod-1/project', '/ventures/apply', '/ventures/applications', '/guild', '/design/guild', '/profile', '/settings', '/settings/notifications', '/settings/access-log', '/notices', '/inbox', '/help', '/design/states', '/this-route-does-not-exist'];
   for (const [p, vp] of pages.flatMap((p) => [[p, VIEWPORTS.desktop], [p, VIEWPORTS.mobile]])) {
     const page = await newPage(browser, vp);
     await open(page, url(p));
@@ -192,7 +192,7 @@ const axeRun = async (p, vp, label) => {
   const v = r.violations;
   check(v.length === 0, `axe ${label}: no violations`, v.map((x) => `${x.id} (${x.impact}, ${x.nodes.length})`).join(', '));
 };
-for (const [p, label] of [['/home', '/home'], ['/design', '/design'], ['/settings/access-log', '/settings/access-log'], ['/onboarding', '/onboarding'], ['/sign-up', '/sign-up'], ['/design/dashboard', '/design/dashboard'], ['/discover', '/discover'], ['/pods', '/pods'], ['/pods/new', '/pods/new'], ['/pods/design-pod-1', '/pods/[podId]'], ['/pods/plan', '/pods/plan'], ['/pods/design-pod-1/project', '/pods/[podId]/project'], ['/ventures/apply', '/ventures/apply'], ['/ventures/applications', '/ventures/applications'], ['/guild', '/guild'], ['/design/guild', '/design/guild']]) {
+for (const [p, label] of [['/home', '/home'], ['/design', '/design'], ['/settings/access-log', '/settings/access-log'], ['/onboarding', '/onboarding'], ['/sign-up', '/sign-up'], ['/design/dashboard', '/design/dashboard'], ['/discover', '/discover'], ['/pods', '/pods'], ['/pods/new', '/pods/new'], ['/pods/design-pod-1', '/pods/[podId]'], ['/pods/plan', '/pods/plan'], ['/pods/design-pod-1/project', '/pods/[podId]/project'], ['/ventures/apply', '/ventures/apply'], ['/ventures/applications', '/ventures/applications'], ['/guild', '/guild'], ['/design/guild', '/design/guild'], ['/profile', '/profile'], ['/settings', '/settings'], ['/settings/privacy', '/settings/privacy'], ['/settings/notifications', '/settings/notifications'], ['/inbox', '/inbox'], ['/help', '/help'], ['/notices', '/notices'], ['/design/states', '/design/states']]) {
   await section(`axe ${p}`, () => axeRun(p, VIEWPORTS.desktop, `${label} @1440`));
   await section(`axe ${p} mobile`, () => axeRun(p, VIEWPORTS.mobile, `${label} @390`));
 }
@@ -417,7 +417,7 @@ await section('ui-1b start a pod (phone width)', async () => {
 await section('ui-1b responsive', async () => {
   for (const w of [320, 390, 768, 1024, 1440]) {
     const page = await newPage(browser, { width: w, height: 900 });
-    for (const p of ['/discover', '/pods', '/pods/new', '/pods/design-pod-1', '/pods/plan', '/pods/design-pod-1/project', '/ventures/apply', '/ventures/applications', '/guild', '/design/guild']) {
+    for (const p of ['/discover', '/pods', '/pods/new', '/pods/design-pod-1', '/pods/plan', '/pods/design-pod-1/project', '/ventures/apply', '/ventures/applications', '/guild', '/design/guild', '/profile', '/settings', '/settings/privacy', '/settings/notifications', '/inbox', '/help']) {
       await open(page, url(p));
       const sw = await page.evaluate(() => document.documentElement.scrollWidth);
       check(sw <= w, `no horizontal overflow on ${p} at ${w}px`, `scrollWidth ${sw}`);
@@ -545,10 +545,10 @@ await section('ui-1d apply with a venture', async () => {
   await cont();
   check((await h1()) === 'Support and links', 'moves through problem and stage to support');
   await page.getByRole('checkbox', { name: 'Honest feedback on the idea' }).check();
-  await page.getByLabel('Link 1').fill('http://example.com/pitch');
+  await page.getByRole('textbox', { name: /^Link 1/ }).fill('http://example.com/pitch');
   await cont();
   check((await page.textContent('#app-errors'))?.includes('https://'), 'a non-https link is refused');
-  await page.getByLabel('Link 1').fill('https://example.com/pitch');
+  await page.getByRole('textbox', { name: /^Link 1/ }).fill('https://example.com/pitch');
   await page.click('button:has-text("Add another link")');
   await page.getByRole('button', { name: 'Remove link 2' }).click();
   await cont();
@@ -615,6 +615,111 @@ await section('ui-1d Guild review preview', async () => {
   const queue = await page.$$eval('ul[aria-label="Applications by status"] li', (ls) => ls.map((l) => l.textContent.trim()));
   check(queue.length === 5 && queue.every((q) => q.startsWith('0 ')), 'empty queue: every status count is a real 0', queue.join(' | '));
   check(writes.length === 0, 'nothing is sent from the Guild screens', writes.slice(0, 3).join(', '));
+  await page.close();
+});
+
+// ---------- 7f. UI-1E: profile and privacy, notifications, inbox, settings, help, interface states.
+await section('ui-1e profile and privacy', async () => {
+  const page = await newPage(browser, VIEWPORTS.desktop);
+  const writes = trackWrites(page);
+  const visSelect = (field) => page.getByLabel(`Who can see your ${field}?`);
+  const preview = () => page.$$eval('#preview-title ~ dl dt', (ds) => ds.map((d) => d.textContent.trim()));
+  await open(page, url('/profile'));
+  check((await page.textContent('h1'))?.trim() === 'Your profile' && !!(await page.$('[data-backend-notice]')), '/profile: heading and "kept in this tab" notice');
+  const allPrivate = await page.$$eval('select', (ss) => ss.filter((s) => s.id && s.closest('form')).every((s) => s.value === 'private'));
+  check(allPrivate && (await page.textContent('aside[aria-labelledby="preview-title"]')).includes('Nothing. Your profile is private to them.'), 'a new profile is private: every field "Only me", others see nothing');
+  check(!(await page.textContent('form')).includes('Who can see your name? (optional)'), 'visibility controls carry no misleading "(optional)" marker');
+  await page.click('button:has-text("Use my setup answers")');
+  check((await page.textContent('header [role="status"]'))?.includes('No setup answers were found'), 'setup answers: says plainly when there are none');
+  await page.evaluate(() => sessionStorage.setItem('ceempod:onboarding-draft:v1', JSON.stringify({ displayName: 'Ada', stage: 'working', participation: 'both', interests: ['design'], goal: 'project', time: '3-6' })));
+  await page.click('button:has-text("Use my setup answers")');
+  check((await page.getByRole('textbox', { name: /^Name/ }).inputValue()) === 'Ada' && (await page.getByRole('checkbox', { name: 'Design and user experience' }).isChecked()), 'setup answers fill the name, areas and participation');
+  await page.getByRole('textbox', { name: /^Headline/ }).fill('Learning product design by building');
+  await visSelect('headline').selectOption('pods');
+  check((await page.evaluate(() => document.activeElement?.textContent?.trim())) === 'Cancel', 'a visibility change asks first, with Cancel focused');
+  await page.click('dialog[open] button:has-text("Cancel")');
+  check((await visSelect('headline').inputValue()) === 'private', 'cancelling leaves the field private');
+  await visSelect('name').selectOption('members');
+  const dlg = await page.textContent('dialog[open]');
+  check(dlg.includes('Anyone with a Ceempod account') && dlg.includes('make it private again'), 'the confirmation says exactly who will see it', dlg.replace(/\s+/g, ' ').slice(0, 120));
+  await page.click('dialog[open] button:has-text("Share with signed-in members")');
+  await page.getByRole('radio', { name: 'Any signed-in member' }).check();
+  check(JSON.stringify(await preview()) === JSON.stringify(['Name']), 'preview as a signed-in member: only the shared name', JSON.stringify(await preview()));
+  await page.getByRole('textbox', { name: /^Link 1/ }).fill('http://example.com/ada');
+  await page.click('button:has-text("Save profile")');
+  check((await page.textContent('form')).includes('https://'), 'a non-https link is refused on save');
+  await page.getByRole('textbox', { name: /^Link 1/ }).fill('https://example.com/ada');
+  await page.click('button:has-text("Save profile")');
+  check((await page.textContent('form [role="status"]'))?.includes('Saved in this browser tab'), 'saving says where it was saved');
+  await page.reload({ waitUntil: 'networkidle' });
+  check((await page.getByRole('textbox', { name: /^Headline/ }).inputValue()) === 'Learning product design by building' && (await visSelect('name').inputValue()) === 'members', 'the profile and its visibility survive a reload');
+
+  await open(page, url('/settings/privacy'));
+  const rows = await page.$$eval('ul li', (ls) => ls.map((l) => l.querySelector('p')?.textContent.trim() + ':' + l.querySelector('[class*="chip"]')?.textContent.trim()).filter((x) => !x.startsWith('undefined')));
+  check(rows.includes('Name:Signed-in members') && rows.includes('Headline:Only me') && (await page.textContent('main')).includes('1 of 6 parts are shared'), 'privacy settings show the same choices as the profile', rows.join(' | '));
+  await page.click('button:has-text("Make everything private")');
+  await page.click('dialog[open] button:has-text("Make everything private")');
+  check((await page.textContent('main')).includes('Everything is private'), 'Make everything private applies after confirming');
+  check((await page.textContent('main')).includes('GAP-21'), 'the audiences are marked provisional (GAP-21)');
+  check(writes.length === 0, 'nothing is sent from profile or privacy', writes.slice(0, 3).join(', '));
+  await page.close();
+});
+
+await section('ui-1e notifications, inbox, settings, help', async () => {
+  const page = await newPage(browser, VIEWPORTS.desktop);
+  const writes = trackWrites(page);
+  await open(page, url('/settings/notifications'));
+  const locked = page.getByRole('checkbox', { name: /^Notices about you/ });
+  check((await locked.isChecked()) && (await locked.isDisabled()), 'notices about you are always on');
+  await page.getByRole('checkbox', { name: /^Pod activity/ }).uncheck();
+  await page.click('button:has-text("Save preferences")');
+  await page.reload({ waitUntil: 'networkidle' });
+  check(!(await page.getByRole('checkbox', { name: /^Pod activity/ }).isChecked()), 'preferences survive a reload in this tab');
+  check((await page.textContent('main')).includes('GAP-26') && !(await page.$('input[type="email"]')), 'email notifications are a marked placeholder (GAP-26), with no email field');
+
+  await open(page, url('/inbox'));
+  const tabs = await page.$$eval('[role="tab"]', (ts) => ts.map((t) => t.textContent.trim()));
+  check(JSON.stringify(tabs) === JSON.stringify(['Conversations', 'Notifications']), 'Inbox has Conversations and Notifications tabs', tabs.join(', '));
+  check(!(await page.$('main textarea, main input[type="text"], main form')), 'no composer: messaging cannot be used, unrestricted or otherwise');
+  const inbox = await page.textContent('main');
+  check(['GAP-04', 'GAP-15', 'GAP-20'].every((g) => inbox.includes(g)) && inbox.includes('every message can be reported') && inbox.includes('no general admin view'), 'messaging rules and undecided items are stated, not built');
+  await page.focus('[role="tab"][aria-selected="true"]');
+  await page.keyboard.press('ArrowRight');
+  check((await page.textContent('[role="tabpanel"]:not([hidden])'))?.includes('Notifications are not connected yet'), 'the Notifications tab says it is not connected');
+
+  await open(page, url('/settings'));
+  const hub = await page.$$eval('main ul a', (as) => as.map((a) => a.getAttribute('href')));
+  check(JSON.stringify(hub) === JSON.stringify(['/profile', '/settings/privacy', '/settings/notifications', '/settings/access-log', '/notices', '/help']), 'settings hub links every account page', hub.join(', '));
+  for (const [p, text] of [['/settings/access-log', 'You see your own log only'], ['/notices', 'always delivered']]) {
+    await open(page, url(p));
+    check((await page.textContent('main')).includes(text) && !!(await page.$('[data-backend-notice]')), `${p}: honest state and what will appear`);
+  }
+  await open(page, url('/help'));
+  const faqs = await page.$$('details');
+  check(faqs.length === 6, 'help has six questions', String(faqs.length));
+  await page.click('details summary >> nth=1');
+  check((await page.textContent('details[open]'))?.includes('No. Ceempod is for anyone'), 'questions open and answer plainly (not only for students)');
+  check((await page.textContent('main')).includes('GAP-15') && !(await page.$('main form')), 'support is a marked placeholder, with no form');
+  check(writes.length === 0, 'nothing is sent from settings, inbox or help', writes.slice(0, 3).join(', '));
+  await page.close();
+});
+
+await section('ui-1e interface states', async () => {
+  const page = await newPage(browser, VIEWPORTS.desktop);
+  await open(page, url('/sign-in?reason=expired'));
+  check((await page.textContent('[role="status"]'))?.includes('Your session ended'), 'sign-in shows the session-ended notice for ?reason=expired');
+  await open(page, url('/sign-in?reason=%3Cscript%3Ealert(1)%3C%2Fscript%3E'));
+  const t = await page.textContent('main');
+  check(!t.includes('Your session ended') && !t.includes('<script>') && !t.includes('alert(1)'), 'other reason values show nothing and are never echoed');
+  const menu = await (async () => {
+    await open(page, url('/home'));
+    await page.click('button:has-text("Account")');
+    return page.$$eval('[id] > ul a', (as) => as.map((a) => a.textContent.trim()));
+  })();
+  check(menu.join('|') === 'Profile|Settings|Privacy settings|Access log|Notices|Help and support', 'account menu includes Settings and Help', menu.join(', '));
+  await open(page, url('/design/states'));
+  check(!!(await page.$('[aria-busy="true"]')) && !!(await page.$('button:has-text("Try again")')) && (await page.textContent('main')).includes('Your session ended'), 'states preview: loading, error with retry, session ended');
+  check(!(await page.textContent('main')).match(/stack|TypeError|at \w+ \(/), 'the error state shows no raw error details');
   await page.close();
 });
 

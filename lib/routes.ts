@@ -34,13 +34,16 @@ export const ROUTES = {
   pods: { href: '/pods', title: 'My Pods', area: 'member', status: 'interface', plannedBatch: 'Data after batch C1 and the B1 database; suggestions with the Pod Engine (E2–E3)', purpose: 'Your Pods and their workspaces; before you join one, explained Pod suggestions.' },
   projectPlan: { href: '/pods/plan', title: 'Plan a project', area: 'member', status: 'interface', plannedBatch: 'Sharing with a Pod after batch C1 and the B1 database', purpose: 'Objectives, milestones and a work board with evidence for a Pod project.' },
   podNew: { href: '/pods/new', title: 'Start a Pod', area: 'member', status: 'interface', plannedBatch: 'Saving after batch C1 and the B1 database', purpose: 'Describe a new Pod: purpose, shape and the responsibilities it needs.' },
-  inbox: { href: '/inbox', title: 'Inbox', area: 'member', status: 'placeholder', plannedBatch: 'Batch F1–F4 (messaging, report, block)', purpose: 'Pod, direct and support conversations, with report and block.' },
+  inbox: { href: '/inbox', title: 'Inbox', area: 'member', status: 'interface', plannedBatch: 'Batch F1–F4 (messaging, report, block)', purpose: 'Pod, direct and support conversations, with report and block.' },
 
   // Account menu (provisional placement, readiness plan GAP-09)
-  profile: { href: '/profile', title: 'Profile', area: 'account', status: 'placeholder', plannedBatch: 'Batch C3 (profile and privacy)', purpose: 'Your profile and portfolio. Every field is private until you choose to share it.' },
-  privacy: { href: '/settings/privacy', title: 'Privacy settings', area: 'account', status: 'placeholder', plannedBatch: 'Batch C3 (profile and privacy)', purpose: 'Choose who can see each part of your profile. Every change is confirmed and recorded.' },
-  accessLog: { href: '/settings/access-log', title: 'Access log', area: 'account', status: 'placeholder', plannedBatch: 'Batch C4 (access log)', purpose: 'See who viewed or changed information about you, and why.' },
-  notices: { href: '/notices', title: 'Notices', area: 'account', status: 'placeholder', plannedBatch: 'Batch G1–G4 (governance)', purpose: 'Removal notices, protective actions and appeal outcomes that concern you, with appeal routes.' },
+  profile: { href: '/profile', title: 'Profile', area: 'account', status: 'interface', plannedBatch: 'Batch C3 (profile and privacy)', purpose: 'Your profile and portfolio. Every field is private until you choose to share it.' },
+  privacy: { href: '/settings/privacy', title: 'Privacy settings', area: 'account', status: 'interface', plannedBatch: 'Batch C3 (profile and privacy)', purpose: 'Choose who can see each part of your profile. Every change is confirmed and recorded.' },
+  accessLog: { href: '/settings/access-log', title: 'Access log', area: 'account', status: 'interface', plannedBatch: 'Batch C4 (access log)', purpose: 'See who viewed or changed information about you, and why.' },
+  settings: { href: '/settings', title: 'Settings', area: 'account', status: 'interface', plannedBatch: 'Saving after batch C1', purpose: 'Profile, privacy, notifications and access log in one place.' },
+  notificationSettings: { href: '/settings/notifications', title: 'Notification settings', area: 'account', status: 'interface', plannedBatch: 'In-app after batch C1; email waits for GAP-26', purpose: 'Choose what Ceempod tells you about.' },
+  help: { href: '/help', title: 'Help and support', area: 'account', status: 'interface', plannedBatch: 'Support conversations wait for GAP-15', purpose: 'How Ceempod works and how to get help.' },
+  notices: { href: '/notices', title: 'Notices', area: 'account', status: 'interface', plannedBatch: 'Batch G1–G4 (governance)', purpose: 'Removal notices, protective actions and appeal outcomes that concern you, with appeal routes.' },
 
   // Role-gated (shown only to people who hold the role; roles arrive in batch B2)
   guild: { href: '/guild', title: 'Guild Command Centre', area: 'guild', status: 'interface', plannedBatch: 'Roles in batch B2; data after C1 and the B1 database; measures in H1–H3 (GAP-07)', purpose: 'Venture application review for Guild roles; measures, people and other operations later, within defined permissions.' },
@@ -57,7 +60,7 @@ export type RouteKey = keyof typeof ROUTES;
 export const PRIMARY_NAV = ['appHome', 'learn', 'discover', 'pods', 'inbox'] as const satisfies readonly RouteKey[];
 
 /** Account menu entries (provisional placement until GAP-09 is decided). */
-export const ACCOUNT_NAV = ['profile', 'privacy', 'accessLog', 'notices'] as const satisfies readonly RouteKey[];
+export const ACCOUNT_NAV = ['profile', 'settings', 'privacy', 'accessLog', 'notices', 'help'] as const satisfies readonly RouteKey[];
 
 /** Roles that see the Guild entry. Roles are separate from the account (handoff §8.2); none exist until batch B2. */
 export const GUILD_ROLES = ['guild_reviewer', 'guild_safety_reviewer', 'guild_lead'] as const;

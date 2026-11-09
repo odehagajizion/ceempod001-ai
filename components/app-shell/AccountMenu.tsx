@@ -7,7 +7,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { ACCOUNT_NAV, ROUTES } from '@/lib/routes';
 import styles from './AppShell.module.css';
 
-const ICONS = { profile: 'user', privacy: 'lock', accessLog: 'list', notices: 'bell' } as const;
+const ICONS = { profile: 'user', settings: 'menu', privacy: 'lock', accessLog: 'list', notices: 'bell', help: 'info' } as const;
 
 /**
  * Account menu: a disclosure (button + list of links), not an ARIA menu, so it works with normal

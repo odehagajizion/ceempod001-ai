@@ -1,9 +1,12 @@
 import type { Metadata } from 'next';
-import { PlaceholderPage } from '@/components/placeholder/PlaceholderPage';
+import { NoticesScreen } from '@/features/account/AccountScreens';
+import { getNotices } from '@/lib/communication';
 import { ROUTES } from '@/lib/routes';
+import { getViewer } from '@/lib/viewer';
 
 export const metadata: Metadata = { title: ROUTES.notices.title };
 
-export default function Page() {
-  return <PlaceholderPage route="notices" />;
+/** Notices about the viewer (UI-1E). */
+export default async function Page() {
+  return <NoticesScreen result={await getNotices(await getViewer())} />;
 }

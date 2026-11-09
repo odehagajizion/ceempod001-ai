@@ -5,6 +5,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
+import { SessionExpiredNotice } from '../states/AppStates';
 import styles from './account.module.css';
 
 export type AuthMode = 'sign-in' | 'sign-up';
@@ -24,7 +25,7 @@ interface Errors {
  * Authentication does not exist yet (batch C1). The form validates input, then shows that accounts are not
  * open. It never sends, stores or logs what was typed, and it clears the password after every attempt.
  */
-export function AuthPanel({ mode }: { mode: AuthMode }) {
+export function AuthPanel({ mode, expired = false }: { mode: AuthMode; expired?: boolean }) {
   const signUp = mode === 'sign-up';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -82,6 +83,8 @@ export function AuthPanel({ mode }: { mode: AuthMode }) {
           ? 'One account for everyone, whether you are here to learn, to build, or both.'
           : 'Sign in to see your Pod, your projects and what needs you next.'}
       </p>
+
+      {expired && <SessionExpiredNotice />}
 
       <p className={styles.notice} data-backend-notice>
         <AppIcon name="info" size={18} />
