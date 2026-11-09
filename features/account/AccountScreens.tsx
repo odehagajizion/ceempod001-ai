@@ -80,7 +80,8 @@ export function SettingsHub() {
         <p className={styles.notice} data-backend-notice>
           <AppIcon name="info" size={18} />
           <span>
-            Accounts are not open yet. Settings you change are kept in this browser tab only.
+            Settings are not saved to your account yet. Anything you change is kept in this browser
+            tab only.
           </span>
         </p>
       </header>
@@ -111,8 +112,7 @@ export function AccessLogScreen({ result }: { result: Loaded<AccessLogEntry[]> }
         <h1 className={styles.title}>Access log</h1>
         <p className={styles.lead}>See who viewed or changed information about you, and why.</p>
         <StatusNotice result={result}>
-          Accounts are not open yet, so there is no access to show. Nothing on this page is sample
-          data.
+          Sign in to see your access log. Nothing on this page is sample data.
         </StatusNotice>
       </header>
       {result.kind === 'ready' &&
@@ -164,7 +164,7 @@ export function NoticesScreen({ result }: { result: Loaded<Notice[]> }) {
           how to appeal.
         </p>
         <StatusNotice result={result}>
-          Accounts are not open yet, so there are no notices. Nothing on this page is sample data.
+          Sign in to see notices about you. Nothing on this page is sample data.
         </StatusNotice>
       </header>
       {result.kind === 'ready' &&
@@ -315,8 +315,7 @@ export function InboxScreen({
           Conversations with your Pod and the people you work with, and updates about your work.
         </p>
         <StatusNotice result={conversations}>
-          Accounts are not open yet, so there are no conversations or notifications. Nothing on this
-          page is sample data.
+          Sign in to see your conversations and notifications. Nothing on this page is sample data.
         </StatusNotice>
       </header>
       <Tabs

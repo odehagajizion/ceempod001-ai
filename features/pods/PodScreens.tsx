@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { ButtonLink } from '@/components/ui/Button';
-import { EmptyState, ErrorState, StatusChip } from '@/components/ui/Display';
+import { EmptyState, StatusChip } from '@/components/ui/Display';
 import {
   AREA_OPTIONS,
   WEEKLY_TIME_OPTIONS,
@@ -72,7 +72,7 @@ export function MyPodsScreen({ result }: { result: Loaded<Pod[]> }) {
             <AppIcon name="info" size={18} />
             <span>
               {result.kind === 'signed-out'
-                ? 'Accounts are not open yet, so you are not in any Pod. Nothing on this page is sample data.'
+                ? 'Sign in to see your Pods. Nothing on this page is sample data.'
                 : 'Pods are not connected yet, so your Pods cannot be shown.'}
             </span>
           </p>
@@ -140,8 +140,7 @@ export function PodScreen({ result }: { result: Exclude<Loaded<Pod>, { kind: 'no
           <p className={styles.notice} data-backend-notice>
             <AppIcon name="lock" size={18} />
             <span>
-              Pod workspaces are open to their members only. Accounts are not open yet, so no one
-              can sign in to see one.
+              Pod workspaces are open to their members only. Sign in to see yours.
             </span>
           </p>
           <div className={styles.actions}>
@@ -152,12 +151,15 @@ export function PodScreen({ result }: { result: Exclude<Loaded<Pod>, { kind: 'no
           </div>
         </>
       ) : (
-        <ErrorState
-          title="This Pod could not be loaded"
-          action={<ButtonLink href="/pods">Back to My Pods</ButtonLink>}
-        >
-          <p>Pods are not connected yet. Nothing is lost.</p>
-        </ErrorState>
+        <>
+          <p className={styles.notice} data-backend-notice>
+            <AppIcon name="info" size={18} />
+            <span>Pods are not connected yet, so this Pod cannot be shown. Nothing is lost.</span>
+          </p>
+          <div className={styles.actions}>
+            <ButtonLink href="/pods">Back to My Pods</ButtonLink>
+          </div>
+        </>
       )}
     </div>
   );

@@ -145,8 +145,8 @@ export function OnboardingFlow() {
         <p className={styles.notice} data-backend-notice>
           <AppIcon name="info" size={18} />
           <span>
-            Accounts are not open yet, so your answers are kept in this browser tab only. They were
-            not sent to Ceempod and disappear when you close the tab.
+            Saving answers to your account is not connected yet, so they are kept in this browser
+            tab only. They were not sent to Ceempod and disappear when you close the tab.
           </span>
         </p>
         <div className={styles.actions}>
@@ -192,8 +192,8 @@ export function OnboardingFlow() {
       <p className={styles.notice} data-backend-notice>
         <AppIcon name="info" size={18} />
         <span>
-          Accounts are not open yet. Your answers stay in this browser tab and are not sent to
-          Ceempod.
+          Saving answers to your account is not connected yet. Your answers stay in this browser tab
+          and are not sent to Ceempod.
         </span>
       </p>
 

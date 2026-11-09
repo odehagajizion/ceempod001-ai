@@ -60,12 +60,18 @@ export interface DashboardData {
 }
 
 export type DashboardResult =
-  { kind: 'signed-out' } | { kind: 'unavailable' } | { kind: 'ready'; data: DashboardData };
+  | { kind: 'signed-out' }
+  | { kind: 'not-connected' }
+  | { kind: 'unavailable' }
+  | { kind: 'ready'; data: DashboardData };
 
-/** Loads the dashboard for the viewer. Today: signed-out, or unavailable (no data source). Never sample data. */
+/**
+ * Loads the dashboard for the viewer. Today: signed-out, or not-connected (signed in, but Pods and projects
+ * have no data source yet). `unavailable` is kept for a data source that fails. Never sample data.
+ */
 export async function getDashboard(viewer: Viewer): Promise<DashboardResult> {
   if (!viewer.signedIn) return { kind: 'signed-out' };
-  return { kind: 'unavailable' };
+  return { kind: 'not-connected' };
 }
 
 export interface NextStep {

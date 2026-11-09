@@ -21,7 +21,7 @@ export function MyApplicationsScreen({ result }: { result: Loaded<ApplicantAppli
             <AppIcon name="info" size={18} />
             <span>
               {result.kind === 'signed-out'
-                ? 'Accounts are not open yet, so there are no applications to show. Nothing on this page is sample data.'
+                ? 'Sign in to see your applications. Nothing on this page is sample data.'
                 : 'Applications are not connected yet, so yours cannot be shown.'}
             </span>
           </p>

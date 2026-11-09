@@ -1,76 +1,114 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef, useState, type FormEvent } from 'react';
+import { useActionState, useEffect, useRef, useState, type FormEvent } from 'react';
+import { PolicyPlaceholder } from '@/components/patterns/PolicyPlaceholder';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { Button, ButtonLink } from '@/components/ui/Button';
+import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
+import {
+  MIN_PASSWORD,
+  hasErrors,
+  validateCredentials,
+  type AuthMode,
+  type CredentialErrors,
+  type NoticeReason,
+} from '@/lib/auth/policy';
 import { SessionExpiredNotice } from '../states/AppStates';
+import { signInAction, signUpAction, type AuthFormState } from './actions';
 import styles from './account.module.css';
 
-export type AuthMode = 'sign-in' | 'sign-up';
+export type { AuthMode };
 
-const MIN_PASSWORD = 12;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const IDLE: AuthFormState = { status: 'idle' };
 
-interface Errors {
-  email?: string;
-  password?: string;
+/** Fixed notices for the sign-in page, chosen by a code (lib/auth/policy.ts), never by free text. */
+export function AuthNotice({ reason }: { reason: NoticeReason | null }) {
+  if (reason === 'expired') return <SessionExpiredNotice />;
+  if (reason === 'signed-out')
+    return (
+      <p className={styles.notice} role="status">
+        <AppIcon name="check" size={18} />
+        <span>You have signed out.</span>
+      </p>
+    );
+  if (reason === 'link-expired')
+    return (
+      <p className={styles.notice} role="status">
+        <AppIcon name="clock" size={18} />
+        <span>
+          That link has expired or was already used. <Link href="/forgot-password">Request a new one</Link>{' '}
+          or sign in.
+        </span>
+      </p>
+    );
+  return null;
+}
+
+/** Shown when the auth service is not configured on this server: nothing is sent. */
+export function NotConfiguredNotice() {
+  return (
+    <p className={styles.notice} data-backend-notice>
+      <AppIcon name="info" size={18} />
+      <span>Accounts are not open yet. You can try this form, but nothing you enter is sent.</span>
+    </p>
+  );
+}
+
+/** Moves focus to the message after a server answer, so it is read out and seen. */
+export function useFocusOnChange<T>(value: T) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (value) ref.current?.focus();
+  }, [value]);
+  return ref;
 }
 
 /**
  * One sign-in / sign-up experience for everyone (learners and builders alike). The two modes share this
- * panel and switch by URL, so each is linkable.
- *
- * Authentication does not exist yet (batch C1). The form validates input, then shows that accounts are not
- * open. It never sends, stores or logs what was typed, and it clears the password after every attempt.
+ * panel and switch by URL, so each is linkable. Input is checked here first, then again on the server.
+ * The password is never kept: the form clears it after every attempt.
  */
-export function AuthPanel({ mode, expired = false }: { mode: AuthMode; expired?: boolean }) {
+export function AuthPanel({
+  mode,
+  reason = null,
+  next = '',
+  available,
+}: {
+  mode: AuthMode;
+  reason?: NoticeReason | null;
+  next?: string;
+  available: boolean;
+}) {
   const signUp = mode === 'sign-up';
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [state, formAction, pending] = useActionState(signUp ? signUpAction : signInAction, IDLE);
   const [show, setShow] = useState(false);
-  const [errors, setErrors] = useState<Errors>({});
-  const [attempted, setAttempted] = useState(false);
-  const resultRef = useRef<HTMLDivElement>(null);
+  const [clientErrors, setClientErrors] = useState<CredentialErrors | null>(null);
+  const errors = clientErrors ?? (state.status === 'error' ? (state.fields ?? {}) : {});
+  const message = state.status === 'error' ? state.message : undefined;
+  const messageRef = useFocusOnChange(message);
+  const doneRef = useFocusOnChange(state.status === 'check-email');
 
-  function validate(): Errors {
-    const e: Errors = {};
-    if (!EMAIL.test(email.trim())) e.email = 'Enter an email address like name@example.com.';
-    if (password === '') e.password = 'Enter your password.';
-    else if (signUp && password.length < MIN_PASSWORD)
-      e.password = `Use at least ${MIN_PASSWORD} characters.`;
-    return e;
-  }
-
-  function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    const e = validate();
-    setErrors(e);
-    const first = e.email ? 'auth-email' : e.password ? 'auth-password' : null;
-    if (first) return document.getElementById(first)?.focus();
-    // Valid input, but there is no account service to send it to. Nothing leaves the page.
-    setPassword('');
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    const data = new FormData(event.currentTarget);
+    const e = validateCredentials(mode, String(data.get('email') ?? ''), String(data.get('password') ?? ''));
+    if (hasErrors(e)) {
+      event.preventDefault();
+      setClientErrors(e);
+      document.getElementById(e.email ? 'auth-email' : 'auth-password')?.focus();
+      return;
+    }
+    setClientErrors(null);
     setShow(false);
-    setAttempted(true);
-    requestAnimationFrame(() => resultRef.current?.focus());
   }
 
   return (
     <section className={styles.panel} aria-labelledby="auth-title">
       <nav aria-label="Account" className={styles.switch}>
-        <Link
-          href="/sign-in"
-          className={styles.switchLink}
-          aria-current={!signUp ? 'page' : undefined}
-        >
+        <Link href="/sign-in" className={styles.switchLink} aria-current={!signUp ? 'page' : undefined}>
           Sign in
         </Link>
-        <Link
-          href="/sign-up"
-          className={styles.switchLink}
-          aria-current={signUp ? 'page' : undefined}
-        >
+        <Link href="/sign-up" className={styles.switchLink} aria-current={signUp ? 'page' : undefined}>
           Create account
         </Link>
       </nav>
@@ -84,33 +122,26 @@ export function AuthPanel({ mode, expired = false }: { mode: AuthMode; expired?:
           : 'Sign in to see your Pod, your projects and what needs you next.'}
       </p>
 
-      {expired && <SessionExpiredNotice />}
+      {!signUp && <AuthNotice reason={reason} />}
+      {!available && <NotConfiguredNotice />}
 
-      <p className={styles.notice} data-backend-notice>
-        <AppIcon name="info" size={18} />
-        <span>
-          Accounts are not open yet. You can try this form, but nothing you enter is sent or saved.
-        </span>
-      </p>
-
-      {attempted ? (
-        <div className={styles.result} role="status" tabIndex={-1} ref={resultRef}>
-          <h2 className={styles.resultTitle}>
-            {signUp ? 'Account creation is not open yet' : 'Sign-in is not open yet'}
-          </h2>
+      {state.status === 'check-email' ? (
+        <div className={styles.result} role="status" tabIndex={-1} ref={doneRef}>
+          <h2 className={styles.resultTitle}>Check your email</h2>
           <p>
-            Ceempod accounts open with the authentication release. Your details were checked on this
-            page only and were not sent anywhere.
+            If this address can be used for a new account, we have sent a link to confirm it. Open the
+            link on this device to finish creating your account.
           </p>
-          <div className={styles.actions}>
-            {signUp && <ButtonLink href="/onboarding">Preview profile setup</ButtonLink>}
-            <Button variant="secondary" onClick={() => setAttempted(false)}>
-              Back to the form
-            </Button>
-          </div>
         </div>
       ) : (
-        <form className={styles.form} onSubmit={onSubmit} noValidate>
+        <form className={styles.form} action={formAction} onSubmit={onSubmit} noValidate aria-busy={pending}>
+          {message && (
+            <div className={styles.error} role="alert" tabIndex={-1} ref={messageRef}>
+              <AppIcon name="alert" size={18} />
+              <span>{message}</span>
+            </div>
+          )}
+          <input type="hidden" name="next" value={next} />
           <TextField
             id="auth-email"
             label="Email address"
@@ -119,8 +150,7 @@ export function AuthPanel({ mode, expired = false }: { mode: AuthMode; expired?:
             autoComplete="email"
             inputMode="email"
             required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            defaultValue={state.status === 'error' ? state.email : undefined}
             error={errors.email}
           />
           <div className={styles.passwordRow}>
@@ -132,30 +162,38 @@ export function AuthPanel({ mode, expired = false }: { mode: AuthMode; expired?:
               autoComplete={signUp ? 'new-password' : 'current-password'}
               required
               hint={signUp ? `At least ${MIN_PASSWORD} characters.` : undefined}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
               error={errors.password}
             />
-            <Button
-              type="button"
-              variant="secondary"
-              aria-pressed={show}
-              onClick={() => setShow((v) => !v)}
-            >
+            <Button type="button" variant="secondary" aria-pressed={show} onClick={() => setShow((v) => !v)}>
               {show ? 'Hide password' : 'Show password'}
             </Button>
           </div>
-          <Button type="submit" block>
-            {signUp ? 'Create account' : 'Sign in'}
+          {!signUp && (
+            <p className={styles.alt}>
+              <Link href="/forgot-password" className={styles.standaloneLink}>
+                Forgot your password?
+              </Link>
+            </p>
+          )}
+          <Button type="submit" block disabled={pending}>
+            {pending ? (signUp ? 'Creating your account…' : 'Signing in…') : signUp ? 'Create account' : 'Sign in'}
           </Button>
         </form>
       )}
 
+      {signUp && (
+        <PolicyPlaceholder
+          kind="unresolved"
+          topic="Minimum age"
+          reference="Phase 2B readiness plan, age handling (launch blocker)"
+        >
+          <p>Age rules have not been decided, so no age check is made here yet.</p>
+        </PolicyPlaceholder>
+      )}
+
       <p className={styles.alt}>
         {signUp ? 'Already have an account? ' : 'New to Ceempod? '}
-        <Link href={signUp ? '/sign-in' : '/sign-up'}>
-          {signUp ? 'Sign in' : 'Create an account'}
-        </Link>
+        <Link href={signUp ? '/sign-in' : '/sign-up'}>{signUp ? 'Sign in' : 'Create an account'}</Link>
       </p>
     </section>
   );

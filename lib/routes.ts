@@ -23,8 +23,10 @@ export interface PlatformRoute {
 
 export const ROUTES = {
   home: { href: '/', title: 'Landing page', area: 'marketing', status: 'live', purpose: 'Public introduction to Ceempod.' },
-  signUp: { href: '/sign-up', title: 'Sign up', area: 'auth', status: 'interface', plannedBatch: 'Batch C1 (authentication)', purpose: 'Create a Ceempod account. One account for everyone.' },
-  signIn: { href: '/sign-in', title: 'Sign in', area: 'auth', status: 'interface', plannedBatch: 'Batch C1 (authentication)', purpose: 'Sign in to an existing Ceempod account.' },
+  signUp: { href: '/sign-up', title: 'Sign up', area: 'auth', status: 'live', purpose: 'Create a Ceempod account. One account for everyone.' },
+  signIn: { href: '/sign-in', title: 'Sign in', area: 'auth', status: 'live', purpose: 'Sign in to an existing Ceempod account.' },
+  forgotPassword: { href: '/forgot-password', title: 'Reset your password', area: 'auth', status: 'live', purpose: 'Get a link to choose a new password.' },
+  resetPassword: { href: '/reset-password', title: 'Choose a new password', area: 'auth', status: 'live', purpose: 'Set a new password from a reset link.' },
   onboarding: { href: '/onboarding', title: 'Onboarding', area: 'onboarding', status: 'interface', plannedBatch: 'Batch C2 (saving answers to the profile)', purpose: 'A five-step onboarding after you sign up. Your profile stays private by default.' },
 
   // The five destinations (handoff §1, §7)

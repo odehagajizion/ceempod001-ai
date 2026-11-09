@@ -50,7 +50,7 @@ export function GuildGate({
             This area is for Guild members who review applications. Guild roles are separate from
             your account and are granted individually.{' '}
             {result.kind === 'signed-out'
-              ? 'Accounts are not open yet, so no one can sign in.'
+              ? 'Sign in first.'
               : ''}
           </p>
           <PolicyPlaceholder

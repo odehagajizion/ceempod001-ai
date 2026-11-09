@@ -1,6 +1,5 @@
 import { AppIcon } from '@/components/ui/AppIcon';
 import { ButtonLink } from '@/components/ui/Button';
-import { ErrorState } from '@/components/ui/Display';
 import type { Loaded } from '@/lib/pods';
 import { boardColumns, milestoneProgress, type Project } from '@/lib/projects';
 import { Collaboration, MilestoneList, Objectives, Section } from './ProjectParts';
@@ -23,8 +22,7 @@ export function ProjectScreen({
             <p className={styles.notice} data-backend-notice>
               <AppIcon name="lock" size={18} />
               <span>
-                A Pod’s project is open to its members only. Accounts are not open yet, so no one
-                can sign in to see one.
+                A Pod’s project is open to its members only. Sign in to see yours.
               </span>
             </p>
             <div className={styles.actions}>
@@ -35,12 +33,15 @@ export function ProjectScreen({
             </div>
           </>
         ) : (
-          <ErrorState
-            title="This project could not be loaded"
-            action={<ButtonLink href={`/pods/${podId}`}>Back to the Pod</ButtonLink>}
-          >
-            <p>Projects are not connected yet. Nothing is lost.</p>
-          </ErrorState>
+          <>
+            <p className={styles.notice} data-backend-notice>
+              <AppIcon name="info" size={18} />
+              <span>Projects are not connected yet, so this project cannot be shown. Nothing is lost.</span>
+            </p>
+            <div className={styles.actions}>
+              <ButtonLink href={`/pods/${podId}`}>Back to the Pod</ButtonLink>
+            </div>
+          </>
         )}
       </div>
     );

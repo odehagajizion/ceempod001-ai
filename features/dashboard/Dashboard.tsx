@@ -25,7 +25,8 @@ const fmt = (iso: string, f: Intl.DateTimeFormat) => {
 
 /** The personal dashboard at /home: every state of the result from getDashboard. */
 export function DashboardScreen({ result }: { result: DashboardResult }) {
-  if (result.kind === 'signed-out') return <SignedOutDashboard />;
+  if (result.kind === 'signed-out') return <StartDashboard signedIn={false} />;
+  if (result.kind === 'not-connected') return <StartDashboard signedIn />;
   if (result.kind === 'unavailable')
     return (
       <section className={styles.page} aria-labelledby="home-title">
@@ -56,7 +57,6 @@ const JOURNEY: {
     href: '/sign-up',
     action: 'Create account',
     icon: 'user',
-    note: 'Opens with accounts',
   },
   {
     title: 'Set up your profile',
@@ -102,7 +102,9 @@ const SECTIONS: { title: string; body: string; icon: AppIconName }[] = [
   },
 ];
 
-function SignedOutDashboard() {
+/** Before there is anything personal to show: signed out, or signed in while data is not connected. */
+function StartDashboard({ signedIn }: { signedIn: boolean }) {
+  const journey = signedIn ? JOURNEY.filter((s) => s.href !== '/sign-up') : JOURNEY;
   return (
     <div className={styles.page}>
       <section className={styles.hero} aria-labelledby="home-title">
@@ -110,21 +112,31 @@ function SignedOutDashboard() {
           Welcome to Ceempod
         </h1>
         <p className={styles.lead}>
-          Learn and build together in small teams called Pods. When you are signed in, this page
-          brings together your Pod, your projects and what needs you next.
+          Learn and build together in small teams called Pods.{' '}
+          {signedIn
+            ? 'This page will bring together your Pod, your projects and what needs you next.'
+            : 'When you are signed in, this page brings together your Pod, your projects and what needs you next.'}
         </p>
         <p className={styles.notice} data-backend-notice>
           <AppIcon name="info" size={18} />
           <span>
-            Accounts are not open yet, so there is nothing personal to show here. Nothing on this
-            page is sample data.
+            {signedIn
+              ? 'You are signed in. Pods, projects and activity are not connected yet, so there is nothing personal to show here.'
+              : 'Sign in to see your own Pods and projects.'}{' '}
+            Nothing on this page is sample data.
           </span>
         </p>
         <div className={styles.heroActions}>
           <ButtonLink href="/onboarding">Set up your profile</ButtonLink>
-          <ButtonLink href="/sign-in" variant="secondary">
-            Sign in
-          </ButtonLink>
+          {signedIn ? (
+            <ButtonLink href="/discover" variant="secondary">
+              Explore Discover
+            </ButtonLink>
+          ) : (
+            <ButtonLink href="/sign-in" variant="secondary">
+              Sign in
+            </ButtonLink>
+          )}
         </div>
       </section>
 
@@ -133,7 +145,7 @@ function SignedOutDashboard() {
           How to get started
         </h2>
         <ol className={styles.journey}>
-          {JOURNEY.map((s, i) => (
+          {journey.map((s, i) => (
             <li key={s.href} className={styles.journeyItem}>
               <span className={styles.journeyNum} aria-hidden="true">
                 {i + 1}

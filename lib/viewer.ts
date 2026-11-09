@@ -1,17 +1,41 @@
+import 'server-only';
+import { redirect } from 'next/navigation';
+import { cache } from 'react';
+import { safeNext } from '@/lib/auth/policy';
+import { createAuthClient } from '@/lib/supabase/server';
 import type { Role } from './routes';
 
 /**
- * The person viewing the app. Authentication does not exist yet (batch C1), so this always returns
- * a signed-out viewer with no roles. It deliberately does NOT read cookies, query strings or
- * environment variables to "pretend" a role: that would be fake authentication.
+ * The person viewing the app: the data access layer's session check (batch C1).
  *
- * Batch C1 replaces the body with a server-only session lookup (data access layer); batch B2 adds roles.
+ * The session is confirmed with the auth service (getUser), never read from the cookie alone. Roles stay
+ * empty until batch B2 reads them from role assignments on the server. They are NEVER taken from user or
+ * app metadata, the request or the client, so nobody can grant themselves a role.
  */
 export interface Viewer {
   signedIn: boolean;
   roles: readonly Role[];
+  /** The account id. Present only when signed in. */
+  userId?: string;
+  /** Shown to the account holder only (account menu). */
+  email?: string;
 }
 
-export async function getViewer(): Promise<Viewer> {
-  return { signedIn: false, roles: [] };
+const SIGNED_OUT: Viewer = { signedIn: false, roles: [] };
+
+export const getViewer = cache(async (): Promise<Viewer> => {
+  const supabase = await createAuthClient();
+  if (!supabase) return SIGNED_OUT;
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) return SIGNED_OUT;
+  return { signedIn: true, roles: [], userId: data.user.id, email: data.user.email ?? undefined };
+});
+
+/** For layouts, pages and actions that need a session: redirects to sign-in without one. */
+export async function requireViewer(next?: string): Promise<Viewer> {
+  const viewer = await getViewer();
+  if (!viewer.signedIn) {
+    redirect(next ? `/sign-in?next=${encodeURIComponent(safeNext(next))}` : '/sign-in');
+  }
+  return viewer;
 }

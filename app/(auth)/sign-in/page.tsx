@@ -1,15 +1,24 @@
 import type { Metadata } from 'next';
 import { AuthPanel } from '@/features/account/AuthPanel';
+import { authConfig } from '@/lib/auth/config';
+import { noticeReason, safeNext } from '@/lib/auth/policy';
 import { ROUTES } from '@/lib/routes';
 
 export const metadata: Metadata = { title: ROUTES.signIn.title };
 
-/** `?reason=expired` shows the session-ended notice. Only that fixed code is recognised; nothing is echoed. */
+/** `?reason=` picks one of a few fixed notices and `?next=` a safe same-site path; nothing is echoed. */
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ reason?: string | string[] }>;
+  searchParams: Promise<{ reason?: string | string[]; next?: string | string[] }>;
 }) {
-  const { reason } = await searchParams;
-  return <AuthPanel mode="sign-in" expired={reason === 'expired'} />;
+  const { reason, next } = await searchParams;
+  return (
+    <AuthPanel
+      mode="sign-in"
+      reason={noticeReason(reason)}
+      next={typeof next === 'string' ? safeNext(next) : ''}
+      available={authConfig() !== null}
+    />
+  );
 }

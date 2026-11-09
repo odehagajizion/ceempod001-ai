@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { signOutAction } from '@/features/account/actions';
 import { ACCOUNT_NAV, ROUTES } from '@/lib/routes';
 import styles from './AppShell.module.css';
 
@@ -14,7 +15,7 @@ const ICONS = { profile: 'user', settings: 'menu', privacy: 'lock', accessLog: '
  * Tab navigation. Closes on Escape (focus returns to the button), outside click, and choosing a link.
  * Placement of these entries is provisional (readiness plan GAP-09).
  */
-export function AccountMenu({ signedIn, showGuild }: { signedIn: boolean; showGuild: boolean }) {
+export function AccountMenu({ email, showGuild }: { email?: string; showGuild: boolean }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
@@ -45,7 +46,7 @@ export function AccountMenu({ signedIn, showGuild }: { signedIn: boolean; showGu
         <AppIcon name="chevronDown" size={16} />
       </button>
       <div id={listId} className={styles.accountPanel} hidden={!open}>
-        <p className={styles.accountState}>{signedIn ? 'Signed in' : 'Not signed in. Sign-in arrives in a later batch.'}</p>
+        <p className={styles.accountState}>{email ? <>Signed in as <strong className={styles.accountEmail}>{email}</strong></> : 'Signed in'}</p>
         <ul className={styles.accountList}>
           {ACCOUNT_NAV.map((key) => (
             <li key={key}>
@@ -64,6 +65,12 @@ export function AccountMenu({ signedIn, showGuild }: { signedIn: boolean; showGu
             </li>
           )}
         </ul>
+        <form action={signOutAction} className={styles.signOut}>
+          <button type="submit" className={styles.accountLink}>
+            <AppIcon name="arrowRight" size={18} />
+            Sign out
+          </button>
+        </form>
       </div>
     </div>
   );

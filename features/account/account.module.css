@@ -146,3 +146,34 @@
     box-shadow: none;
   }
 }
+
+.error {
+  display: flex;
+  gap: var(--cp-space-2);
+  align-items: flex-start;
+  margin: 0;
+  padding: var(--cp-space-3);
+  border: 1px solid var(--cp-danger);
+  border-radius: var(--cp-radius-md);
+  background: var(--cp-danger-bg);
+  color: var(--cp-danger-text);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.error svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.error:focus-visible {
+  outline: 3px solid var(--cp-focus);
+  outline-offset: 2px;
+}
+
+/* A standalone link (not inside a sentence) is a control: at least 44 px tall. */
+.standaloneLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cp-target);
+}

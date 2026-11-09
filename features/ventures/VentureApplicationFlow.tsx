@@ -100,8 +100,8 @@ export function VentureApplicationFlow() {
           <p className={styles.notice} data-backend-notice>
             <AppIcon name="info" size={18} />
             <span>
-              Applications cannot be sent to the Guild yet because accounts are not open. Nothing
-              was sent or saved, and leaving this page discards it.
+              Applications cannot be sent to the Guild yet: they are not connected to a database.
+              Nothing was sent or saved, and leaving this page discards it.
             </span>
           </p>
           <div className={styles.actions}>

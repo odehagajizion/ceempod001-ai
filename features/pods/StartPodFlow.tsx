@@ -100,7 +100,8 @@ export function StartPodFlow() {
           <p className={styles.notice} data-backend-notice>
             <AppIcon name="info" size={18} />
             <span>
-              Pods cannot be created yet because accounts are not open. Nothing was saved or sent.
+              Pods cannot be created yet: they are not connected to a database. Nothing was saved
+              or sent.
               Below is how the workspace will look, built only from your answers.
             </span>
           </p>
