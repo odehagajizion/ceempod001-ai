@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Investigation and proposal. **No thresholds or architecture below are approved yet.** |
+| Status | Investigation and proposal. **The §5 pilot thresholds were approved on 2026-11-09** and are applied (§2.1, §5). The architecture (§4) and every other proposal are **not approved yet**. |
 | Branch / baseline | `phase-2/c1-auth`, investigated at `57e03ff` (PR #2) |
 | Scope | Rate limits and the auth controls around them, needed before a **controlled pilot** (a small, known cohort; not a public launch) |
 | Not in scope | Rate limits for messages and reports (also GAP-25, batch F), the age policy (R-11), MFA build-out (R-10) |
@@ -34,16 +34,19 @@ GAP-25 is a **thresholds** decision owned by operations. The plan never specifie
 
 ### 2.1 Ceempod's own limits (`lib/auth/throttle.ts`, used in `features/account/actions.ts`)
 
+**Approved pilot thresholds,** applied after this investigation (2026-11-09). The values at `57e03ff` were 10 failures per 15 min per account, 30 per 15 min per visitor address, 3 emails per hour per address, and 10 per hour per visitor address.
+
 | Bucket | Limit | Counts | Key | Effect when exceeded |
 |---|---|---|---|---|
-| `signInPerAccount` | 10 per 15 min | failed sign-ins (wrong credentials only) | email, trimmed and lower-cased, SHA-256 | "Too many attempts", and the auth service is not asked; cleared by a successful sign-in |
-| `signInPerClient` | 30 per 15 min | failed sign-ins, any account | visitor IP from the trusted header | same |
+| `signInPerAccountClient` | 10 per 15 min | failed sign-ins (wrong credentials only) | email and visitor IP together (email alone when no trusted header is set) | "Too many attempts", and the auth service is not asked; a successful sign-in clears this address's count |
+| `signInPerAccount` | 50 per 60 min | failed sign-ins for one email, from all addresses | email, trimmed and lower-cased, SHA-256 | same; not cleared by a sign-in |
+| `signInPerClient` | 50 per 15 min | failed sign-ins, any account | visitor IP from the trusted header | same |
 | `emailPerAccount` | 3 per 60 min | sign-up and reset requests together | email | "Too many attempts", and no email is requested |
-| `emailPerClient` | 10 per 60 min | sign-up and reset requests together | visitor IP | same |
+| `emailPerClient` | 60 per 60 min | sign-up and reset requests together | visitor IP | same |
 
 - **Sliding window,** counted in **process memory** (`globalThis`, at most 50,000 keys, oldest dropped first). Keys are hashed, so no email or IP is held as text.
 - **No visitor address without configuration:** the IP comes only from `AUTH_CLIENT_IP_HEADER`, which must be one of `x-forwarded-for`, `x-real-ip`, `x-vercel-forwarded-for`, `cf-connecting-ip` or `fly-client-ip`. For a list, the **last** entry is used, and it must parse as an IP address. Without the setting, the per-client buckets are off.
-- **Labelled provisional** in code: "PROVISIONAL: GAP-25 … decides the real thresholds".
+- **Labelled in code** as the approved pilot thresholds, to be reviewed after two pilot weeks. A public launch needs its own decision.
 - **Not limited by Ceempod:** password update (it already requires a reset-link session less than 15 minutes old), sign-out, session refresh, and the callback.
 
 ### 2.2 Other controls in place
@@ -64,15 +67,19 @@ GAP-25 is a **thresholds** decision owned by operations. The plan never specifie
   - with missing or invalid settings, protected pages and the callback answer **503** and nothing redirects.
 
 ### 2.3 Tests that cover this
-- **Unit tests** (`tests/unit/auth.test.ts`): window, clear, null subject, address parsing (last entry, non-IP rejected), and the recovery-window rules.
-- **App tests** (`tests/app.mjs`, "c1 provisional sign-in and email limits"):
-  - the 11th sign-in is refused without calling the auth service;
-  - a different account is unaffected;
-  - the 31st failure from one address is refused, and a different address is unaffected;
-  - the 4th reset request in an hour is refused.
+- **Unit tests** (`tests/unit/auth.test.ts`): the exact pilot values, account-and-address keys, window, clear, null subject, address parsing (last entry, non-IP rejected), and the recovery-window rules.
+- **App tests** (`tests/app.mjs`, "c1 pilot sign-in and email limits"):
+  - with no trusted address, the 11th sign-in for an account is refused without calling the auth service, and a different account is unaffected;
+  - 10 failures from one address pause only that address for that account, and the owner signs in from another address;
+  - 50 failures from five addresses pause the account everywhere;
+  - the 51st failure from one address is refused, and a different address is unaffected;
+  - the 4th reset request for one address in an hour is refused;
+  - 60 emails from one address in an hour are allowed, and the 61st is refused.
 - **All against the local stand-in** (`tests/auth-stub.mjs`), not Supabase.
 
 ### 2.4 Supabase's own limits and settings (`supabase/config.toml`, local stack only)
+
+The values are as investigated at `57e03ff`. Three rows were changed after approval; their new value is shown in brackets.
 
 | Setting | Local value | Note |
 |---|---|---|
@@ -80,10 +87,10 @@ GAP-25 is a **thresholds** decision owned by operations. The plan never specifie
 | `rate_limit.token_refresh` | 150 per 5 min per IP | same |
 | `rate_limit.token_verifications` | 30 per 5 min per IP | same |
 | `rate_limit.email_sent` | 2 per hour | Built-in mail only; needs custom SMTP (GAP-26) |
-| `email.enable_confirmations` | **false** | Must be **true** for the pilot: sign-up neutrality depends on it |
-| `email.max_frequency` | 1s | Minimum gap between emails to one user |
+| `email.enable_confirmations` | **false** (now **true**) | Must be **true** for the pilot: sign-up neutrality depends on it |
+| `email.max_frequency` | 1s (now 60s) | Minimum gap between emails to one user |
 | `email.secure_password_change` | false | — |
-| `minimum_password_length` | 6 | The app enforces 12, but Supabase's own API accepts 6 |
+| `minimum_password_length` | 6 (now 12) | The app enforces 12, but Supabase's own API accepts 6 |
 | `auth.sessions` (timebox, inactivity) | not set | Needed for the R-10 Guild session timeout (a paid-plan feature [DOCUMENTED]) |
 | `auth.captcha` | not set | — |
 | `auth.mfa.totp` | disabled | R-10 |
@@ -112,11 +119,11 @@ Every auth call is made server-side (`createServerClient` in actions, proxy and 
 
 ### 3.3 Per-client IP limit
 - **Off unless configured:** effective only when `AUTH_CLIENT_IP_HEADER` names a header the host overwrites (§3.8). Without it, nothing limits one address trying many accounts (credential stuffing) beyond Supabase's shared server-IP limit.
-- **Shared networks:** a campus, office or event network puts many legitimate users behind one IP. 30 failures in 15 minutes is unlikely from honest users even then, because only failures count.
+- **Shared networks:** a campus, office or event network puts many legitimate users behind one IP. The approved pilot limit, 50 failures in 15 minutes, is unlikely to be reached by honest users even then, because only failures count.
 
 ### 3.4 Sign-up email limits
 - **Per address:** 3 per hour also limits "email bombing" a victim through sign-up.
-- **Per visitor IP:** 10 per hour **will block a pilot onboarding event** where 20 to 50 people create accounts from one venue network.
+- **Per visitor IP:** at `57e03ff`, 10 per hour **would have blocked a pilot onboarding event** where 20 to 50 people create accounts from one venue network. The approved pilot limit is 60 per hour.
 - **Built-in mail:** Supabase's built-in mail is limited to 2 emails per hour for the whole project [DOCUMENTED; `email_sent = 2` locally]. Custom SMTP (GAP-26) is a **hard prerequisite** for any pilot that uses email confirmation.
 
 ### 3.5 Password-reset email limits
@@ -185,11 +192,21 @@ The current design (Ceempod's own limits in front of Supabase's) stays. It chang
 
 ---
 
-## 5. Recommended pilot thresholds [RECOMMENDATION]
+## 5. Pilot thresholds [APPROVED 2026-11-09]
 
 These assume a cohort of at most a few hundred people and onboarding sessions on shared venue networks.
 
-| Bucket | Now (provisional) | Proposed for pilot | Reasoning |
+**Applied:**
+- **App-side rows:** `lib/auth/throttle.ts`, tested in `tests/unit/auth.test.ts` and `tests/app.mjs`.
+- **Local Supabase rows** (`minimum_password_length`, `enable_confirmations`, `max_frequency`): `supabase/config.toml`. They are not run yet (Docker unavailable).
+
+**Not applied yet:**
+- **Hosted pilot project:** the same values must be set in its dashboard.
+- **The two Supabase limit rows,** which depend on §4.2 (raise the limits, or forward the visitor IP): still [DECISION].
+- **`email_sent`:** depends on GAP-26.
+- **"Challenge" instead of pause:** only if CAPTCHA is approved. Until then, the account-wide limit pauses.
+
+| Bucket | At `57e03ff` (provisional) | Approved for pilot | Reasoning |
 |---|---|---|---|
 | Failed sign-ins per (account, IP) | 10 / 15 min (per account) | **10 / 15 min** | Stops guessing from one place; a typo-prone person never reaches 10 |
 | Failed sign-ins per account, all IPs | — | **50 / 60 min**, then pause (or challenge, if CAPTCHA is approved) | Limits distributed guessing without letting one address lock the owner out |
@@ -292,15 +309,18 @@ Run against a **local** Supabase stack (`npm run db:start`, once Docker is avail
 - **auth-js 2.119** treats a 429 on refresh as final and drops the session once the access token has expired.
 - **The local `config.toml`** values in §2.4.
 
+**Approved and applied (2026-11-09):**
+- the §5 pilot thresholds in the app;
+- the three local Supabase settings in `supabase/config.toml`.
+
 **Recommended (needs approval):**
-- the architecture changes (§4);
-- the pilot thresholds (§5);
-- the Supabase setting changes (§5);
+- the architecture changes (§4), including the Postgres-backed shared limiter and clearing limits after a password reset;
+- how to handle Supabase's per-IP limits on the hosted project (§4.2);
 - the verification checklist (§6);
 - the order (§8).
 
 **Undecided:**
-- the final thresholds (GAP-25);
+- thresholds for a public launch (the pilot values are approved);
 - CAPTCHA;
 - hosting and its IP header;
 - the email provider (GAP-26);

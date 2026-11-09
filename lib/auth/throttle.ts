@@ -5,12 +5,12 @@
  * visitor's: its per-address limits would be shared by everyone. These limits sit in front of it, keyed by
  * the account (email address) and, when the host provides a trusted header, by the visitor's address.
  *
- * PROVISIONAL: GAP-25 (Phase 2B readiness plan) decides the real thresholds. The numbers below are
- * deliberately conservative placeholders, kept in this one place so the decision changes one constant.
+ * PILOT THRESHOLDS, approved 2026-11-09 (docs/phase2/C1_GAP25_AUTH_SECURITY_READINESS.md §5) for a
+ * controlled pilot. Review them after the first two pilot weeks. A public launch needs its own decision.
  *
  * Limits are counted in this server process's memory. With several server instances each counts on its
- * own, and a restart forgets them: a shared store is needed before launch (also GAP-25).
- * Keys are hashed, so no email address or IP address is kept in memory as text.
+ * own, and a restart forgets them: the pilot must run as one long-lived server process until the shared
+ * store (report §4.1) exists. Keys are hashed, so no email address or IP address is kept in memory as text.
  */
 import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
@@ -22,18 +22,23 @@ export interface Limit {
 
 const MINUTE = 60_000;
 
-export const PROVISIONAL_LIMITS = {
-  /** Failed sign-ins for one email address. */
-  signInPerAccount: { max: 10, windowMs: 15 * MINUTE },
+export const PILOT_LIMITS = {
+  /**
+   * Failed sign-ins for one email address from one visitor address. Without a trusted address header every
+   * visitor counts as the same address, so this is then a per-account limit.
+   */
+  signInPerAccountClient: { max: 10, windowMs: 15 * MINUTE },
+  /** Failed sign-ins for one email address from all addresses together: limits distributed guessing. */
+  signInPerAccount: { max: 50, windowMs: 60 * MINUTE },
   /** Failed sign-ins from one visitor address, across all accounts. */
-  signInPerClient: { max: 30, windowMs: 15 * MINUTE },
+  signInPerClient: { max: 50, windowMs: 15 * MINUTE },
   /** Sign-up and reset emails for one email address. */
   emailPerAccount: { max: 3, windowMs: 60 * MINUTE },
-  /** Sign-up and reset emails requested from one visitor address. */
-  emailPerClient: { max: 10, windowMs: 60 * MINUTE },
+  /** Sign-up and reset emails requested from one visitor address (room for an onboarding session). */
+  emailPerClient: { max: 60, windowMs: 60 * MINUTE },
 } satisfies Record<string, Limit>;
 
-export type LimitName = keyof typeof PROVISIONAL_LIMITS;
+export type LimitName = keyof typeof PILOT_LIMITS;
 
 /** Most keys kept at once; the oldest are dropped first, so memory stays bounded under a flood. */
 const MAX_KEYS = 50_000;
@@ -42,7 +47,7 @@ export class Throttle {
   private hits = new Map<string, number[]>();
   private limits: Record<LimitName, Limit>;
 
-  constructor(limits: Record<LimitName, Limit> = PROVISIONAL_LIMITS) {
+  constructor(limits: Record<LimitName, Limit> = PILOT_LIMITS) {
     this.limits = limits;
   }
 
@@ -80,6 +85,12 @@ export class Throttle {
 
 /** The account a limit applies to: the email address, compared without case or surrounding space. */
 export const accountKey = (email: string) => email.trim().toLowerCase();
+
+/**
+ * One account from one visitor address. Without a trusted address (null) every visitor shares one key per
+ * account, so the limit falls back to per-account.
+ */
+export const accountClientKey = (account: string, client: string | null) => `${account}\n${client ?? '-'}`;
 
 /**
  * The visitor's address from the one header the host is trusted to set (config: AUTH_CLIENT_IP_HEADER).

@@ -477,32 +477,41 @@ await section('c1 email links never use the request’s host', async () => {
   }
 });
 
-await section('c1 provisional sign-in and email limits (GAP-25)', async () => {
+await section('c1 pilot sign-in and email limits (GAP-25, approved thresholds)', async () => {
   const signIn = await pageForm('/sign-in');
   const tokenCalls = () => server.stub.requests().filter((q) => q.includes('grant_type=password')).length;
+  const at = (ip) => ({ 'x-real-ip': ip });
+  const account = () => { const email = `acct-${rand()}@example.test`; const password = testPassword(); server.stub.createUser(email, password); return { email, password }; };
+  const fail = (email, headers) => postForm('/sign-in', signIn, { email, password: 'wrong-password-123' }, headers);
+  const paused = async (r) => r.status === 200 && (await r.text()).includes('Too many attempts');
 
-  // Per account: 10 failed sign-ins, then even the right password is refused for a while, without the
-  // auth service being asked.
-  const email = `locked-${rand()}@example.test`;
-  const password = testPassword();
-  server.stub.createUser(email, password);
-  for (let i = 0; i < 10; i++) await postForm('/sign-in', signIn, { email, password: 'wrong-password-' + i });
+  // Per account and address, 10 per 15 min. Without a trusted address every visitor shares one key, so it
+  // is a per-account limit: the 11th attempt is refused, even with the right password, and the auth
+  // service is not asked.
+  const a = account();
+  for (let i = 0; i < 10; i++) await fail(a.email);
   const before = tokenCalls();
-  const locked = await postForm('/sign-in', signIn, { email, password });
-  check(locked.status === 200 && (await locked.text()).includes('Too many attempts') && tokenCalls() === before, 'after 10 failed sign-ins the account is paused, and the auth service is not asked', String(locked.status));
-  const okElsewhere = `free-${rand()}@example.test`;
-  const pw2 = testPassword();
-  server.stub.createUser(okElsewhere, pw2);
-  check((await postForm('/sign-in', signIn, { email: okElsewhere, password: pw2 })).status === 303, 'other accounts still sign in');
+  check(await paused(await postForm('/sign-in', signIn, a)) && tokenCalls() === before, 'after 10 failed sign-ins the account is paused, and the auth service is not asked');
+  const other = account();
+  check((await postForm('/sign-in', signIn, other)).status === 303, 'other accounts still sign in');
 
-  // Per visitor address (only from the trusted header): 30 failed sign-ins across any accounts.
-  const ip = { 'x-real-ip': '203.0.113.9' };
-  for (let i = 0; i < 30; i++) await postForm('/sign-in', signIn, { email: `guess-${i}-${rand()}@example.test`, password: 'wrong-password' }, ip);
-  const victim = `ip-${rand()}@example.test`;
-  const pw3 = testPassword();
-  server.stub.createUser(victim, pw3);
-  check((await (await postForm('/sign-in', signIn, { email: victim, password: pw3 }, ip)).text()).includes('Too many attempts'), 'after 30 failed sign-ins from one address, that address is paused');
-  check((await postForm('/sign-in', signIn, { email: victim, password: pw3 }, { 'x-real-ip': '203.0.113.10' })).status === 303, 'another address is not affected');
+  // With a trusted address, 10 failures from one address pause only that address for that account.
+  const b = account();
+  for (let i = 0; i < 10; i++) await fail(b.email, at('203.0.113.21'));
+  check(await paused(await postForm('/sign-in', signIn, b, at('203.0.113.21'))), 'after 10 failures from one address, that address is paused for the account');
+  check((await postForm('/sign-in', signIn, b, at('203.0.113.22'))).status === 303, 'the owner signs in from another address: one address cannot lock the account');
+
+  // Per account across all addresses, 50 per hour: 10 failures from each of 5 addresses, then every
+  // address is paused for that account.
+  const c = account();
+  for (let n = 31; n <= 35; n++) for (let i = 0; i < 10; i++) await fail(c.email, at(`203.0.113.${n}`));
+  check(await paused(await postForm('/sign-in', signIn, c, at('203.0.113.40'))), 'after 50 failures from any addresses within the hour, the account is paused everywhere');
+
+  // Per visitor address, 50 per 15 min across any accounts.
+  for (let i = 0; i < 50; i++) await fail(`guess-${i}-${rand()}@example.test`, at('203.0.113.9'));
+  const d = account();
+  check(await paused(await postForm('/sign-in', signIn, d, at('203.0.113.9'))), 'after 50 failed sign-ins from one address, that address is paused');
+  check((await postForm('/sign-in', signIn, d, at('203.0.113.10'))).status === 303, 'another address is not affected');
 
   // Account emails: 3 per address per hour, then "too many attempts" (no email is sent).
   const forgot = await pageForm('/forgot-password');
@@ -510,6 +519,13 @@ await section('c1 provisional sign-in and email limits (GAP-25)', async () => {
   const answers = [];
   for (let i = 0; i < 4; i++) answers.push(await (await postForm('/forgot-password', forgot, { email: inbox })).text());
   check(answers.slice(0, 3).every((t) => t.includes('Check your email')) && answers[3].includes('Too many attempts'), 'the fourth reset request for one address within the hour is refused');
+
+  // Emails from one visitor address: 60 per hour, enough for an onboarding session on one network.
+  const venue = at('203.0.113.50');
+  const sent = [];
+  for (let i = 0; i < 61; i++) sent.push(await (await postForm('/forgot-password', forgot, { email: `venue-${i}-${rand()}@example.test` }, venue)).text());
+  check(sent.slice(0, 60).every((t) => t.includes('Check your email')), '60 reset or sign-up emails from one address within the hour are allowed');
+  check(sent[60].includes('Too many attempts'), 'the 61st from that address is refused');
 });
 
 await section('c1 not configured fails closed', async () => {

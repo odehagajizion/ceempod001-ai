@@ -14,7 +14,7 @@ import {
   type AuthFailure,
   type CredentialErrors,
 } from '@/lib/auth/policy';
-import { accountKey, authThrottle, clientAddress } from '@/lib/auth/throttle';
+import { accountClientKey, accountKey, authThrottle, clientAddress } from '@/lib/auth/throttle';
 import { createAuthClient } from '@/lib/supabase/server';
 import { hasFreshRecovery } from '@/lib/viewer';
 
@@ -23,7 +23,7 @@ import { hasFreshRecovery } from '@/lib/viewer';
  * talks to the auth service with the publishable key only, and returns a fixed message: the service's own
  * error text, the password and any account detail never reach the page or the logs.
  *
- * Rate limits: Ceempod's own provisional limits (lib/auth/throttle.ts, thresholds pending GAP-25) are
+ * Rate limits: Ceempod's own limits (lib/auth/throttle.ts, pilot thresholds approved under GAP-25) are
  * checked first; the auth service's own limits still apply behind them. Either shows "too many attempts".
  */
 export type AuthFormState =
@@ -64,18 +64,25 @@ export async function signInAction(_: AuthFormState, form: FormData): Promise<Au
   if (!supabase) return failed('not-configured', email);
   const account = accountKey(email);
   const client = await visitor();
-  if (authThrottle.blocked('signInPerAccount', account) || authThrottle.blocked('signInPerClient', client))
+  const accountFromClient = accountClientKey(account, client);
+  if (
+    authThrottle.blocked('signInPerAccountClient', accountFromClient) ||
+    authThrottle.blocked('signInPerAccount', account) ||
+    authThrottle.blocked('signInPerClient', client)
+  )
     return failed('rate-limited', email);
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
     const failure = classifyAuthError(error);
     if (failure === 'invalid-credentials') {
+      authThrottle.record('signInPerAccountClient', accountFromClient);
       authThrottle.record('signInPerAccount', account);
       authThrottle.record('signInPerClient', client);
     }
     return failed(failure, email);
   }
-  authThrottle.clear('signInPerAccount', account);
+  // Only this address's count is cleared: failures from elsewhere still count toward the account-wide limit.
+  authThrottle.clear('signInPerAccountClient', accountFromClient);
   redirect(safeNext(form.get('next')));
 }
 

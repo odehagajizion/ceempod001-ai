@@ -4,7 +4,7 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { parseAuthConfig } from '../../lib/auth/config.ts';
-import { PROVISIONAL_LIMITS, Throttle, accountKey, clientAddress } from '../../lib/auth/throttle.ts';
+import { PILOT_LIMITS, Throttle, accountClientKey, accountKey, clientAddress } from '../../lib/auth/throttle.ts';
 import {
   FAILURE_MESSAGES,
   PROTECTED_PREFIXES,
@@ -123,8 +123,22 @@ test('only a fresh reset-link session may change the password', () => {
   }
 });
 
-test('sign-in and email limits (provisional, GAP-25)', () => {
-  const t = new Throttle({ ...PROVISIONAL_LIMITS, signInPerAccount: { max: 3, windowMs: 1000 } });
+test('the approved pilot thresholds (GAP-25 report §5)', () => {
+  const minutes = (l: { windowMs: number }) => l.windowMs / 60_000;
+  const { signInPerAccountClient, signInPerAccount, signInPerClient, emailPerAccount, emailPerClient } = PILOT_LIMITS;
+  assert.deepEqual([signInPerAccountClient.max, minutes(signInPerAccountClient)], [10, 15], 'per account and address');
+  assert.deepEqual([signInPerAccount.max, minutes(signInPerAccount)], [50, 60], 'per account, all addresses');
+  assert.deepEqual([signInPerClient.max, minutes(signInPerClient)], [50, 15], 'per visitor address');
+  assert.deepEqual([emailPerAccount.max, minutes(emailPerAccount)], [3, 60], 'emails per address');
+  assert.deepEqual([emailPerClient.max, minutes(emailPerClient)], [60, 60], 'emails per visitor address');
+  const a = accountKey('ada@example.com');
+  assert.notEqual(accountClientKey(a, '203.0.113.7'), accountClientKey(a, '203.0.113.8'), 'separate per address');
+  assert.equal(accountClientKey(a, null), accountClientKey(a, null), 'no trusted address: one key per account');
+  assert.notEqual(accountClientKey(a, null), accountClientKey(accountKey('grace@example.com'), null));
+});
+
+test('sign-in and email limits: counting', () => {
+  const t = new Throttle({ ...PILOT_LIMITS, signInPerAccount: { max: 3, windowMs: 1000 } });
   const a = accountKey(' Ada@Example.com ');
   assert.equal(a, accountKey('ada@example.com'), 'one account, however it is typed');
   for (let i = 0; i < 3; i++) {
@@ -139,7 +153,7 @@ test('sign-in and email limits (provisional, GAP-25)', () => {
   assert.equal(t.blocked('signInPerAccount', a, 1301), false, 'cleared');
   t.record('signInPerClient', null);
   assert.equal(t.blocked('signInPerClient', null), false, 'no trusted address: no per-address limit');
-  assert.ok(Object.values(PROVISIONAL_LIMITS).every((l) => l.max > 0 && l.windowMs >= 60_000));
+  assert.ok(Object.values(PILOT_LIMITS).every((l) => l.max > 0 && l.windowMs >= 60_000));
 });
 
 test('the visitor address comes only from the configured header, and must be an IP address', () => {
