@@ -43,7 +43,9 @@ export const ROUTES = {
   notices: { href: '/notices', title: 'Notices', area: 'account', status: 'placeholder', plannedBatch: 'Batch G1–G4 (governance)', purpose: 'Removal notices, protective actions and appeal outcomes that concern you, with appeal routes.' },
 
   // Role-gated (shown only to people who hold the role; roles arrive in batch B2)
-  guild: { href: '/guild', title: 'Guild Command Centre', area: 'guild', status: 'placeholder', plannedBatch: 'Batch H1–H3 (after Guild operations are defined)', purpose: 'Guidance and governance: cohort-safe activity measures, reviews, people and applications, within defined permissions.' },
+  guild: { href: '/guild', title: 'Guild Command Centre', area: 'guild', status: 'interface', plannedBatch: 'Roles in batch B2; data after C1 and the B1 database; measures in H1–H3 (GAP-07)', purpose: 'Venture application review for Guild roles; measures, people and other operations later, within defined permissions.' },
+  ventureApply: { href: '/ventures/apply', title: 'Apply with a venture', area: 'member', status: 'interface', plannedBatch: 'Sending after batch C1 and the B1 database', purpose: 'Propose a venture for Guild review.' },
+  ventureApplications: { href: '/ventures/applications', title: 'My applications', area: 'member', status: 'interface', plannedBatch: 'Data after batch C1 and the B1 database', purpose: 'Your venture applications, their status and the Guild’s feedback.' },
 
   // Deferred (kept in the architecture, not in the navigation; handoff §1)
   community: { href: '/community', title: 'Community', area: 'member', status: 'placeholder', plannedBatch: 'Deferred in the approved design (handoff rev 3); not scheduled', purpose: 'Questions, progress updates and resources shared between members. Deferred, not in the navigation.' },

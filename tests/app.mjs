@@ -89,7 +89,7 @@ await section('account menu', async () => {
 
 // ---------- 5. Touch targets: interactive controls at least 44 px (handoff §8.9)
 await section('targets', async () => {
-  const pages = ['/home', '/design', '/settings/privacy', '/sign-in', '/sign-up', '/onboarding', '/design/dashboard', '/discover', '/pods', '/pods/new', '/pods/design-pod-1', '/pods/plan', '/pods/design-pod-1/project', '/this-route-does-not-exist'];
+  const pages = ['/home', '/design', '/settings/privacy', '/sign-in', '/sign-up', '/onboarding', '/design/dashboard', '/discover', '/pods', '/pods/new', '/pods/design-pod-1', '/pods/plan', '/pods/design-pod-1/project', '/ventures/apply', '/ventures/applications', '/guild', '/design/guild', '/this-route-does-not-exist'];
   for (const [p, vp] of pages.flatMap((p) => [[p, VIEWPORTS.desktop], [p, VIEWPORTS.mobile]])) {
     const page = await newPage(browser, vp);
     await open(page, url(p));
@@ -192,7 +192,7 @@ const axeRun = async (p, vp, label) => {
   const v = r.violations;
   check(v.length === 0, `axe ${label}: no violations`, v.map((x) => `${x.id} (${x.impact}, ${x.nodes.length})`).join(', '));
 };
-for (const [p, label] of [['/home', '/home'], ['/design', '/design'], ['/settings/access-log', '/settings/access-log'], ['/onboarding', '/onboarding'], ['/sign-up', '/sign-up'], ['/design/dashboard', '/design/dashboard'], ['/discover', '/discover'], ['/pods', '/pods'], ['/pods/new', '/pods/new'], ['/pods/design-pod-1', '/pods/[podId]'], ['/pods/plan', '/pods/plan'], ['/pods/design-pod-1/project', '/pods/[podId]/project']]) {
+for (const [p, label] of [['/home', '/home'], ['/design', '/design'], ['/settings/access-log', '/settings/access-log'], ['/onboarding', '/onboarding'], ['/sign-up', '/sign-up'], ['/design/dashboard', '/design/dashboard'], ['/discover', '/discover'], ['/pods', '/pods'], ['/pods/new', '/pods/new'], ['/pods/design-pod-1', '/pods/[podId]'], ['/pods/plan', '/pods/plan'], ['/pods/design-pod-1/project', '/pods/[podId]/project'], ['/ventures/apply', '/ventures/apply'], ['/ventures/applications', '/ventures/applications'], ['/guild', '/guild'], ['/design/guild', '/design/guild']]) {
   await section(`axe ${p}`, () => axeRun(p, VIEWPORTS.desktop, `${label} @1440`));
   await section(`axe ${p} mobile`, () => axeRun(p, VIEWPORTS.mobile, `${label} @390`));
 }
@@ -417,7 +417,7 @@ await section('ui-1b start a pod (phone width)', async () => {
 await section('ui-1b responsive', async () => {
   for (const w of [320, 390, 768, 1024, 1440]) {
     const page = await newPage(browser, { width: w, height: 900 });
-    for (const p of ['/discover', '/pods', '/pods/new', '/pods/design-pod-1', '/pods/plan', '/pods/design-pod-1/project']) {
+    for (const p of ['/discover', '/pods', '/pods/new', '/pods/design-pod-1', '/pods/plan', '/pods/design-pod-1/project', '/ventures/apply', '/ventures/applications', '/guild', '/design/guild']) {
       await open(page, url(p));
       const sw = await page.evaluate(() => document.documentElement.scrollWidth);
       check(sw <= w, `no horizontal overflow on ${p} at ${w}px`, `scrollWidth ${sw}`);
@@ -517,6 +517,104 @@ await section('ui-1c planner', async () => {
   await page.click('dialog[open] button:has-text("Delete this plan")');
   check((await h1()) === 'Plan a project' && (await page.evaluate(() => sessionStorage.getItem('ceempod:project-plan:v1'))) === null, 'confirming deletes the plan from the tab');
   check(writes.length === 0, 'nothing is sent: no non-GET requests while planning', writes.slice(0, 3).join(', '));
+  await page.close();
+});
+
+// ---------- 7e. UI-1D: venture application, my applications, Guild review (role-gated) and its preview.
+await section('ui-1d apply with a venture', async () => {
+  const page = await newPage(browser, VIEWPORTS.desktop);
+  const writes = trackWrites(page);
+  const h1 = async () => (await page.textContent('h1'))?.trim();
+  const cont = () => page.click('button:has-text("Continue")');
+  await open(page, url('/discover'));
+  const links = await page.$$eval('section[aria-labelledby="venture-title"] a', (as) => as.map((a) => a.getAttribute('href')));
+  check(JSON.stringify(links) === JSON.stringify(['/ventures/apply', '/ventures/applications']), 'Discover links to the venture application and My applications', links.join(', '));
+  await open(page, url('/ventures/apply'));
+  check((await h1()) === 'Your venture' && !!(await page.$('[data-backend-notice]')), 'application starts with the venture step and a "cannot be sent yet" notice');
+  await cont();
+  check((await page.evaluate(() => document.activeElement?.id)) === 'app-errors', 'missing answers: the error summary appears and receives focus');
+  await page.getByLabel('Venture name').fill('Map for all');
+  await page.getByLabel('One-sentence summary').fill('Accessible city maps that work well with screen readers.');
+  await page.getByRole('checkbox', { name: 'Software development' }).check();
+  await cont();
+  await page.getByLabel('What problem does it solve, and who has it?').fill('Blind and low-vision people struggle with map apps that assume sight.');
+  await page.getByLabel('How will you approach it?').fill('Start with audio-first routes for one neighbourhood, tested weekly.');
+  await cont();
+  await page.getByRole('radio', { name: /^A prototype/ }).check();
+  await page.getByRole('radio', { name: 'With my Pod' }).check();
+  await cont();
+  check((await h1()) === 'Support and links', 'moves through problem and stage to support');
+  await page.getByRole('checkbox', { name: 'Honest feedback on the idea' }).check();
+  await page.getByLabel('Link 1').fill('http://example.com/pitch');
+  await cont();
+  check((await page.textContent('#app-errors'))?.includes('https://'), 'a non-https link is refused');
+  await page.getByLabel('Link 1').fill('https://example.com/pitch');
+  await page.click('button:has-text("Add another link")');
+  await page.getByRole('button', { name: 'Remove link 2' }).click();
+  await cont();
+  check((await h1()) === 'Review and submit', 'the last step is review and submit');
+  await page.click('button:has-text("Submit application")');
+  check((await page.textContent('#app-errors'))?.includes('accurate'), 'submitting needs both confirmations');
+  await page.getByRole('checkbox', { name: /accurate/ }).check();
+  await page.getByRole('checkbox', { name: /I understand the Guild reviews applications/ }).check();
+  await page.click('button:has-text("Submit application")');
+  check((await h1()) === 'Your application is ready to send' && (await page.textContent('main')).includes('Nothing was sent or saved'), 'submitting ends on an honest "ready, not sent" screen');
+  const statuses = await page.$$eval('#guide-title + ol li', (ls) => ls.length);
+  check(statuses === 5, 'what happens next: all five statuses are explained');
+  await page.click('button:has-text("Edit application")');
+  check((await h1()) === 'Your venture' && (await page.getByLabel('Venture name').inputValue()) === 'Map for all', 'Edit application returns to the start with answers kept');
+  check(writes.length === 0, 'nothing is sent: no non-GET requests while applying', writes.slice(0, 3).join(', '));
+  await page.close();
+});
+
+await section('ui-1d my applications and Guild gate', async () => {
+  const page = await newPage(browser, VIEWPORTS.desktop);
+  await open(page, url('/ventures/applications'));
+  check((await page.textContent('h1'))?.trim() === 'My applications' && !!(await page.$('[data-backend-notice]')) && !!(await page.$('#guide-title')), 'My applications: honest signed-out notice and the status guide');
+  for (const p of ['/guild', '/guild/applications/app-1']) {
+    await open(page, url(p));
+    const text = await page.textContent('main');
+    check(text.includes('Sign in with a Guild role') && text.includes('GAP-13') && !(await page.$('form')), `${p}: permission state, role-granting marked undecided, no forms`);
+  }
+  check((await fetch(url('/guild/applications/BAD_ID'))).status === 404, 'a malformed application id is 404');
+  const r = await fetch(url('/ventures'), { redirect: 'manual' });
+  check(r.status === 308 && r.headers.get('location') === '/pods', 'the Phase 1 /ventures redirect still goes to /pods');
+  await page.close();
+});
+
+await section('ui-1d Guild review preview', async () => {
+  const page = await newPage(browser, VIEWPORTS.desktop);
+  const writes = trackWrites(page);
+  await open(page, url('/design/guild'));
+  const text = await page.textContent('main');
+  check(text.includes('SAMPLE') && text.includes('Not a real application'), 'the preview is clearly labelled as sample content');
+  check(text.includes('Reviewer recruitment') && text.includes('GAP-07') && text.includes('GAP-08'), 'unresolved policies are placeholders: reviewer operations, measures (GAP-07), member removal (GAP-08)');
+  check(!/remove (this )?member|pause member/i.test(await page.$$eval('button', (bs) => bs.map((b) => b.textContent).join(' '))), 'no button removes or pauses a member');
+  await page.click('button:has-text("Review decision")');
+  check((await page.textContent('#decision-title ~ form [role="alert"]'))?.includes('Choose a decision'), 'a decision needs an outcome');
+  await page.getByRole('radio', { name: /^Decline/ }).check();
+  await page.getByLabel('Feedback for the applicant').fill('Too short.');
+  await page.click('button:has-text("Review decision")');
+  check((await page.textContent('#decision-title ~ form [role="alert"]'))?.includes('feedback'), 'a decision needs real feedback for the applicant');
+  await page.getByLabel('Feedback for the applicant').fill('The problem is clear, but we need evidence that people want it. Test with five users and reapply.');
+  await page.getByLabel('Confidential note').first().fill('Strong team; revisit after user testing.');
+  await page.click('button:has-text("Review decision")');
+  const dlg = await page.textContent('dialog[open]');
+  check((await page.evaluate(() => document.activeElement?.textContent?.trim())) === 'Cancel', 'recording a decision asks first, with Cancel focused');
+  check(dlg.includes('The applicant will see the decision “Not accepted”') && dlg.includes('stays inside the Guild') && dlg.includes('cannot be edited'), 'the confirmation says what the applicant sees and what stays inside the Guild', dlg.replace(/\s+/g, ' ').slice(0, 160));
+  const ax = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  check(ax.violations.length === 0, 'axe: decision confirmation has no violations', ax.violations.map((x) => `${x.id} (${x.impact})`).join(', '));
+  await page.click('dialog[open] button:has-text("Record")');
+  check((await page.textContent('#decision-title ~ [role="status"]'))?.includes('cannot be recorded yet'), 'confirming says plainly that decisions cannot be recorded yet');
+  await page.getByLabel('Add a confidential note').fill('no');
+  await page.click('button:has-text("Add note")');
+  check(!!(await page.$('#notes-title ~ form [aria-invalid="true"]')), 'a too-short confidential note is rejected');
+  await page.getByLabel('Add a confidential note').fill('Checked the prototype link; it works.');
+  await page.click('button:has-text("Add note")');
+  check((await page.textContent('#notes-title ~ form [role="status"]'))?.includes('cannot be saved yet'), 'notes say plainly that they cannot be saved yet');
+  const queue = await page.$$eval('ul[aria-label="Applications by status"] li', (ls) => ls.map((l) => l.textContent.trim()));
+  check(queue.length === 5 && queue.every((q) => q.startsWith('0 ')), 'empty queue: every status count is a real 0', queue.join(' | '));
+  check(writes.length === 0, 'nothing is sent from the Guild screens', writes.slice(0, 3).join(', '));
   await page.close();
 });
 
