@@ -1,4 +1,6 @@
+import Link from 'next/link';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { ButtonLink } from '@/components/ui/Button';
 import { Avatar, EmptyState, StatusChip } from '@/components/ui/Display';
 import {
   AREA_OPTIONS,
@@ -123,11 +125,23 @@ export function PodWorkspace({ pod, headingLevel = 1 }: { pod: Pod; headingLevel
           </S>
           {pod.project ? (
             <p className={styles.row}>
-              <span className={styles.rowMain}>{pod.project.name}</span>
+              <Link href={`/pods/${pod.id}/project`} className={styles.cardLink}>
+                {pod.project.name}
+              </Link>
               <StatusChip tone="info">{pod.project.stage}</StatusChip>
             </p>
           ) : (
-            <EmptyState icon="learn" title="No project chosen yet" headingLevel={3}>
+            <EmptyState
+              icon="learn"
+              title="No project chosen yet"
+              headingLevel={3}
+              // The formation preview (heading level 2) offers no link: leaving would discard the unsaved Pod.
+              action={
+                headingLevel === 1 ? (
+                  <ButtonLink href="/pods/plan">Plan a project</ButtonLink>
+                ) : undefined
+              }
+            >
               <p>
                 Once the Pod has members, you choose one project together. Its objectives, board and
                 reviews live here.
