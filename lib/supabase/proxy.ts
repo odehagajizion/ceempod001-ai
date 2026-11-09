@@ -3,6 +3,14 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { AUTH_COOKIE, AUTH_COOKIE_OPTIONS, authConfig } from '@/lib/auth/config';
 import { isAuthOnlyPath, isProtectedPath, safeNext } from '@/lib/auth/policy';
 
+/** Auth is not configured on this server: refuse, never redirect. Shared with the email-link callback. */
+export function notConfigured() {
+  return new NextResponse('Sign-in is not available on this server.', {
+    status: 503,
+    headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+  });
+}
+
 /**
  * Runs before every page request (proxy.ts). It refreshes the session cookies when the access token has
  * expired, then makes the optimistic redirects:
@@ -39,8 +47,10 @@ export async function updateSession(request: NextRequest) {
   }
 
   const path = request.nextUrl.pathname;
-  // Redirects go to this site's own origin (SITE_URL), never to the request's Host header.
-  const base = config?.siteUrl ?? request.url;
+  // Without valid auth settings (including SITE_URL) no redirect is built at all: a protected page gets a
+  // plain 503, so no Location can ever come from the request's URL, Host or forwarded-host headers.
+  if (!config) return isProtectedPath(path) ? notConfigured() : response;
+  const base = config.siteUrl;
   const redirectTo = (target: URL) => {
     const r = NextResponse.redirect(target);
     for (const c of response.cookies.getAll()) r.cookies.set(c);

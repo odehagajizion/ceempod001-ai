@@ -250,6 +250,16 @@ const postForm = async (path, hidden, values, headers = {}) => {
   return fetch(url(path), { method: 'POST', body, redirect: 'manual', headers: { origin: server.url, ...headers } });
 };
 const pageForm = async (path, init) => formFields(await (await fetch(url(path), init)).text());
+/** GET with headers sent exactly as given: fetch() silently replaces a forged Host header, node:http does not. */
+const rawGet = (base, path, headers) => new Promise((resolve, reject) => {
+  const req = httpRequest({ host: '127.0.0.1', port: new URL(base).port, path, headers }, (res) => {
+    res.resume();
+    resolve({ status: res.statusCode, location: res.headers.location ?? '' });
+  });
+  req.on('error', reject);
+  req.end();
+});
+const FORGED_HOSTS = [['Host', { host: 'evil.example' }], ['X-Forwarded-Host', { 'x-forwarded-host': 'evil.example' }], ['Host and X-Forwarded-Host', { host: 'evil.example', 'x-forwarded-host': 'evil.example' }]];
 
 await section('c1 sign-up, sign-out and sign-in', async () => {
   const page = await visitorPage();
@@ -457,19 +467,13 @@ await section('c1 email links never use the request’s host', async () => {
   const link = server.stub.mailTo(email);
   const back = link && new URL(new URL(link).searchParams.get('redirect_to') || '/', 'http://x');
   check(!!back && back.origin === server.url && !link.includes('evil.example'), 'the reset link points at this site (SITE_URL), not the forged host', back ? back.toString() : 'no link');
-  // fetch() silently replaces a forged Host header, so these requests use node:http, which sends it as given.
-  const rawGet = (path, headers) => new Promise((resolve, reject) => {
-    const req = httpRequest({ host: '127.0.0.1', port: new URL(server.url).port, path, headers }, (res) => {
-      res.resume();
-      resolve({ status: res.statusCode, location: res.headers.location ?? '' });
-    });
-    req.on('error', reject);
-    req.end();
-  });
-  for (const [label, headers] of [['Host', { host: 'evil.example' }], ['X-Forwarded-Host', { 'x-forwarded-host': 'evil.example' }], ['Host and X-Forwarded-Host', { host: 'evil.example', 'x-forwarded-host': 'evil.example' }]]) {
-    const bounce = await rawGet('/home', headers);
+  for (const [label, headers] of FORGED_HOSTS) {
+    const bounce = await rawGet(server.url, '/home', headers);
     const where = new URL(bounce.location || '/', server.url);
     check(bounce.status === 307 && where.origin === server.url && where.pathname === '/sign-in' && !bounce.location.includes('evil'), `the sign-in redirect stays on this site with a forged ${label}`, `${bounce.status} ${bounce.location}`);
+    const cb = await rawGet(server.url, '/auth/callback?code=forged&next=%2Fhome', headers);
+    const cbTo = new URL(cb.location || '/', server.url);
+    check(cb.status === 307 && cbTo.origin === server.url && cbTo.pathname === '/sign-in' && !cb.location.includes('evil'), `a failed email link goes to sign-in on this site with a forged ${label}`, `${cb.status} ${cb.location}`);
   }
 });
 
@@ -517,10 +521,34 @@ await section('c1 not configured fails closed', async () => {
     await signInWith(page, 'someone@example.test', 'any-password-123');
     check((await page.textContent('main [role="alert"]'))?.includes('Nothing you entered was sent'), 'submitting sends nothing and says so');
     const r = await fetch(bare.url + '/home', { redirect: 'manual' });
-    check(r.status === 307 && (r.headers.get('location') || '').startsWith('/sign-in'), 'protected pages still redirect to sign-in (fail closed)', `${r.status} ${r.headers.get('location')}`);
+    check(r.status === 503 && !r.headers.get('location') && !(await r.text()).includes('app-main'), 'protected pages are refused (503) with no redirect and no app content (fail closed)', `${r.status} ${r.headers.get('location')}`);
+    const cb = await fetch(bare.url + '/auth/callback?code=x&next=%2Fhome', { redirect: 'manual' });
+    check(cb.status === 503 && !cb.headers.get('location'), 'the email-link callback is refused (503) and redirects nowhere', `${cb.status} ${cb.headers.get('location')}`);
     await page.close();
   } finally { bare.stop(); }
 });
+
+// The auth service is configured but SITE_URL is missing or unsafe: authentication must be off, and no
+// response may redirect anywhere, whatever Host or X-Forwarded-Host the request claims.
+for (const [label, siteUrl, port] of [['missing', '', 3105], ['invalid (plain http to another host)', 'http://evil.example', 3106], ['invalid (has a path)', 'https://app.example.org/x', 3107]]) {
+  await section(`c1 SITE_URL ${label} fails closed`, async () => {
+    const odd = await startServer(port, { siteUrl });
+    try {
+      const page = await newPage(browser, VIEWPORTS.desktop, { signedIn: false });
+      await open(page, odd.url + '/sign-in');
+      check((await page.textContent('[data-backend-notice]'))?.includes('Accounts are not open yet'), `SITE_URL ${label}: sign-in says accounts are not open`);
+      await signInWith(page, 'someone@example.test', 'any-password-123');
+      check((await page.textContent('main [role="alert"]'))?.includes('Nothing you entered was sent') && odd.stub.requests().filter((q) => q.startsWith('POST /auth')).length === 0, `SITE_URL ${label}: nothing is sent to the auth service`);
+      await page.close();
+      for (const [h, headers] of [['no forged header', {}], ...FORGED_HOSTS]) {
+        for (const path of ['/home', '/auth/callback?code=x&next=%2Fhome']) {
+          const r = await rawGet(odd.url, path, headers);
+          check(r.status === 503 && r.location === '', `SITE_URL ${label}, ${h}: ${path.split('?')[0]} answers 503 with no redirect`, `${r.status} ${r.location}`);
+        }
+      }
+    } finally { odd.stop(); }
+  });
+}
 
 await section('ui-1a auth', async () => {
   const page = await visitorPage();

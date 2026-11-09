@@ -32,10 +32,11 @@ async function waitForHttp(url, child, ms) {
  * points the server at it. SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SITE_URL and AUTH_CLIENT_IP_HEADER are
  * always overwritten, so a value in the developer's shell can never send test traffic to a hosted project.
  * `auth: false` starts the app with no auth service configured. The key below is a made-up value accepted
- * only by the stand-in. The visitor-address header is x-real-ip, which the browser never sends, so only the
+ * only by the stand-in. `siteUrl` replaces SITE_URL (e.g. '' or an unsafe value, to test that the app
+ * then fails closed). The visitor-address header is x-real-ip, which the browser never sends, so only the
  * checks that set it are limited per address.
  */
-export async function startServer(port, { auth = true, stub: stubOptions } = {}) {
+export async function startServer(port, { auth = true, stub: stubOptions, siteUrl } = {}) {
   let child;
   let stub = null;
   if (TARGET === 'legacy') {
@@ -50,7 +51,7 @@ export async function startServer(port, { auth = true, stub: stubOptions } = {})
     const env = {
       ...process.env, NEXT_TELEMETRY_DISABLED: '1',
       SUPABASE_URL: stub ? stub.url : '', SUPABASE_PUBLISHABLE_KEY: stub ? 'sb_publishable_local_test_stand_in' : '',
-      SITE_URL: `http://localhost:${port}`, AUTH_CLIENT_IP_HEADER: 'x-real-ip',
+      SITE_URL: siteUrl ?? `http://localhost:${port}`, AUTH_CLIENT_IP_HEADER: 'x-real-ip',
     };
     child = spawn(process.execPath, [nextBin, 'start', '-H', '127.0.0.1', '-p', String(port)], {
       cwd: root, env, stdio: ['ignore', 'ignore', 'inherit'],
