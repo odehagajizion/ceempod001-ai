@@ -127,7 +127,14 @@ export function onPath(name, env, platform = process.platform) {
   if (!path) return false;
   const exts =
     platform === 'win32'
-      ? ['', ...(envValue(env, 'PATHEXT') || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean)]
+      ? [
+          '',
+          // Windows matches PATHEXT case-insensitively; try both cases so case-sensitive file systems agree.
+          ...(envValue(env, 'PATHEXT') || '.COM;.EXE;.BAT;.CMD')
+            .split(';')
+            .filter(Boolean)
+            .flatMap((e) => [e, e.toLowerCase()]),
+        ]
       : [''];
   for (const dir of path.split(platform === 'win32' ? ';' : ':').filter(Boolean))
     for (const ext of exts) {
@@ -203,12 +210,20 @@ export const RUNNER_ENGINE_SOCKET = '/var/run/docker.sock';
  * Engine commands are then pinned to that socket (DOCKER_HOST is set explicitly in the child).
  * Everywhere else, including this repository's developer machines, engine commands stay refused.
  * Limits: environment variables can be set by hand, so this is a guard against mistakes, not against a
- * person deliberately impersonating a runner (who could also run the CLI directly). `stat` is injectable
- * for tests only. Returns { ok: true } or { ok: false, reason } (no values, only categories).
+ * person deliberately impersonating a runner (who could also run the CLI directly). `stat`, `hasDocker` and
+ * `inspect` are injectable for tests only. Returns { ok: true } or { ok: false, reason } (categories only).
  */
 export function runnerEngineVerification(
   env,
-  { platform = process.platform, stat = lstatSync } = {},
+  {
+    platform = process.platform,
+    stat = lstatSync,
+    hasDocker = (e, p) => onPath('docker', e, p),
+    inspect = (e, p) => [
+      ...dockerContextFindings(e, { platform: p }),
+      ...podmanFindings(e, { platform: p }),
+    ],
+  } = {},
 ) {
   if (platform !== 'linux')
     return { ok: false, reason: 'not a Linux GitHub-hosted Actions runner' };
@@ -218,9 +233,19 @@ export function runnerEngineVerification(
     return { ok: false, reason: 'not a GitHub-hosted runner' };
   if (envValue(env, 'DOCKER_HOST') !== undefined || envValue(env, 'DOCKER_CONTEXT') !== undefined)
     return { ok: false, reason: 'DOCKER_HOST or DOCKER_CONTEXT is set' };
-  const refusal = engineContextRefusal(env, { platform });
-  if (refusal)
-    return { ok: false, reason: 'Docker or Podman configuration could select another engine' };
+  if (!hasDocker(env, platform)) return { ok: false, reason: 'docker is not on PATH' };
+  // GitHub-hosted Ubuntu images ship Podman. The CLI falls back to podman only when docker is missing, and
+  // engine commands here are pinned to the Docker socket, so an installed podman executable alone is not a
+  // finding on a runner. Every other finding (Docker contexts and config, Podman connection configuration)
+  // still refuses.
+  const findings = inspect(env, platform).filter(
+    (f) => !f.startsWith('Podman is installed (on PATH)'),
+  );
+  if (findings.length)
+    return {
+      ok: false,
+      reason: `engine configuration could select another engine: ${findings.join('; ')}`,
+    };
   let st;
   try {
     st = stat(RUNNER_ENGINE_SOCKET);

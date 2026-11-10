@@ -24,12 +24,48 @@ const runnerEnv = (extra = {}) => ({
 });
 const socket = () => ({ isSocket: () => true });
 const file = () => ({ isSocket: () => false });
+// The machine-specific parts (docker on PATH, Docker and Podman configuration found on this machine) are
+// injected so the rules are tested the same way on Windows and Linux.
+const clean = { hasDocker: () => true, inspect: () => [] };
 
 describe('positive local-engine verification: GitHub-hosted runners only', () => {
   test('a GitHub-hosted Linux runner with a local socket is verified', () => {
-    expect(runnerEngineVerification(runnerEnv(), { platform: 'linux', stat: socket })).toEqual({
-      ok: true,
+    expect(
+      runnerEngineVerification(runnerEnv(), { platform: 'linux', stat: socket, ...clean }),
+    ).toEqual({ ok: true });
+  });
+  test('an installed podman executable alone is accepted on a runner (engine pinned to Docker)', () => {
+    const inspect = () => ['Podman is installed (on PATH); Podman engines are not supported'];
+    expect(
+      runnerEngineVerification(runnerEnv(), {
+        platform: 'linux',
+        stat: socket,
+        hasDocker: () => true,
+        inspect,
+      }),
+    ).toEqual({ ok: true });
+  });
+  test.each([
+    ['Podman connection configuration', 'Podman connection configuration found'],
+    ['a Docker context selecting another engine', 'the active Docker context uses a tcp endpoint'],
+  ])('refused on a runner: %s', (_, finding) => {
+    const r = runnerEngineVerification(runnerEnv(), {
+      platform: 'linux',
+      stat: socket,
+      hasDocker: () => true,
+      inspect: () => [finding],
     });
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain(finding);
+  });
+  test('refused on a runner without docker on PATH', () => {
+    const r = runnerEngineVerification(runnerEnv(), {
+      platform: 'linux',
+      stat: socket,
+      hasDocker: () => false,
+      inspect: () => [],
+    });
+    expect(r).toEqual({ ok: false, reason: 'docker is not on PATH' });
   });
   test.each([
     ['Windows or macOS', runnerEnv(), 'win32', socket],
@@ -53,7 +89,7 @@ describe('positive local-engine verification: GitHub-hosted runners only', () =>
       },
     ],
   ])('refused: %s', (_, env, platform, stat) => {
-    const r = runnerEngineVerification(env, { platform, stat });
+    const r = runnerEngineVerification(env, { platform, stat, ...clean });
     expect(r.ok).toBe(false);
     expect(typeof r.reason).toBe('string');
   });
