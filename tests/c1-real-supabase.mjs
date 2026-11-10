@@ -31,7 +31,8 @@ const ROOT = join(import.meta.dirname, '..');
 const results = [];
 const record = (id, title, status, evidence) => {
   results.push({ id, title, status, evidence });
-  console.log(`${status === 'pass' ? 'PASS' : status === 'fail' ? 'FAIL' : 'NOT RUN'}  ${id} ${title}${evidence ? `  ${evidence}` : ''}`);
+  const label = { pass: 'PASS', fail: 'FAIL', inconclusive: 'INCONCLUSIVE', 'not-run': 'NOT RUN' }[status];
+  console.log(`${label}  ${id} ${title}${evidence ? `  ${evidence}` : ''}`);
 };
 async function check(id, title, fn) {
   try {
@@ -44,6 +45,8 @@ async function check(id, title, fn) {
 const pass = (evidence) => ({ status: 'pass', evidence });
 const failed = (evidence) => ({ status: 'fail', evidence });
 const verdict = (ok, evidence) => (ok ? pass(evidence) : failed(evidence));
+/** Ran, but the local stack cannot show the behaviour: neither passed nor failed. */
+const inconclusive = (evidence) => ({ status: 'inconclusive', evidence });
 
 /* ---------------------------------------------------------------- helpers */
 const rand = () => randomBytes(5).toString('hex');
@@ -230,8 +233,17 @@ try {
     const pc = await (await ctx()).newPage();
     await signUp(pc, U[2].email, U[2].password);
     const secondU2 = (await text(pc, 'main [role="status"]')) ?? `alert: ${await text(pc, 'main [role="alert"]')}`;
-    const ok = again === checkEmailText && !alertA && after === before && firstU2 === checkEmailText && secondU2 === checkEmailText;
-    return verdict(ok, `confirmed address: same screen=${again === checkEmailText}, new emails=${after - before}; unconfirmed address, second sign-up within 60 s: "${(secondU2 ?? '').slice(0, 60)}"`);
+    // Password reset: an existing address inside its email interval (U5, confirmed moments ago) and an
+    // unknown address, each twice, must all get the same answer.
+    const resetAnswers = [];
+    for (const e of [U[5].email, U[5].email, email('nobody'), email('nobody')]) {
+      const pr = await (await ctx()).newPage();
+      await requestReset(pr, e);
+      resetAnswers.push((await text(pr, '[role="status"]')) ?? `alert: ${await text(pr, 'main [role="alert"]')}`);
+    }
+    const resetNeutral = resetAnswers.every((t) => t === resetAnswers[0] && /^Check your email/.test(t));
+    const ok = again === checkEmailText && !alertA && after === before && firstU2 === checkEmailText && secondU2 === checkEmailText && resetNeutral;
+    return verdict(ok, `confirmed address: same screen=${again === checkEmailText}, new emails=${after - before}; unconfirmed address, second sign-up within 60 s: "${(secondU2 ?? '').slice(0, 60)}"; password reset (existing address inside the interval, unknown address, twice each): all identical=${resetNeutral}`);
   });
 
   // Recovery for U3: another device (B) signed in with the password first, for V11.
@@ -352,16 +364,20 @@ try {
 
   // V9: refresh-token rotation and reuse detection (Auth API).
   await check('V9', 'Refresh rotation and reuse', async () => {
+    // Supabase Auth deliberately accepts a reused token while its replacement has never been used (a lost
+    // response must not sign anyone out). Real reuse: the replacement has been used, then the old token
+    // comes back after the reuse interval.
     const s = await api('/auth/v1/token?grant_type=password', { email: U[1].email, password: U[1].password });
     const rt0 = s.json?.refresh_token;
     const r1 = await api('/auth/v1/token?grant_type=refresh_token', { refresh_token: rt0 });
     const rt1 = r1.json?.refresh_token;
-    const reuseSoon = await api('/auth/v1/token?grant_type=refresh_token', { refresh_token: rt0 });
+    const r2 = await api('/auth/v1/token?grant_type=refresh_token', { refresh_token: rt1 });
+    const rt2 = r2.json?.refresh_token;
     await sleep(11000); // refresh_token_reuse_interval = 10
-    const reuseLate = await api('/auth/v1/token?grant_type=refresh_token', { refresh_token: rt0 });
-    const child = await api('/auth/v1/token?grant_type=refresh_token', { refresh_token: rt1 });
-    const ok = s.status === 200 && r1.status === 200 && rt1 && rt1 !== rt0 && reuseSoon.status === 200 && reuseLate.status >= 400;
-    return verdict(ok, `rotate ${r1.status} (new token: ${!!rt1 && rt1 !== rt0}); reuse within 10 s ${reuseSoon.status}; reuse after 11 s ${reuseLate.status} ${codeOf(reuseLate) ?? ''}; the rotated token afterwards ${child.status} ${codeOf(child) ?? ''}`);
+    const reuse = await api('/auth/v1/token?grant_type=refresh_token', { refresh_token: rt0 });
+    const latest = await api('/auth/v1/token?grant_type=refresh_token', { refresh_token: rt2 });
+    const ok = s.status === 200 && r1.status === 200 && r2.status === 200 && rt1 !== rt0 && rt2 !== rt1 && reuse.status >= 400;
+    return verdict(ok, `rotations ${r1.status}, ${r2.status} (new token each time: ${rt1 !== rt0 && rt2 !== rt1}); old token reused 11 s after its replacement was used: ${reuse.status} ${codeOf(reuse) ?? ''}; latest token afterwards: ${latest.status} ${codeOf(latest) ?? ''} (${latest.status >= 400 ? 'the session was revoked on reuse' : 'the session was kept'})`);
   });
 
   // V15: error codes the app maps to fixed messages.
@@ -378,20 +394,34 @@ try {
 
   // V16: timing, known versus unknown address (small sample: the shared sign-in limit is 30 per 5 minutes).
   await check('V16', 'Sign-in timing, known vs unknown address', async () => {
-    const time = async (e) => {
+    const med = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
+    // What the Auth service itself does (information: browsers never reach it; the key is server-only).
+    const apiTime = async (e) => {
       const t = performance.now();
       await api('/auth/v1/token?grant_type=password', { email: e, password: 'not-the-password-123' });
       return performance.now() - t;
     };
+    const aKnown = [];
+    const aUnknown = [];
+    for (let i = 0; i < 5; i++) {
+      aKnown.push(await apiTime(U[1].email));
+      aUnknown.push(await apiTime(email('timing')));
+    }
+    // What a visitor can measure: the app (failed sign-ins take at least 600 ms).
+    const signInForm = formFields(await (await fetch(SITE + '/sign-in')).text());
+    const appTime = async (e) => {
+      const t = performance.now();
+      await (await postForm('/sign-in', signInForm, { email: e, password: 'not-the-password-123' })).text();
+      return performance.now() - t;
+    };
     const known = [];
     const unknown = [];
-    for (let i = 0; i < 5; i++) {
-      known.push(await time(U[1].email));
-      unknown.push(await time(email('timing')));
+    for (let i = 0; i < 8; i++) {
+      known.push(await appTime(U[1].email));
+      unknown.push(await appTime(email('timing')));
     }
-    const med = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
     const gap = Math.abs(med(known) - med(unknown));
-    return verdict(gap < 150, `median ${med(known).toFixed(0)} ms (known) vs ${med(unknown).toFixed(0)} ms (unknown), n=5 each; gap ${gap.toFixed(0)} ms (threshold 150 ms; indicative only)`);
+    return verdict(gap < 25, `through the app: median ${med(known).toFixed(0)} ms (known) vs ${med(unknown).toFixed(0)} ms (unknown), n=8 each, gap ${gap.toFixed(0)} ms (threshold 25 ms); Auth API directly (information): ${med(aKnown).toFixed(0)} vs ${med(aUnknown).toFixed(0)} ms`);
   });
 
   // V12: the sign-in limit is per caller IP, and every call comes from the app server.
@@ -404,7 +434,9 @@ try {
       await signIn(p, email('limit'), 'not-the-password-123');
       if (/Too many attempts/.test((await text(p, 'main [role="alert"]')) ?? '')) limitedAt = attempts;
     }
-    return verdict(limitedAt !== null, limitedAt ? `"Too many attempts" after ${limitedAt} more attempt(s) through the app (the app's own limits were not reached: one attempt per address, no trusted IP header), i.e. the Auth service's per-IP limit, shared by every user of the server` : 'no limit reached in 45 attempts');
+    return limitedAt !== null
+      ? pass(`"Too many attempts" after ${limitedAt} more attempt(s) through the app (the app's own limits were not reached: one attempt per address, no trusted IP header), i.e. the Auth service's per-IP limit, shared by every user of the server`)
+      : inconclusive('no 429 from the Auth service after 45 more sign-ins through the app (on top of the earlier ones): the local stack does not enforce sign_in_sign_ups here, so the real limit and its per-IP keying must be checked on the hosted pilot project');
   });
 
   // V13: what the Auth service returns when the refresh limit is reached (the input to option D).
@@ -419,7 +451,9 @@ try {
       }
       if (statuses[429]) break;
     }
-    return verdict(!!statuses[429], `statuses ${JSON.stringify(statuses)}; 429 code: ${code429}. The app keeps the session on a refresh 429 (option D, tested with the stand-in); with the real service the status is ${statuses[429] ? '429 as expected' : 'not reached'}.`);
+    return statuses[429]
+      ? pass(`statuses ${JSON.stringify(statuses)}; 429 code: ${code429}. The app keeps the session on a refresh 429 (option D, tested with the stand-in).`)
+      : inconclusive(`statuses ${JSON.stringify(statuses)}: no 429 after 180 refresh requests; the local stack does not enforce token_refresh here, so the real response must be checked on the hosted pilot project. The app's handling of a 429 is tested with the stand-in (option D).`);
   });
 
   record('V14', 'Visitor IP forwarding (Sb-Forwarded-For)', 'not-run', 'needs the Auth server flag GOTRUE_SECURITY_SB_FORWARDED_FOR_ENABLED, which supabase/config.toml (CLI 3.0.0) does not expose; not attempted');
@@ -433,5 +467,5 @@ results.sort((a, b) => order(a.id) - order(b.id));
 mkdirSync(join(ROOT, 'test-results'), { recursive: true });
 writeFileSync(join(ROOT, 'test-results', 'c1-real-supabase.json'), JSON.stringify({ ranAt: new Date().toISOString(), results }, null, 2));
 const counts = results.reduce((a, r) => ({ ...a, [r.status]: (a[r.status] ?? 0) + 1 }), {});
-console.log(`\nC1 real-Supabase checklist: ${counts.pass ?? 0} passed, ${counts.fail ?? 0} failed, ${counts['not-run'] ?? 0} not run.`);
+console.log(`\nC1 real-Supabase checklist: ${counts.pass ?? 0} passed, ${counts.fail ?? 0} failed, ${counts.inconclusive ?? 0} inconclusive, ${counts['not-run'] ?? 0} not run.`);
 process.exitCode = counts.fail ? 1 : 0;

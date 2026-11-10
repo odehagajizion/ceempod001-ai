@@ -149,6 +149,12 @@ export function classifyAuthError(error: { code?: unknown; status?: unknown } | 
   return 'unavailable';
 }
 
+/**
+ * The shortest time a failed sign-in takes, so a wrong password for a real account and an unknown address
+ * answer in the same time (C1 check V16). Chosen above the auth service's slowest normal answer.
+ */
+export const FAILED_SIGN_IN_MIN_MS = 600;
+
 /** How long after opening a reset link the password can be changed. */
 export const RECOVERY_WINDOW_SECONDS = 15 * 60;
 

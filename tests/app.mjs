@@ -233,6 +233,8 @@ const signInWith = async (page, email, password) => {
   await page.waitForFunction(() => !document.querySelector('form[aria-busy="true"]'));
 };
 const rand = () => Math.random().toString(36).slice(2, 10);
+/** Focus moves after the re-render (an effect); wait up to 3 s for it, never skip the check. */
+const focusMovesTo = (page, id) => page.waitForFunction((x) => document.activeElement?.id === x, id, { timeout: 3000 }).then(() => true, () => false);
 const unescape = (v) => v.replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 /** The hidden fields of the first form in `html` (the action's id and state), as a no-JavaScript browser sends them. */
 const formFields = (html) => {
@@ -529,6 +531,37 @@ await section('c1 email links never use the request’s host', async () => {
   }
 });
 
+await section('c1 answers do not reveal accounts (findings from the real-Supabase checks V7, V16)', async () => {
+  // V7: the service's per-account email interval (429 over_email_send_rate_limit) only ever applies to an
+  // address that has an account, so sign-up and reset must answer it exactly like a new or unknown address.
+  const known = `known-${rand()}@example.test`;
+  server.stub.createUser(known, testPassword());
+  server.stub.emailIntervalFor(known, true);
+  const unknown = `unknown-${rand()}@example.test`;
+  try {
+    const forgot = await pageForm('/forgot-password');
+    const resetKnown = await (await postForm('/forgot-password', forgot, { email: known })).text();
+    const resetUnknown = await (await postForm('/forgot-password', forgot, { email: unknown })).text();
+    check(resetKnown.includes('Check your email') && !resetKnown.includes('Too many attempts') && resetUnknown.includes('Check your email'), 'password reset inside the service’s email interval gets the same answer as an unknown address');
+    const signUp = await pageForm('/sign-up');
+    const upKnown = await (await postForm('/sign-up', signUp, { email: known, password: testPassword() })).text();
+    check(upKnown.includes('Check your email') && !upKnown.includes('Too many attempts'), 'sign-up inside the service’s email interval gets the neutral “check your email” answer');
+  } finally {
+    server.stub.emailIntervalFor(known, false);
+  }
+
+  // V16: a failed sign-in takes at least 600 ms, whether or not the address has an account.
+  const signIn = await pageForm('/sign-in');
+  const timed = async (email) => {
+    const t = Date.now();
+    await (await postForm('/sign-in', signIn, { email, password: 'wrong-password-123' })).text();
+    return Date.now() - t;
+  };
+  const tKnown = await timed(known);
+  const tUnknown = await timed(`nobody-${rand()}@example.test`);
+  check(tKnown >= 600 && tUnknown >= 600, 'a failed sign-in takes at least 600 ms for a real account and for an unknown address', `${tKnown} ms / ${tUnknown} ms`);
+});
+
 await section('c1 pilot sign-in and email limits (GAP-25, approved thresholds)', async () => {
   const signIn = await pageForm('/sign-in');
   const tokenCalls = () => server.stub.requests().filter((q) => q.includes('grant_type=password')).length;
@@ -731,7 +764,7 @@ await section('ui-1a onboarding', async () => {
   await page.click('button:has-text("Get started")');
   check((await h1()) === 'About you' && (await page.evaluate(() => document.activeElement?.tagName)) === 'H1', 'moving on changes the heading and moves focus to it');
   await cont();
-  check((await page.evaluate(() => document.activeElement?.id)) === 'onboarding-errors', 'missing answers: the error summary appears and receives focus');
+  check(await focusMovesTo(page, 'onboarding-errors'), 'missing answers: the error summary appears and receives focus');
   const stages = await page.$$eval('fieldset:first-of-type input[name="stage"] + label', (ls) => ls.map((l) => l.textContent.trim()));
   check(stages.length === 6 && stages.some((s) => /school, college or university/.test(s)) && stages.some((s) => /Working/.test(s)), 'stage options are not limited to university students', stages.join(' | '));
   await page.fill('input[autocomplete="given-name"]', 'Ada');
@@ -843,7 +876,7 @@ await section('ui-1b start a pod (phone width)', async () => {
   await open(page, url('/pods/new'));
   check((await h1()) === 'What your Pod is for' && !!(await page.$('[data-backend-notice]')), 'Start a Pod: first step and the "cannot be saved yet" notice');
   await cont();
-  check((await page.evaluate(() => document.activeElement?.id)) === 'pod-errors', 'missing answers: the error summary appears and receives focus');
+  check(await focusMovesTo(page, 'pod-errors'), 'missing answers: the error summary appears and receives focus');
   await page.getByLabel('Pod name').fill('Accessible maps');
   await page.getByLabel('What will the Pod work on?').fill('too short');
   await page.getByRole('checkbox', { name: 'Software development' }).check();
@@ -1015,7 +1048,7 @@ await section('ui-1d apply with a venture', async () => {
   await open(page, url('/ventures/apply'));
   check((await h1()) === 'Your venture' && !!(await page.$('[data-backend-notice]')), 'application starts with the venture step and a "cannot be sent yet" notice');
   await cont();
-  check((await page.evaluate(() => document.activeElement?.id)) === 'app-errors', 'missing answers: the error summary appears and receives focus');
+  check(await focusMovesTo(page, 'app-errors'), 'missing answers: the error summary appears and receives focus');
   await page.getByLabel('Venture name').fill('Map for all');
   await page.getByLabel('One-sentence summary').fill('Accessible city maps that work well with screen readers.');
   await page.getByRole('checkbox', { name: 'Software development' }).check();
