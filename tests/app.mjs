@@ -383,6 +383,58 @@ await section('c1 expired and refreshed sessions', async () => {
   await p2.close();
 });
 
+await section('c1 refresh rate limit (HTTP 429) keeps the session (GAP-25 option D)', async () => {
+  const refreshes = () => server.stub.requests().filter((q) => q.includes('grant_type=refresh_token')).length;
+  const cookieOf = (state) => state.cookies.map((c) => `${c.name}=${c.value}`).join('; ');
+  const authOf = (cookies) => cookies.filter((c) => /^sb-.+-auth-token(\.\d+)?$/.test(c.name)).map((c) => `${c.name}=${c.value}`).sort().join('; ');
+  const deletesAuth = (r) => r.headers.getSetCookie().some((c) => /^sb-.+-auth-token/.test(c) && /max-age=0|expires=thu, 01 jan 1970/i.test(c));
+
+  // An account whose access token lasts 2 s, so the next request must refresh it.
+  const s = await signInAs(browser, server, `busy-${rand()}@example.test`, testPassword(), { accessTtl: 2 });
+  const original = authOf(s.state.cookies);
+  const cookie = cookieOf(s.state);
+  await new Promise((r) => setTimeout(r, 2500));
+  server.stub.rateLimitRefresh(s.email, true);
+  try {
+    const before = refreshes();
+    const home = await fetch(url('/home'), { redirect: 'manual', headers: { cookie } });
+    const homeBody = await home.text();
+    check(refreshes() > before, 'the expired access token made the proxy try a refresh, which got 429', `${before} -> ${refreshes()}`);
+    check(home.status === 503 && !home.headers.get('location') && home.headers.get('retry-after') === '30', 'protected page under a refresh 429: 503 "try again", not a sign-in redirect', `${home.status} ${home.headers.get('location')}`);
+    check(!homeBody.includes('app-main') && !homeBody.includes(s.email), 'no app content: the request is not treated as signed in');
+    check(!deletesAuth(home), 'the session cookies are not deleted', home.headers.getSetCookie().join(' | '));
+
+    const pub = await fetch(url('/sign-in'), { redirect: 'manual', headers: { cookie } });
+    const pubBody = await pub.text();
+    check(pub.status === 200 && pubBody.includes('Welcome back') && !deletesAuth(pub), 'a public page is served as to a visitor who is not signed in (no redirect to Home), cookies kept', String(pub.status));
+
+    const post = await postForm('/forgot-password', await pageForm('/forgot-password'), { email: s.email }, { cookie });
+    check(post.status === 503 && !deletesAuth(post), 'a form post (server action) under a refresh 429 gets 503 and keeps the cookies', String(post.status));
+
+    const page = await newPage(browser, VIEWPORTS.desktop, { storageState: s.state });
+    const resp = await page.goto(url('/home'));
+    check(resp?.status() === 503 && new URL(page.url()).pathname === '/home' && authOf(await page.context().cookies()) === original, 'in the browser: the same page answers 503 and the session cookies are unchanged', `${resp?.status()} ${page.url()}`);
+    await page.close();
+  } finally {
+    server.stub.rateLimitRefresh(s.email, false);
+  }
+  // The limit passes: the same, untouched session refreshes and works again.
+  const again = await newPage(browser, VIEWPORTS.desktop, { storageState: s.state });
+  await open(again, url('/home'));
+  check(new URL(again.url()).pathname === '/home' && authOf(await again.context().cookies()) !== original && (await again.$('#app-main')) !== null, 'once the limit passes, the kept session refreshes and Home opens signed in', again.url());
+  await again.close();
+
+  // A genuinely invalid refresh token (the session was revoked) still signs the person out.
+  const gone = await signInAs(browser, server, `gone-${rand()}@example.test`, testPassword(), { accessTtl: 2 });
+  await new Promise((r) => setTimeout(r, 2500));
+  server.stub.revoke(gone.email);
+  const ended = await newPage(browser, VIEWPORTS.desktop, { storageState: gone.state });
+  await open(ended, url('/pods'));
+  const eu = new URL(ended.url());
+  check(eu.pathname === '/sign-in' && eu.searchParams.get('reason') === 'expired' && authOf(await ended.context().cookies()) === '', 'a revoked refresh token (400, not 429) still ends the session: cookies cleared, "session ended" sign-in', ended.url());
+  await ended.close();
+});
+
 await section('c1 password reset', async () => {
   const email = `reset-${rand()}@example.test`;
   const oldPassword = testPassword();

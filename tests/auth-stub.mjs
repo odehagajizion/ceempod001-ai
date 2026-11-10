@@ -14,6 +14,8 @@
 // address; POST /__stub/revoke?email=<email> ends every session for that account; GET /__stub/log lists
 // the requests received (method and path only).
 // An address starting with "limited" always gets HTTP 429, to exercise the rate-limit message.
+// rateLimitRefresh(email, true) makes token refreshes for that account get HTTP 429 (over_request_rate_limit),
+// as Supabase Auth answers when its per-IP refresh limit is reached; the refresh token is left untouched.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 
@@ -24,6 +26,7 @@ export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, ac
   // autoConfirm on: sign-up returns a session at once (email confirmation off). Off (Supabase's default):
   // sign-up sends a confirmation link, and an address that already has an account gets the same answer.
   let autoConfirm = autoConfirmAtStart;
+  const refreshLimited = new Set(); // user ids whose token refreshes get HTTP 429
   const users = new Map(); // email -> user record
   const access = new Map(); // access token -> { userId, sessionId, exp }
   const refresh = new Map(); // refresh token -> { userId, sessionId, used }
@@ -139,6 +142,8 @@ export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, ac
       }
       if (grant === 'refresh_token') {
         const r = refresh.get(b.refresh_token);
+        // Rate limited: refused before the token is looked at, so it is neither used nor revoked.
+        if (r && refreshLimited.has(r.userId)) return fail(429, 'over_request_rate_limit', 'Request rate limit reached');
         // Like refresh_token_reuse_interval in supabase/config.toml: a used token still works for a few seconds,
         // so parallel requests that refresh at the same moment do not sign the person out.
         const stale = r && r.usedAt && Date.now() - r.usedAt > reuseInterval * 1000;
@@ -214,6 +219,13 @@ export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, ac
     mailTo: (email) => mail.get(email.toLowerCase()) ?? null,
     /** Switches email confirmation off (true) or on (false) for the sign-ups that follow. */
     setAutoConfirm(value) { autoConfirm = value; },
+    /** Makes token refreshes for this account answer HTTP 429 (true) or work normally again (false). */
+    rateLimitRefresh(email, on) {
+      const target = users.get(email.toLowerCase());
+      if (!target) throw new Error(`no stand-in account ${email}`);
+      if (on) refreshLimited.add(target.id);
+      else refreshLimited.delete(target.id);
+    },
     /** The live sessions of an account. */
     sessionCount(email) {
       const target = users.get(email.toLowerCase());
