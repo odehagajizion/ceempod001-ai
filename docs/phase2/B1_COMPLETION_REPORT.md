@@ -48,15 +48,16 @@
 | route / accessibility checks | 50 passed, 0 failed, 0 warnings |
 | `db:start` / `db:status` / `db:stop` | done (status shows only allowlisted local URLs; 5 fields withheld) |
 | `db:lint --level warning --fail-on error` | no findings |
-| `db:test` (pgTAP) | **17 tests, all passed** (`Result: PASS`) |
+| `db:test` (pgTAP) | **17 tests, all passed** (`Result: PASS`); **20 after D-3** (run 42843666382, commit `aa77801`) |
 | C1 checklist | **13 passed, 0 failed, 2 inconclusive, 1 not run** |
 
-**Deny by default.** The 17 pgTAP tests prove:
+**Deny by default.** The pgTAP tests prove:
 - `anon` and a signed-in member without grants **cannot read** a table in `public`, `private` or `audit` (permission denied);
 - an RLS table with a grant but no policy returns **0 rows** to both;
 - `private` and `audit` give API roles no `USAGE`;
 - new public tables get no automatic grants;
-- every table in the three schemas has RLS.
+- every table in the three schemas has RLS;
+- **D-3** (added in `aa77801`): with `auto_expose_new_tables = false`, even `service_role` gets no automatic grant on a new table, and a new function is not executable by `anon` or `authenticated`.
 
 ## 3. C1 real-Supabase checklist (V1–V16)
 | # | Result | Evidence (from the run) |
@@ -118,12 +119,15 @@
   - activating `db:reset` (with its confirmation safeguard) and `db:types`;
   - its Vitest API checks V1–V3/V6/V7 and the exact pgTAP T1–T9 list (that plan's handoff text is not in the repository);
   - `export-local-env.mjs`;
-  - a README database section;
-  - decision **D-3** (`auto_expose_new_tables`).
+  - a README database section.
+- **Decision D-3: settled** (approved 10 November 2026):
+  - `auto_expose_new_tables = false` in `supabase/config.toml`;
+  - a new migration `20261110160000_b1_d3_function_execute.sql` revokes `PUBLIC`'s automatic `EXECUTE` on new functions. This needs an unscoped revoke: a schema-scoped one, as in the first migration, cannot remove a global default.
+  - Both effects are observed by the database tests in CI (run 42843666382: 20 tests passed).
+  - **Consequence for B2:** every table, sequence and function needs an explicit grant, including for `service_role`.
 
 ## 6. Remaining for B2 and later
 - **B2 blockers:**
   - GAP-13 (who grants and revokes roles);
-  - GAP-17 (who reads the full audit trail);
-  - D-3.
+  - GAP-17 (who reads the full audit trail).
 - **Hosted pilot project still to verify:** V12 and V13 (real limits and their per-IP keying), V14 (visitor IP forwarding), and GAP-26 email (custom SMTP).
