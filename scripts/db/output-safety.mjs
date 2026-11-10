@@ -306,3 +306,99 @@ export function normalizeExit({ code, signal, launchError }) {
   if (signal && SIGNALS[signal]) return 128 + SIGNALS[signal];
   return EXIT.LAUNCH_FAILED;
 }
+
+/* ------------------------------------------------------------------ B1 completion: test and lint output */
+
+const PRINTABLE = /^[\x20-\x7e]*$/;
+const MAX_LINE = 300;
+
+/**
+ * Lines of pgTAP / pg_prove output that may be displayed (`db:test`). Only these shapes are shown, each at
+ * most 300 printable ASCII characters: TAP results and plans, `#` diagnostics, pg_prove's per-file and
+ * summary lines. Anything else (connection banners, container logs, environment dumps) is counted, never
+ * shown. Test names and diagnostics come from supabase/tests, which hold no credentials.
+ */
+const TAP_LINE = [
+  /^\s*(not )?ok \d+( - .*)?$/,
+  /^\s*\d+\.\.\d+( # .*)?$/,
+  /^\s*#.*$/,
+  /^[A-Za-z0-9_./-]+\.(sql|pg) \.+ ?.*$/,
+  /^All tests successful\.$/,
+  /^Files=\d+, Tests=\d+.*$/,
+  /^Result: (PASS|FAIL|NOTESTS)$/,
+  /^Test Summary Report$/,
+  /^-+$/,
+  /^\s*Failed tests?:.*$/,
+  /^\s*Parse errors?:.*$/,
+  /^\s*Non-zero exit status: \d+$/,
+  /^[A-Za-z0-9_./-]+\.(sql|pg) +\(Wstat: .*\)$/,
+];
+
+/** Returns { lines, shown, hidden } for raw `test db` output. */
+export function tapSummary(raw) {
+  const lines = [];
+  let hidden = 0;
+  for (const line of String(raw).split(/\r?\n/)) {
+    if (line === '') continue;
+    if (line.length <= MAX_LINE && PRINTABLE.test(line) && TAP_LINE.some((re) => re.test(line)))
+      lines.push(line);
+    else hidden++;
+  }
+  return { lines, shown: lines.length, hidden };
+}
+
+const LINT_LEVEL = /^(error|warning)$/;
+const SQL_NAME =
+  /^[A-Za-z_][A-Za-z0-9_$]{0,62}(\.[A-Za-z_][A-Za-z0-9_$]{0,62})?(\([A-Za-z0-9_ ,."[\]]{0,200}\))?$/;
+const SQLSTATE = /^[0-9A-Z]{5}$/;
+
+/**
+ * `db:lint` findings, closing the B1 reviewer decision on lint output: only these fields are shown, each
+ * validated: the function name (an SQL identifier, optionally schema-qualified, with its argument types),
+ * the level (error or warning), the SQLSTATE code, and the message (printable ASCII, at most 300
+ * characters, whitespace collapsed). The input is parsed as JSON with the existing size and depth bounds;
+ * anything else is withheld. Returns { ok, lines, findings } where ok is false when the output was not
+ * recognised (then nothing from it is shown).
+ */
+export function lintSummary(raw) {
+  const text = String(raw).trim();
+  if (text === '' || text === '[]' || text === 'null')
+    return { ok: true, lines: ['no findings.'], findings: 0 };
+  const parsed = parseBoundedJson(text);
+  if (!parsed.ok || !Array.isArray(parsed.value))
+    return {
+      ok: false,
+      lines: ['findings withheld: the lint output format was not recognised.'],
+      findings: 0,
+    };
+  const lines = [];
+  let findings = 0;
+  let unshown = 0;
+  for (const entry of parsed.value) {
+    const fn = entry && typeof entry === 'object' ? entry.function : undefined;
+    const issues =
+      entry && typeof entry === 'object' && Array.isArray(entry.issues) ? entry.issues : [];
+    const name = typeof fn === 'string' && SQL_NAME.test(fn) ? fn : '(function name withheld)';
+    for (const issue of issues) {
+      findings++;
+      if (!issue || typeof issue !== 'object') {
+        unshown++;
+        continue;
+      }
+      const level =
+        typeof issue.level === 'string' && LINT_LEVEL.test(issue.level) ? issue.level : 'finding';
+      const code =
+        typeof issue.sqlState === 'string' && SQLSTATE.test(issue.sqlState)
+          ? ` [${issue.sqlState}]`
+          : '';
+      const msg =
+        typeof issue.message === 'string' ? issue.message.replace(/\s+/g, ' ').trim() : '';
+      const shown =
+        msg && msg.length <= MAX_LINE && PRINTABLE.test(msg) ? msg : '(message withheld)';
+      lines.push(`${level}${code} in ${name}: ${shown}`);
+    }
+  }
+  if (findings === 0) lines.push('no findings.');
+  if (unshown) lines.push(`${unshown} finding(s) not shown (unrecognised shape).`);
+  return { ok: true, lines, findings };
+}

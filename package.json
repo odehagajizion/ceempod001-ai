@@ -26,6 +26,9 @@
     "db:stop": "node scripts/db/run-supabase.mjs stop",
     "db:status": "node scripts/db/run-supabase.mjs status",
     "db:lint": "node scripts/db/run-supabase.mjs db lint",
+    "db:test": "node scripts/db/run-supabase.mjs test db",
+    "db:ci-env": "node scripts/db/ci-local-env.mjs",
+    "test:c1-real": "node tests/c1-real-supabase.mjs",
     "db:migration:new": "node scripts/db/run-supabase.mjs migration new"
   },
   "dependencies": {
@@ -51,5 +54,7 @@
     "typescript": "5.9.3",
     "vitest": "5.1.0"
   },
-  "engines": { "node": ">=22.18" }
+  "engines": {
+    "node": ">=22.18"
+  }
 }

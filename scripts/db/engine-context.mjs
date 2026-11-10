@@ -185,3 +185,49 @@ export function engineContextRefusal(env, { platform = process.platform } = {}) 
   if (findings.length === 0) return null;
   return `refusing: the container engine cannot be verified as local (finding F-2): ${findings.join('; ')}.`;
 }
+
+/* ------------------------------------------------------------------ positive verification (F-2 Phase 2) */
+
+/** The engine socket of a GitHub-hosted Linux runner: the only endpoint engine commands are pinned to. */
+export const RUNNER_ENGINE_SOCKET = '/var/run/docker.sock';
+
+/**
+ * Positive local-engine verification (finding F-2), granted ONLY on a GitHub-hosted Actions runner
+ * (approved environment decision, B1 completion): a disposable Linux VM whose Docker engine runs on the
+ * VM itself. All of these must hold:
+ *   - Linux, with CI=true, GITHUB_ACTIONS=true and RUNNER_ENVIRONMENT=github-hosted (self-hosted runners
+ *     are refused: their engine is whatever their owner configured);
+ *   - DOCKER_HOST and DOCKER_CONTEXT unset, and no Docker or Podman configuration that could select a
+ *     remote engine (engineContextRefusal);
+ *   - the local engine socket exists and is a Unix socket.
+ * Engine commands are then pinned to that socket (DOCKER_HOST is set explicitly in the child).
+ * Everywhere else, including this repository's developer machines, engine commands stay refused.
+ * Limits: environment variables can be set by hand, so this is a guard against mistakes, not against a
+ * person deliberately impersonating a runner (who could also run the CLI directly). `stat` is injectable
+ * for tests only. Returns { ok: true } or { ok: false, reason } (no values, only categories).
+ */
+export function runnerEngineVerification(
+  env,
+  { platform = process.platform, stat = lstatSync } = {},
+) {
+  if (platform !== 'linux')
+    return { ok: false, reason: 'not a Linux GitHub-hosted Actions runner' };
+  if (envValue(env, 'CI') !== 'true' || envValue(env, 'GITHUB_ACTIONS') !== 'true')
+    return { ok: false, reason: 'not running in GitHub Actions' };
+  if (envValue(env, 'RUNNER_ENVIRONMENT') !== 'github-hosted')
+    return { ok: false, reason: 'not a GitHub-hosted runner' };
+  if (envValue(env, 'DOCKER_HOST') !== undefined || envValue(env, 'DOCKER_CONTEXT') !== undefined)
+    return { ok: false, reason: 'DOCKER_HOST or DOCKER_CONTEXT is set' };
+  const refusal = engineContextRefusal(env, { platform });
+  if (refusal)
+    return { ok: false, reason: 'Docker or Podman configuration could select another engine' };
+  let st;
+  try {
+    st = stat(RUNNER_ENGINE_SOCKET);
+  } catch {
+    return { ok: false, reason: 'the local engine socket is missing' };
+  }
+  if (!st.isSocket())
+    return { ok: false, reason: 'the local engine endpoint is not a Unix socket' };
+  return { ok: true };
+}

@@ -487,7 +487,7 @@ describe('the npm scripts use permitted arguments', () => {
     const scripts = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).scripts;
     const calls = Object.entries(scripts).filter(([, cmd]) => cmd.includes('run-supabase.mjs'));
     expect(calls.map(([n]) => n).sort()).toEqual(
-      ['db:lint', 'db:migration:new', 'db:start', 'db:status', 'db:stop'].sort(),
+      ['db:lint', 'db:migration:new', 'db:start', 'db:status', 'db:stop', 'db:test'].sort(),
     );
     for (const [name, cmd] of calls) {
       const args = cmd.split('run-supabase.mjs')[1].trim().split(/\s+/).filter(Boolean);

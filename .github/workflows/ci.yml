@@ -1,0 +1,91 @@
+# Ceempod CI (Phase 2 B1 completion).
+#
+# Two jobs on GitHub-hosted Ubuntu runners:
+#   checks    typecheck, lint, formatting, unit, rules, guards, hosted-reference guard, production build,
+#             a scan proving no secret reaches the browser bundle, then the app and route/accessibility suites.
+#             The visual suite is not run here: its baselines are Windows-only (tests/screenshots/win32).
+#   database  starts a DISPOSABLE local Supabase stack on the runner (approved environment decision; never a
+#             hosted project), then db:status, db:lint, db:test (pgTAP: deny by default) and the C1
+#             real-Supabase checklist (V1-V16), and always stops the stack.
+# The CLI wrapper (scripts/db/run-supabase.mjs) enables engine commands only after positive verification
+# that this is a GitHub-hosted runner with a local Docker engine (scripts/db/engine-context.mjs).
+# No repository secret is used: the workflow has read-only permissions and needs none.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run test:unit
+      - run: npm run test:rules
+      - run: npm run test:guards
+      - run: npm run db:guard
+      - run: npm run build
+      - name: No secret or server-only setting in the browser bundle
+        run: |
+          if grep -rlE 'sb_secret_|service_role|SUPABASE_PUBLISHABLE_KEY|SUPABASE_URL' .next/static; then
+            echo "A secret or server-only setting name was found in the browser bundle." >&2
+            exit 1
+          fi
+          echo "Browser bundle clean."
+      - run: npm run test:app
+      - run: npm run test:checks
+
+  database:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Start the disposable local Supabase stack
+        run: npm run db:start
+      - run: npm run db:status
+      - name: Lint the database (findings are shown through an allowlist)
+        run: npm run db:lint -- --level warning --fail-on error
+      - name: Database tests (pgTAP, deny by default)
+        run: npm run db:test
+      - name: Hand the local URLs and public key to the C1 checks (key masked)
+        run: npm run db:ci-env
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: C1 real-Supabase checklist (V1-V16)
+        run: npm run test:c1-real
+      - name: Keep the checklist results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c1-real-supabase-results
+          path: test-results/c1-real-supabase.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Stop the local stack
+        if: always()
+        run: npm run db:stop

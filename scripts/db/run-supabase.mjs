@@ -38,9 +38,11 @@ import {
   EXIT,
   createBoundedCollector,
   createOutputMonitor,
+  lintSummary,
   normalizeExit,
   statusFailure,
   statusSummary,
+  tapSummary,
 } from './output-safety.mjs';
 
 const MIGRATION_FILE = /^[0-9]{14}_[a-z0-9][a-z0-9_]{0,62}\.sql$/;
@@ -54,6 +56,8 @@ export function cliArgsFor(args) {
 export function outputMode(args) {
   if (args.length === 1 && args[0] === 'status') return 'status';
   if (args[0] === 'migration' && args[1] === 'new') return 'migration';
+  if (args[0] === 'test' && args[1] === 'db') return 'tap';
+  if (args[0] === 'db' && args[1] === 'lint') return 'lint';
   return 'withheld';
 }
 
@@ -127,13 +131,18 @@ export function execute({
       return;
     }
 
-    const stdoutStatus = mode === 'status' ? createBoundedCollector() : null;
+    // status and lint parse stdout (JSON); tap filters both streams line by line. Others are only counted.
+    const stdoutStatus =
+      mode === 'status' || mode === 'lint' || mode === 'tap' ? createBoundedCollector() : null;
+    const stderrTap = mode === 'tap' ? createBoundedCollector() : null;
     const stdoutMonitor = createOutputMonitor();
     const stderrMonitor = createOutputMonitor();
     child.stdout.setEncoding('utf8');
     child.stderr.setEncoding('utf8');
     child.stdout.on('data', (c) => (stdoutStatus ? stdoutStatus.push(c) : stdoutMonitor.push(c)));
-    child.stderr.on('data', (c) => stderrMonitor.push(c));
+    child.stderr.on('data', (c) =>
+      stderrTap ? (stderrTap.push(c), stderrMonitor.push(c)) : stderrMonitor.push(c),
+    );
 
     if (mode === 'withheld' && args[0] === 'start')
       err.write(
@@ -162,7 +171,30 @@ export function execute({
       if (settled) return;
       let exit = normalizeExit({ code, signal, launchError });
       const hints = [...stderrMonitor.hints(), ...stdoutMonitor.hints()];
-      if (mode === 'status' && exit === EXIT.OK) {
+      if (mode === 'tap') {
+        // Test results are shown whether the tests passed or failed; only TAP-shaped lines are printed.
+        const tap = tapSummary(`${stdoutStatus.text()}
+${stderrTap.text()}`);
+        for (const line of tap.lines)
+          out.write(`${line}
+`);
+        out.write(
+          `${name}: ${tap.shown} result line(s) shown; ${tap.hidden} other line(s) not displayed${stdoutStatus.overflow || stderrTap.overflow ? ' (output truncated)' : ''}.
+`,
+        );
+        if (exit === EXIT.OK)
+          out.write(`${name}: done.
+`);
+      } else if (mode === 'lint' && (exit === EXIT.OK || exit === 1)) {
+        const lint = stdoutStatus.overflow ? lintSummary('{') : lintSummary(stdoutStatus.text());
+        for (const line of lint.lines)
+          (lint.ok ? out : err).write(`${name}: ${line}
+`);
+        if (exit === EXIT.OK && !lint.ok) exit = EXIT.OUTPUT_WITHHELD;
+        if (exit === EXIT.OK)
+          out.write(`${name}: done.
+`);
+      } else if (mode === 'status' && exit === EXIT.OK) {
         const summary = stdoutStatus.overflow
           ? statusFailure('too-large')
           : statusSummary(stdoutStatus.text());

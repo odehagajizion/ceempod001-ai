@@ -7,7 +7,12 @@ import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { LINK_STATE_FILE } from './hosted-patterns.mjs';
-import { LOCAL_ENGINE_ENDPOINT, engineContextRefusal } from './engine-context.mjs';
+import {
+  LOCAL_ENGINE_ENDPOINT,
+  RUNNER_ENGINE_SOCKET,
+  engineContextRefusal,
+  runnerEngineVerification,
+} from './engine-context.mjs';
 
 /* ------------------------------------------------------------------ command allowlist */
 
@@ -42,12 +47,16 @@ const oneOf =
 // engine-context inspection (engine-context.mjs) is necessary but not sufficient. Re-enabling is a reviewed
 // code change. `migration new` stays enabled: run in a temporary project with stand-in docker/podman
 // executables, CLI 3.0.0 made no engine call and only wrote the migration file (F-2 evidence).
+// B1 completion (approved environment decision): commands marked `runnerEngine` become usable ONLY when
+// positive verification succeeds on a GitHub-hosted Actions runner (engine-context.mjs,
+// runnerEngineVerification). Their `active` flag stays false: everywhere else they remain refused.
 const ENGINE_DISABLED =
-  'requires a container engine verified as local (finding F-2); disabled until positive local-engine verification exists';
+  'requires a container engine verified as local (finding F-2); enabled only on a GitHub-hosted Actions runner, where positive local-engine verification exists';
 export const COMMANDS = Object.freeze({
   start: {
     active: false,
     requiresEngine: true,
+    runnerEngine: true,
     inactiveReason: ENGINE_DISABLED,
     flags: { exclude: { aliases: ['-x'], value: listOf(CONTAINERS) } },
     positionals: [0, 0],
@@ -55,6 +64,7 @@ export const COMMANDS = Object.freeze({
   stop: {
     active: false,
     requiresEngine: true,
+    runnerEngine: true,
     inactiveReason: ENGINE_DISABLED,
     flags: {},
     positionals: [0, 0],
@@ -64,6 +74,7 @@ export const COMMANDS = Object.freeze({
   status: {
     active: false,
     requiresEngine: true,
+    runnerEngine: true,
     inactiveReason: ENGINE_DISABLED,
     flags: {},
     positionals: [0, 0],
@@ -71,6 +82,7 @@ export const COMMANDS = Object.freeze({
   'db lint': {
     active: false,
     requiresEngine: true,
+    runnerEngine: true,
     inactiveReason: ENGINE_DISABLED,
     flags: {
       schema: { aliases: ['-s'], value: listOf(new Set(['public', 'private', 'audit'])) },
@@ -95,9 +107,12 @@ export const COMMANDS = Object.freeze({
     flags: {},
     positionals: [0, 0],
   },
+  // B1 completion: runs the pgTAP tests in supabase/tests on a verified runner (output: TAP lines only).
   'test db': {
     active: false,
     requiresEngine: true,
+    runnerEngine: true,
+    inactiveReason: ENGINE_DISABLED,
     flags: {},
     positionals: [0, 50],
     positional: (v, ctx) => insideTestsFolder(v, ctx.root),
@@ -161,9 +176,14 @@ function insideTestsFolder(p, root) {
 /**
  * Validates CLI arguments against the allowlist.
  * `includeInactive` exists only so tests can exercise the pre-defined specifications; the runner never sets it.
+ * `engineVerified` (set only by prepareRun, from runnerEngineVerification) enables commands marked
+ * `runnerEngine`.
  * Returns { ok: true, command } or { ok: false, reason }.
  */
-export function validateArgs(args, { root = null, includeInactive = false } = {}) {
+export function validateArgs(
+  args,
+  { root = null, includeInactive = false, engineVerified = false } = {},
+) {
   if (!Array.isArray(args) || args.length === 0) return { ok: false, reason: 'no command given' };
   for (const a of args) {
     if (typeof a !== 'string' || a === '' || /[\u0000-\u001f\u007f]/.test(a))
@@ -189,7 +209,7 @@ export function validateArgs(args, { root = null, includeInactive = false } = {}
       reason: `command "${args[0]}${args[1] && !args[1].startsWith('-') ? ' ' + args[1] : ''}" is not allowed`,
     };
   const spec = COMMANDS[name];
-  if (!spec.active && !includeInactive)
+  if (!spec.active && !includeInactive && !(engineVerified && spec.runnerEngine))
     return {
       ok: false,
       reason: `command "${name}" is defined but not enabled (${spec.inactiveReason ?? 'requires Docker and verified database prerequisites'})`,
@@ -481,9 +501,26 @@ export function enginePreflight(command, env, { platform = process.platform } = 
 /**
  * Full pre-flight for one invocation. Returns { ok, reason?, bin?, childEnv? }. Never includes env values.
  */
-export function prepareRun({ args, env, root, runVersion = true }) {
-  const v = validateArgs(args, { root });
-  if (!v.ok) return { ok: false, reason: v.reason };
+export function prepareRun({
+  args,
+  env,
+  root,
+  runVersion = true,
+  runnerCheck = runnerEngineVerification,
+}) {
+  // Which command is it? (Syntax only; whether it may run is decided below.)
+  const shape = validateArgs(args, { root, includeInactive: true });
+  const spec = shape.ok ? COMMANDS[shape.command] : undefined;
+  const runner = spec && spec.runnerEngine ? runnerCheck(env) : { ok: false };
+  const v = validateArgs(args, { root, engineVerified: runner.ok });
+  if (!v.ok)
+    return {
+      ok: false,
+      reason:
+        spec && spec.runnerEngine && runner.reason
+          ? `${v.reason}. Not enabled here: ${runner.reason}`
+          : v.reason,
+    };
   const bad = dangerousEnvNames(env);
   if (bad.length)
     return {
@@ -501,5 +538,9 @@ export function prepareRun({ args, env, root, runVersion = true }) {
   if (engine) return { ok: false, reason: engine };
   const cli = verifyCli(root, { runVersion });
   if (!cli.ok) return { ok: false, reason: `refusing: ${cli.reason}` };
-  return { ok: true, bin: cli.bin, version: cli.version, childEnv: buildChildEnv(env) };
+  const childEnv = buildChildEnv(env);
+  // Pinned, verified endpoint (F-2 Phase 2): an engine command talks only to the runner's local socket.
+  if (runner.ok && COMMANDS[v.command]?.requiresEngine)
+    childEnv.DOCKER_HOST = `unix://${RUNNER_ENGINE_SOCKET}`;
+  return { ok: true, bin: cli.bin, version: cli.version, childEnv };
 }
