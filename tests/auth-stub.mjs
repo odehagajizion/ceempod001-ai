@@ -27,6 +27,7 @@ export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, ac
   // sign-up sends a confirmation link, and an address that already has an account gets the same answer.
   let autoConfirm = autoConfirmAtStart;
   const refreshLimited = new Set(); // user ids whose token refreshes get HTTP 429
+  const holds = new Map(); // email -> { arrived, gate }: the next wrong-password answer is held (test control)
   const users = new Map(); // email -> user record
   const access = new Map(); // access token -> { userId, sessionId, exp }
   const refresh = new Map(); // refresh token -> { userId, sessionId, used }
@@ -136,7 +137,16 @@ export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, ac
       const grant = u.searchParams.get('grant_type');
       if (grant === 'password') {
         const user = users.get(email);
-        if (!user || user.password !== b.password) return fail(400, 'invalid_credentials', 'Invalid login credentials');
+        if (!user || user.password !== b.password) {
+          // A held answer (holdNextWrongPassword): tell the test it has arrived, then wait to be let go.
+          const hold = holds.get(email);
+          if (hold) {
+            holds.delete(email);
+            hold.arrived();
+            await hold.gate;
+          }
+          return fail(400, 'invalid_credentials', 'Invalid login credentials');
+        }
         if (!user.confirmed) return fail(400, 'email_not_confirmed', 'Email not confirmed');
         return send(200, issue(user, { method: 'password' }));
       }
@@ -220,6 +230,19 @@ export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, ac
     /** Switches email confirmation off (true) or on (false) for the sign-ups that follow. */
     setAutoConfirm(value) { autoConfirm = value; },
     /** Makes token refreshes for this account answer HTTP 429 (true) or work normally again (false). */
+    /**
+     * Holds the answer to the next wrong-password sign-in for this address. `arrived` resolves when that
+     * request reaches the stand-in; it then waits until `release()` is called, and answers invalid_credentials.
+     * Lets a test finish other requests while one failure is still in flight, without relying on timing.
+     */
+    holdNextWrongPassword(email) {
+      let arrived;
+      let release;
+      const arrival = new Promise((resolve) => { arrived = resolve; });
+      const gate = new Promise((resolve) => { release = resolve; });
+      holds.set(email.toLowerCase(), { arrived, gate });
+      return { arrived: arrival, release };
+    },
     rateLimitRefresh(email, on) {
       const target = users.get(email.toLowerCase());
       if (!target) throw new Error(`no stand-in account ${email}`);

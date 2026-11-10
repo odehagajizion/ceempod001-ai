@@ -176,6 +176,38 @@ test('reserve() is all-or-nothing and release() gives back only its own attempts
   assert.ok(r[0]!.every((e) => !e.key.startsWith('signInPerClient:')), 'no per-address entry without an address');
 });
 
+test('a success clears completed failures but never an attempt still in flight', () => {
+  const t = new Throttle({ ...PILOT_LIMITS, signInPerAccountClient: { max: 3, windowMs: 60_000 } });
+  const key = accountClientKey(accountKey('ada@example.com'), '203.0.113.1');
+  const one = [['signInPerAccountClient', key]] as const;
+  const other = [['signInPerAccountClient', accountClientKey(accountKey('grace@example.com'), '203.0.113.1')]] as const;
+  // Two completed failures, then a wrong-password attempt W still in flight, and one for another account.
+  t.confirm(t.reserve(one, 1000)!);
+  t.confirm(t.reserve(one, 1001)!);
+  const w = t.reserve(one, 1002)!;
+  const elsewhere = t.reserve(other, 1003)!;
+  // The limit (3) is now full: two completed failures plus W in flight.
+  assert.equal(t.reserve(one, 1004), null);
+  // A correct-password attempt succeeds and clears: the two completed failures go, W (in flight) stays.
+  t.clear('signInPerAccountClient', key);
+  const s = t.reserve(one, 1005)!;
+  assert.ok(s, 'room again after the clear');
+  const third = t.reserve(one, 1006);
+  assert.ok(third, 'W plus two more fit: exactly W survived the clear');
+  assert.equal(t.reserve(one, 1007), null, 'W, S and the third fill the limit of 3');
+  t.release(s);
+  t.release(third!);
+  // W comes back as a wrong password: it is confirmed and still counts.
+  t.confirm(w);
+  assert.ok(t.reserve(one, 1008) && t.reserve(one, 1009), 'two more after W');
+  assert.equal(t.reserve(one, 1010), null, 'W still counts once settled');
+  // A later clear removes W too now that it is completed; the other account was never touched.
+  t.clear('signInPerAccountClient', key);
+  assert.ok(t.reserve(one, 1011));
+  t.confirm(elsewhere);
+  assert.equal(t.blocked('signInPerAccountClient', accountClientKey(accountKey('grace@example.com'), '203.0.113.1'), 1012), false);
+});
+
 test('sign-in and email limits: counting', () => {
   const t = new Throttle({ ...PILOT_LIMITS, signInPerAccount: { max: 3, windowMs: 1000 } });
   const a = accountKey(' Ada@Example.com ');

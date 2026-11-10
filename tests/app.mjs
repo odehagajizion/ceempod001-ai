@@ -633,6 +633,28 @@ await section('c1 simultaneous sign-in attempts cannot get past the limits (GAP-
   const before = tokenCalls();
   for (let i = 0; i < 10; i++) await attempt({ email: e.email, password: 'wrong-password-123' }, at('203.0.113.67'));
   check(tokenCalls() - before === 10 && (await paused(await attempt({ email: e.email, password: 'wrong-password-123' }, at('203.0.113.67')))), 'a success clears that address’s count: 10 more failures are allowed, then the 11th is paused');
+
+  // Deterministic: a success must not wipe out a wrong-password attempt that is still in flight.
+  // 8 completed failures; a 9th (W) is held at the auth service; the right password (S) completes meanwhile
+  // and clears the completed failures; then W is answered "wrong password" and must still count. So exactly
+  // 9 more failures fit before the limit of 10 (had W been erased, a 10th would get through).
+  const f = account();
+  const addr = at('203.0.113.68');
+  const wrong = { email: f.email, password: 'wrong-password-123' };
+  for (let i = 0; i < 8; i++) await attempt(wrong, addr);
+  const hold = server.stub.holdNextWrongPassword(f.email);
+  const pendingW = attempt(wrong, addr);
+  await hold.arrived;
+  const s = await attempt(f, addr);
+  check(s.status === 303, 'while a wrong-password attempt is held in flight, the right password signs in', String(s.status));
+  hold.release();
+  const w = await pendingW;
+  check(w.status === 200 && (await w.text()).includes('do not match an account'), 'the held attempt then completes as a wrong password', String(w.status));
+  const start = tokenCalls();
+  for (let i = 0; i < 9; i++) await attempt(wrong, addr);
+  const reachedAfter = tokenCalls() - start;
+  const tenth = await attempt(wrong, addr);
+  check(reachedAfter === 9 && (await paused(tenth)) && tokenCalls() - start === 9, 'the in-flight failure survived the success’s reset: 9 more failures fit, then the next is paused', `reached ${reachedAfter} of 9; 10th ${tenth.status}`);
 });
 
 await section('c1 not configured fails closed', async () => {

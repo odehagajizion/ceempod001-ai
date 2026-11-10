@@ -45,6 +45,8 @@ const MAX_KEYS = 50_000;
 
 export class Throttle {
   private hits = new Map<string, number[]>();
+  /** Entries of `hits` that belong to reservations still in flight (not yet confirmed or released). */
+  private pending = new Map<string, number[]>();
   private limits: Record<LimitName, Limit>;
 
   constructor(limits: Record<LimitName, Limit> = PILOT_LIMITS) {
@@ -78,16 +80,32 @@ export class Throttle {
     while (this.hits.size > MAX_KEYS) this.hits.delete(this.hits.keys().next().value as string);
   }
 
+  /**
+   * Removes the completed attempts for `subject`. Attempts still in flight (reserved, not yet confirmed or
+   * released) stay counted: a success must not wipe out a simultaneous attempt that may yet fail.
+   */
   clear(name: LimitName, subject: string | null): void {
-    if (subject !== null) this.hits.delete(this.key(name, subject));
+    if (subject === null) return;
+    const key = this.key(name, subject);
+    const inFlight = [...(this.pending.get(key) ?? [])];
+    const kept: number[] = [];
+    for (const at of this.hits.get(key) ?? []) {
+      const i = inFlight.indexOf(at);
+      if (i < 0) continue;
+      kept.push(at);
+      inFlight.splice(i, 1);
+    }
+    if (kept.length) this.hits.set(key, kept);
+    else this.hits.delete(key);
   }
 
   /**
    * Checks every bucket and, only if none is used up, counts one attempt in each: all or nothing, with no
    * await in between, so attempts that arrive at the same time cannot all pass the check before any is
    * counted (Node runs this synchronously). Returns null when a bucket is used up (nothing is counted), or
-   * a reservation to give back with release() if the attempt turns out not to count.
-   * Null subjects (no trusted address) are skipped, as in blocked() and record().
+   * a reservation that is in flight until it is settled with confirm() (it counts) or release() (it does
+   * not). Every reservation must be settled exactly once. Null subjects (no trusted address) are skipped,
+   * as in blocked() and record().
    */
   reserve(entries: readonly (readonly [LimitName, string | null])[], now = Date.now()): Reservation | null {
     if (entries.some(([name, subject]) => this.blocked(name, subject, now))) return null;
@@ -95,21 +113,34 @@ export class Throttle {
     for (const [name, subject] of entries) {
       if (subject === null) continue;
       this.record(name, subject, now);
-      reservation.push({ key: this.key(name, subject), at: now });
+      const key = this.key(name, subject);
+      this.pending.set(key, [...(this.pending.get(key) ?? []), now]);
+      reservation.push({ key, at: now });
     }
     return reservation;
   }
 
-  /** Takes back the attempts a reserve() counted (one entry each), leaving every other count untouched. */
+  /** Settles a reservation as counted (a failed attempt): it stays, and clear() can now remove it. */
+  confirm(reservation: Reservation): void {
+    for (const { key, at } of reservation) removeOne(this.pending, key, at);
+  }
+
+  /** Settles a reservation as not counted: takes back exactly its own entries, leaving every other count. */
   release(reservation: Reservation): void {
     for (const { key, at } of reservation) {
-      const list = this.hits.get(key);
-      const i = list ? list.indexOf(at) : -1;
-      if (!list || i < 0) continue;
-      list.splice(i, 1);
-      if (!list.length) this.hits.delete(key);
+      removeOne(this.hits, key, at);
+      removeOne(this.pending, key, at);
     }
   }
+}
+
+/** Removes one occurrence of `at` from the list under `key`, dropping the key when the list empties. */
+function removeOne(map: Map<string, number[]>, key: string, at: number): void {
+  const list = map.get(key);
+  const i = list ? list.indexOf(at) : -1;
+  if (!list || i < 0) return;
+  list.splice(i, 1);
+  if (!list.length) map.delete(key);
 }
 
 /** Attempts counted by Throttle.reserve(), by hashed key and time. */

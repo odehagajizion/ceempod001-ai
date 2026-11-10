@@ -78,12 +78,14 @@ export async function signInAction(_: AuthFormState, form: FormData): Promise<Au
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) failure = classifyAuthError(error);
   } finally {
-    // Only a wrong email or password stays counted. A success, the service's own rate limit or an outage is
-    // given back, exactly as these were never counted before.
-    if (failure !== 'invalid-credentials') authThrottle.release(reservation);
+    // Only a wrong email or password stays counted (confirmed). A success, the service's own rate limit or an
+    // outage is given back (released), exactly as these were never counted before.
+    if (failure === 'invalid-credentials') authThrottle.confirm(reservation);
+    else authThrottle.release(reservation);
   }
   if (failure) return failed(failure, email);
-  // Only this address's count is cleared: failures from elsewhere still count toward the account-wide limit.
+  // Only this address's completed failures are cleared: attempts still in flight stay counted, and failures
+  // from elsewhere still count toward the account-wide limit.
   authThrottle.clear('signInPerAccountClient', accountFromClient);
   redirect(safeNext(form.get('next')));
 }
