@@ -4,7 +4,12 @@
 -- transaction and is rolled back: the fixture tables never persist.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+-- D-3: functions created by postgres no longer get EXECUTE for PUBLIC, and that includes pgTAP's own
+-- functions installed just above. The assertions below run as anon and authenticated, so they get EXECUTE
+-- on the test framework for this transaction only (rolled back at the end).
+grant usage on schema extensions to anon, authenticated;
+grant execute on all functions in schema extensions to anon, authenticated;
+select plan(20);
 
 -- Fixtures, created the way a migration creates tables (as the migration owner, postgres), with a row
 -- each. b1_probe tables deliberately have NO row-level security: they prove the grants layer on its own.
@@ -19,6 +24,8 @@ create table public.b1_rls_probe (id int primary key);
 alter table public.b1_rls_probe enable row level security;
 grant select on public.b1_rls_probe to anon, authenticated;
 insert into public.b1_rls_probe values (1);
+-- A function, created the way a migration creates one.
+create function public.b1_probe_fn() returns int language sql as 'select 1';
 
 -- Schemas: the private and audit schemas are closed to API roles.
 select ok(not has_schema_privilege('anon', 'private', 'USAGE'), 'anon has no access to the private schema');
@@ -30,6 +37,11 @@ select ok(not has_schema_privilege('authenticated', 'audit', 'USAGE'), 'authenti
 select ok(not has_table_privilege('anon', 'public.b1_probe', 'SELECT'), 'a new public table grants nothing to anon');
 select ok(not has_table_privilege('authenticated', 'public.b1_probe', 'SELECT'), 'a new public table grants no reading to authenticated');
 select ok(not has_table_privilege('authenticated', 'public.b1_probe', 'INSERT,UPDATE,DELETE'), 'a new public table grants no writing to authenticated');
+
+-- D-3: auto_expose_new_tables = false (supabase/config.toml) and the unscoped function revoke.
+select ok(not has_table_privilege('service_role', 'public.b1_probe', 'SELECT'), 'D-3: with auto_expose_new_tables = false, even service_role gets no automatic grant on a new table');
+select ok(not has_function_privilege('anon', 'public.b1_probe_fn()', 'EXECUTE'), 'D-3: a new function is not executable by anon');
+select ok(not has_function_privilege('authenticated', 'public.b1_probe_fn()', 'EXECUTE'), 'D-3: a new function is not executable by authenticated');
 
 -- Seed: only the disposable example.test identities exist.
 select is(
