@@ -534,7 +534,9 @@ export function prepareRun({
     };
   // Finding F-2: engine commands are refused while any configuration could select a remote or unverified
   // engine. (They are also inactive; this gate stays in place for when they are re-enabled.)
-  const engine = enginePreflight(v.command, env);
+  // On a verified runner, runnerEngineVerification has already applied every one of these findings (with
+  // the one documented exception: an installed podman executable, since the engine is pinned to Docker).
+  const engine = runner.ok ? null : enginePreflight(v.command, env);
   if (engine) return { ok: false, reason: engine };
   const cli = verifyCli(root, { runVersion });
   if (!cli.ok) return { ok: false, reason: `refusing: ${cli.reason}` };
