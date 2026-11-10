@@ -580,6 +580,61 @@ await section('c1 pilot sign-in and email limits (GAP-25, approved thresholds)',
   check(sent[60].includes('Too many attempts'), 'the 61st from that address is refused');
 });
 
+await section('c1 simultaneous sign-in attempts cannot get past the limits (GAP-25 option E)', async () => {
+  const signIn = await pageForm('/sign-in');
+  const tokenCalls = () => server.stub.requests().filter((q) => q.includes('grant_type=password')).length;
+  const at = (ip) => ({ 'x-real-ip': ip });
+  const account = () => { const email = `race-${rand()}@example.test`; const password = testPassword(); server.stub.createUser(email, password); return { email, password }; };
+  const attempt = (values, headers) => postForm('/sign-in', signIn, values, headers);
+  const paused = async (r) => r.status === 200 && (await r.text()).includes('Too many attempts');
+  const burst = async (n, make) => {
+    const before = tokenCalls();
+    const answers = await Promise.all(Array.from({ length: n }, (_, i) => make(i)));
+    const refused = (await Promise.all(answers.map(paused))).filter(Boolean).length;
+    return { reached: tokenCalls() - before, refused };
+  };
+
+  // 20 wrong passwords for one account at the same moment, no trusted address: at most 10 reach the auth
+  // service, the rest are refused, and afterwards even the right password is paused.
+  const a = account();
+  const b1 = await burst(20, () => attempt({ email: a.email, password: 'wrong-password-123' }));
+  check(b1.reached <= 10 && b1.refused >= 10, '20 simultaneous failed sign-ins: at most 10 reach the auth service, the rest are refused', `reached ${b1.reached}, refused ${b1.refused}`);
+  check(await paused(await attempt(a)), 'after the burst the account is paused, even for the right password');
+
+  // The same burst from one address: limited per account and address; the owner elsewhere is unaffected.
+  const b = account();
+  const b2 = await burst(20, () => attempt({ email: b.email, password: 'wrong-password-123' }, at('203.0.113.61')));
+  check(b2.reached <= 10 && b2.refused >= 10, '20 simultaneous failures from one address: at most 10 reach the auth service', `reached ${b2.reached}, refused ${b2.refused}`);
+  check((await attempt(b, at('203.0.113.62'))).status === 303, 'the owner still signs in from another address');
+
+  // 60 simultaneous failures from one address across different accounts: at most 50 reach the service.
+  const b3 = await burst(60, (i) => attempt({ email: `spray-${i}-${rand()}@example.test`, password: 'wrong-password-123' }, at('203.0.113.63')));
+  check(b3.reached <= 50 && b3.refused >= 10, '60 simultaneous failures from one address: at most 50 reach the auth service', `reached ${b3.reached}, refused ${b3.refused}`);
+
+  // Right and wrong passwords together: still at most 10 reach the service, and the account is not locked
+  // for its owner on another address.
+  const c = account();
+  const b4 = await burst(20, (i) => attempt(i === 0 ? c : { email: c.email, password: 'wrong-password-123' }, at('203.0.113.64')));
+  check(b4.reached <= 10, 'a burst mixing the right and wrong passwords: at most 10 reach the auth service', `reached ${b4.reached}`);
+  check((await attempt(c, at('203.0.113.65'))).status === 303, 'after the mixed burst the owner signs in from another address');
+
+  // Successful sign-ins are given back: 55 in a row for one account from one address all succeed. (Counted
+  // as attempts, they would hit the 10 per address and 50 per account limits.)
+  const d = account();
+  let ok = 0;
+  for (let i = 0; i < 55; i++) if ((await attempt(d, at('203.0.113.66'))).status === 303) ok++;
+  check(ok === 55, '55 successful sign-ins in a row are never limited: a success is not counted', `${ok} of 55`);
+
+  // A success clears that address's failures: 9 failures, a success, then 10 more failures reach the service
+  // before the 11th is paused.
+  const e = account();
+  for (let i = 0; i < 9; i++) await attempt({ email: e.email, password: 'wrong-password-123' }, at('203.0.113.67'));
+  check((await attempt(e, at('203.0.113.67'))).status === 303, 'the right password works after 9 failures');
+  const before = tokenCalls();
+  for (let i = 0; i < 10; i++) await attempt({ email: e.email, password: 'wrong-password-123' }, at('203.0.113.67'));
+  check(tokenCalls() - before === 10 && (await paused(await attempt({ email: e.email, password: 'wrong-password-123' }, at('203.0.113.67')))), 'a success clears that address’s count: 10 more failures are allowed, then the 11th is paused');
+});
+
 await section('c1 not configured fails closed', async () => {
   const bare = await startServer(3104, { auth: false });
   try {

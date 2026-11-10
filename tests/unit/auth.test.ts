@@ -137,6 +137,45 @@ test('the approved pilot thresholds (GAP-25 report §5)', () => {
   assert.notEqual(accountClientKey(a, null), accountClientKey(accountKey('grace@example.com'), null));
 });
 
+test('reserve() is all-or-nothing and release() gives back only its own attempts (GAP-25 option E)', () => {
+  const small = { max: 3, windowMs: 60_000 };
+  const t = new Throttle({ ...PILOT_LIMITS, signInPerAccountClient: small, signInPerAccount: { max: 5, windowMs: 60_000 }, signInPerClient: small });
+  const a = accountKey('ada@example.com');
+  const at = (ip: string | null) =>
+    [
+      ['signInPerAccountClient', accountClientKey(a, ip)],
+      ['signInPerAccount', a],
+      ['signInPerClient', ip],
+    ] as const;
+  // Five back-to-back attempts with nothing released in between (as when they are all still in flight):
+  // only the first three get through.
+  const got = [1, 2, 3, 4, 5].map((i) => t.reserve(at('203.0.113.1'), 1000 + i));
+  assert.deepEqual(got.map((r) => r !== null), [true, true, true, false, false]);
+  // A refused attempt counts nothing: the account-wide bucket (max 5) still has room for two more.
+  assert.ok(t.reserve(at('203.0.113.2'), 1100) && t.reserve(at('203.0.113.3'), 1101));
+  assert.equal(t.reserve(at('203.0.113.4'), 1102), null, 'account-wide limit reached');
+  // Releasing one attempt frees exactly one place in each of its buckets.
+  t.release(got[0]!);
+  assert.equal(t.blocked('signInPerAccount', a, 1200), false);
+  assert.equal(t.blocked('signInPerAccountClient', accountClientKey(a, '203.0.113.1'), 1200), false);
+  assert.ok(t.reserve(at('203.0.113.1'), 1201), 'the freed place can be used again');
+  assert.equal(t.reserve(at('203.0.113.1'), 1202), null);
+  // Releasing twice, or an attempt already outside the window, changes nothing else.
+  t.release(got[0]!);
+  assert.equal(t.reserve(at('203.0.113.1'), 1203), null);
+  // Without a trusted address the per-address bucket is skipped; the per-account keys still apply.
+  const u = new Throttle({ ...PILOT_LIMITS, signInPerAccountClient: small });
+  const b = accountKey('grace@example.com');
+  const none = [
+    ['signInPerAccountClient', accountClientKey(b, null)],
+    ['signInPerAccount', b],
+    ['signInPerClient', null],
+  ] as const;
+  const r = [1, 2, 3, 4].map((i) => u.reserve(none, 2000 + i));
+  assert.deepEqual(r.map((x) => x !== null), [true, true, true, false]);
+  assert.ok(r[0]!.every((e) => !e.key.startsWith('signInPerClient:')), 'no per-address entry without an address');
+});
+
 test('sign-in and email limits: counting', () => {
   const t = new Throttle({ ...PILOT_LIMITS, signInPerAccount: { max: 3, windowMs: 1000 } });
   const a = accountKey(' Ada@Example.com ');

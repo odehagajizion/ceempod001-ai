@@ -81,7 +81,39 @@ export class Throttle {
   clear(name: LimitName, subject: string | null): void {
     if (subject !== null) this.hits.delete(this.key(name, subject));
   }
+
+  /**
+   * Checks every bucket and, only if none is used up, counts one attempt in each: all or nothing, with no
+   * await in between, so attempts that arrive at the same time cannot all pass the check before any is
+   * counted (Node runs this synchronously). Returns null when a bucket is used up (nothing is counted), or
+   * a reservation to give back with release() if the attempt turns out not to count.
+   * Null subjects (no trusted address) are skipped, as in blocked() and record().
+   */
+  reserve(entries: readonly (readonly [LimitName, string | null])[], now = Date.now()): Reservation | null {
+    if (entries.some(([name, subject]) => this.blocked(name, subject, now))) return null;
+    const reservation: Reservation = [];
+    for (const [name, subject] of entries) {
+      if (subject === null) continue;
+      this.record(name, subject, now);
+      reservation.push({ key: this.key(name, subject), at: now });
+    }
+    return reservation;
+  }
+
+  /** Takes back the attempts a reserve() counted (one entry each), leaving every other count untouched. */
+  release(reservation: Reservation): void {
+    for (const { key, at } of reservation) {
+      const list = this.hits.get(key);
+      const i = list ? list.indexOf(at) : -1;
+      if (!list || i < 0) continue;
+      list.splice(i, 1);
+      if (!list.length) this.hits.delete(key);
+    }
+  }
 }
+
+/** Attempts counted by Throttle.reserve(), by hashed key and time. */
+export type Reservation = { key: string; at: number }[];
 
 /** The account a limit applies to: the email address, compared without case or surrounding space. */
 export const accountKey = (email: string) => email.trim().toLowerCase();

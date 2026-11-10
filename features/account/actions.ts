@@ -65,22 +65,24 @@ export async function signInAction(_: AuthFormState, form: FormData): Promise<Au
   const account = accountKey(email);
   const client = await visitor();
   const accountFromClient = accountClientKey(account, client);
-  if (
-    authThrottle.blocked('signInPerAccountClient', accountFromClient) ||
-    authThrottle.blocked('signInPerAccount', account) ||
-    authThrottle.blocked('signInPerClient', client)
-  )
-    return failed('rate-limited', email);
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) {
-    const failure = classifyAuthError(error);
-    if (failure === 'invalid-credentials') {
-      authThrottle.record('signInPerAccountClient', accountFromClient);
-      authThrottle.record('signInPerAccount', account);
-      authThrottle.record('signInPerClient', client);
-    }
-    return failed(failure, email);
+  // The attempt is counted as a failure BEFORE the auth service is asked, atomically across the three
+  // limits, so simultaneous attempts cannot all slip past the limit before any failure is recorded.
+  const reservation = authThrottle.reserve([
+    ['signInPerAccountClient', accountFromClient],
+    ['signInPerAccount', account],
+    ['signInPerClient', client],
+  ]);
+  if (!reservation) return failed('rate-limited', email);
+  let failure: AuthFailure | null = null;
+  try {
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) failure = classifyAuthError(error);
+  } finally {
+    // Only a wrong email or password stays counted. A success, the service's own rate limit or an outage is
+    // given back, exactly as these were never counted before.
+    if (failure !== 'invalid-credentials') authThrottle.release(reservation);
   }
+  if (failure) return failed(failure, email);
   // Only this address's count is cleared: failures from elsewhere still count toward the account-wide limit.
   authThrottle.clear('signInPerAccountClient', accountFromClient);
   redirect(safeNext(form.get('next')));
