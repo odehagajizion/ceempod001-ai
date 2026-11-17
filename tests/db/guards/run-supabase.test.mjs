@@ -487,13 +487,22 @@ describe('the npm scripts use permitted arguments', () => {
     const scripts = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).scripts;
     const calls = Object.entries(scripts).filter(([, cmd]) => cmd.includes('run-supabase.mjs'));
     expect(calls.map(([n]) => n).sort()).toEqual(
-      ['db:lint', 'db:migration:new', 'db:start', 'db:status', 'db:stop', 'db:test'].sort(),
+      [
+        'db:lint',
+        'db:migration:new',
+        'db:start',
+        'db:status',
+        'db:stop',
+        'db:test',
+        'db:test:evidence',
+      ].sort(),
     );
     for (const [name, cmd] of calls) {
       const args = cmd.split('run-supabase.mjs')[1].trim().split(/\s+/).filter(Boolean);
       const withName = name === 'db:migration:new' ? [...args, 'example_name'] : args;
-      expect(validateArgs(withName, S).ok, `${name} specification`).toBe(true);
-      const r = validateArgs(withName);
+      // Path arguments (db:test, db:test:evidence) are resolved against the repository root, as the wrapper does.
+      expect(validateArgs(withName, { ...S, root: ROOT }).ok, `${name} specification`).toBe(true);
+      const r = validateArgs(withName, { root: ROOT });
       if (name === 'db:migration:new') expect(r.ok, name).toBe(true);
       else
         expect(r.reason, name).toMatch(

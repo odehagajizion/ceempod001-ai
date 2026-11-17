@@ -72,6 +72,8 @@ jobs:
         run: npm run db:lint -- --level warning --fail-on error
       - name: Database tests (pgTAP, deny by default)
         run: npm run db:test
+      - name: B1-C evidence, after state (roles and default privileges with the real migrations)
+        run: npm run db:test:evidence
       - name: Hand the local URLs and public key to the C1 checks (key masked)
         run: npm run db:ci-env
       - run: npx playwright install --with-deps chromium
@@ -86,6 +88,37 @@ jobs:
           path: test-results/c1-real-supabase.json
           if-no-files-found: warn
           retention-days: 30
+      - name: Stop the local stack
+        if: always()
+        run: npm run db:stop
+
+  # B1-C evidence, before state (B1 handoff rev 8, §6.3 steps 1-2, §8 step 5): a stack started WITHOUT the
+  # real migrations and with one scratch probe migration, copied in this runner's workspace only (never
+  # committed), to record the migration role, the object-creating role, the image's own default privileges,
+  # whether `test db` accepts a path, and which files a local start writes to supabase/.temp.
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Workspace only - replace the migrations with the scratch probe migration
+        run: |
+          mv supabase/migrations "$RUNNER_TEMP/held-migrations"
+          mkdir supabase/migrations
+          cp tests/db/fixtures/b1_scratch_role_probe.sql supabase/migrations/20200101000000_b1_scratch_role_probe.sql
+          ls -1 supabase/migrations
+      - name: Start the disposable local Supabase stack (no real migrations)
+        run: npm run db:start
+      - name: Inventory, before state
+        run: npm run db:test:evidence
+      - name: Files a local start wrote to supabase/.temp (names only)
+        if: always()
+        run: ls -1A supabase/.temp 2>/dev/null || echo "(no supabase/.temp)"
       - name: Stop the local stack
         if: always()
         run: npm run db:stop

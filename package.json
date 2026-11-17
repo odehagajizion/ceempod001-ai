@@ -26,7 +26,8 @@
     "db:stop": "node scripts/db/run-supabase.mjs stop",
     "db:status": "node scripts/db/run-supabase.mjs status",
     "db:lint": "node scripts/db/run-supabase.mjs db lint",
-    "db:test": "node scripts/db/run-supabase.mjs test db",
+    "db:test": "node scripts/db/run-supabase.mjs test db supabase/tests/database",
+    "db:test:evidence": "node scripts/db/run-supabase.mjs test db supabase/tests/evidence",
     "db:ci-env": "node scripts/db/ci-local-env.mjs",
     "test:c1-real": "node tests/c1-real-supabase.mjs",
     "db:migration:new": "node scripts/db/run-supabase.mjs migration new"
