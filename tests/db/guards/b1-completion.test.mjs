@@ -4,13 +4,18 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { COMMANDS, prepareRun, validateArgs } from '../../../scripts/db/cli-policy.mjs';
+import {
+  COMMANDS,
+  RESET_CONFIRMATION,
+  prepareRun,
+  validateArgs,
+} from '../../../scripts/db/cli-policy.mjs';
 import {
   RUNNER_ENGINE_SOCKET,
   runnerEngineVerification,
 } from '../../../scripts/db/engine-context.mjs';
 import { lintSummary, tapSummary } from '../../../scripts/db/output-safety.mjs';
-import { publicKeyFrom } from '../../../scripts/db/ci-local-env.mjs';
+import { publicKeyFrom } from '../../../scripts/db/export-local-env.mjs';
 import { ROOT } from '../../../scripts/db/local-config.mjs';
 
 const emptyHome = () => mkdtempSync(join(tmpdir(), 'ceempod-b1-home-'));
@@ -99,16 +104,17 @@ describe('engine commands stay refused unless verified', () => {
   test('the static active flags are unchanged: only "migration new" is active everywhere', () => {
     expect(Object.keys(COMMANDS).filter((c) => COMMANDS[c].active)).toEqual(['migration new']);
   });
-  test('runner-capable commands are exactly start, stop, status, db lint and test db', () => {
+  test('runner-capable commands are exactly start, stop, status, db lint, db reset, test db and gen types', () => {
     expect(Object.keys(COMMANDS).filter((c) => COMMANDS[c].runnerEngine)).toEqual([
       'start',
       'stop',
       'status',
       'db lint',
+      'db reset',
       'test db',
+      'gen types',
     ]);
-    expect(COMMANDS['db reset'].runnerEngine).toBeUndefined();
-    expect(COMMANDS['gen types'].runnerEngine).toBeUndefined();
+    expect(Object.keys(COMMANDS).filter((c) => COMMANDS[c].active)).toEqual(['migration new']);
   });
   test('without verification, start and test db are refused and the reason says why', () => {
     for (const args of [['start'], ['test', 'db']]) {
@@ -133,9 +139,23 @@ describe('engine commands stay refused unless verified', () => {
     expect(r.ok).toBe(true);
     expect(r.childEnv.DOCKER_HOST).toBe(`unix://${RUNNER_ENGINE_SOCKET}`);
   });
-  test('verification never enables db reset or gen types, nor remote flags', () => {
-    expect(validateArgs(['db', 'reset'], { root: ROOT, engineVerified: true }).ok).toBe(false);
-    expect(validateArgs(['gen', 'types'], { root: ROOT, engineVerified: true }).ok).toBe(false);
+  test('db reset and gen types need verification; remote flags stay refused even when verified', () => {
+    expect(validateArgs(['db', 'reset'], { root: ROOT }).ok).toBe(false);
+    expect(validateArgs(['gen', 'types'], { root: ROOT }).ok).toBe(false);
+    expect(validateArgs(['db', 'reset'], { root: ROOT, engineVerified: true }).ok).toBe(true);
+    expect(
+      validateArgs(['gen', 'types', '--lang', 'typescript', '--schema', 'public'], {
+        root: ROOT,
+        engineVerified: true,
+      }).ok,
+    ).toBe(true);
+    expect(validateArgs(['db', 'reset', '--linked'], { root: ROOT, engineVerified: true }).ok).toBe(
+      false,
+    );
+    expect(
+      validateArgs(['gen', 'types', '--schema', 'private'], { root: ROOT, engineVerified: true })
+        .ok,
+    ).toBe(false);
     expect(
       validateArgs(['start', '--project-ref', 'x'], { root: ROOT, engineVerified: true }).ok,
     ).toBe(false);
@@ -143,6 +163,24 @@ describe('engine commands stay refused unless verified', () => {
       validateArgs(['db', 'lint', '--db-url', 'postgres://x'], { root: ROOT, engineVerified: true })
         .ok,
     ).toBe(false);
+  });
+  test('db reset on a verified runner is refused without the confirmation safeguard', () => {
+    const base = { PATH: process.env.PATH, HOME: emptyHome() };
+    const run = (env) =>
+      prepareRun({
+        args: ['db', 'reset'],
+        env,
+        root: ROOT,
+        runVersion: false,
+        runnerCheck: () => ({ ok: true }),
+      });
+    const refused = run(base);
+    expect(refused.ok).toBe(false);
+    expect(refused.reason).toMatch(new RegExp(RESET_CONFIRMATION.name));
+    const wrong = run({ ...base, [RESET_CONFIRMATION.name]: 'yes' });
+    expect(wrong.ok).toBe(false);
+    const confirmed = run({ ...base, [RESET_CONFIRMATION.name]: RESET_CONFIRMATION.value });
+    expect(confirmed.reason ?? '').not.toMatch(new RegExp(RESET_CONFIRMATION.name));
   });
   test('a verified runner still cannot run engine commands with a hosted link file or refused variables', () => {
     const r = prepareRun({

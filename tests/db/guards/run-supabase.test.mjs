@@ -493,6 +493,7 @@ describe('the npm scripts use permitted arguments', () => {
         'db:start',
         'db:status',
         'db:stop',
+        'db:reset:cli',
         'db:test:run1',
         'db:test:post-run',
         'db:test:evidence',

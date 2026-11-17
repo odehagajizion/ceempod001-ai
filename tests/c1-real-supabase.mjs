@@ -2,7 +2,7 @@
 // DISPOSABLE local Supabase stack that CI starts on a GitHub-hosted runner (B1 completion). Never a hosted
 // project: it refuses any auth or mail URL that is not on 127.0.0.1.
 //
-// Inputs (set by scripts/db/ci-local-env.mjs): C1_LOCAL_AUTH_URL, C1_LOCAL_MAIL_URL, C1_LOCAL_AUTH_KEY (the
+// Inputs (set by scripts/db/export-local-env.mjs): C1_LOCAL_AUTH_URL, C1_LOCAL_MAIL_URL, C1_LOCAL_AUTH_KEY (the
 // public key only). The app is started from the production build (`next build` first) on 127.0.0.1:3000,
 // which matches site_url in supabase/config.toml.
 //

@@ -43,11 +43,13 @@ select ok(not has_table_privilege('service_role', 'public.b1_probe', 'SELECT'), 
 select ok(not has_function_privilege('anon', 'public.b1_probe_fn()', 'EXECUTE'), 'D-3: a new function is not executable by anon');
 select ok(not has_function_privilege('authenticated', 'public.b1_probe_fn()', 'EXECUTE'), 'D-3: a new function is not executable by authenticated');
 
--- Seed: only the disposable example.test identities exist.
+-- Fixture accounts (scripts/db/seed-test-users.mjs, run before db:test): the ten synthetic example.test
+-- identities exist with their fixed ids, and no other account does.
 select is(
-  (select count(*)::int from auth.users where email in ('seed-member-a@example.test', 'seed-member-b@example.test')),
-  2,
-  'the two seeded test identities exist'
+  (select count(*)::int from auth.users
+   where id::text like 'b1000000-0000-4000-8000-0000000000__' and email like '%@example.test'),
+  10,
+  'the ten local fixture accounts exist, with fixed ids'
 );
 
 -- As an anonymous visitor.
@@ -58,7 +60,7 @@ select throws_ok('select * from audit.b1_probe', '42501', null, 'anon cannot rea
 select is((select count(*)::int from public.b1_rls_probe), 0, 'anon reads no rows from an RLS table without a policy');
 reset role;
 
--- As a signed-in member with no permission granted (a seeded identity).
+-- As a signed-in member with no permission granted (fixture account amara.member@example.test).
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"b1000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 select throws_ok('select * from public.b1_probe', '42501', null, 'a signed-in member cannot read a public table without grants');

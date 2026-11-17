@@ -7,6 +7,8 @@ import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { LINK_STATE_FILE } from './hosted-patterns.mjs';
+import { checkLinkState, describeFailures } from './link-state.mjs';
+import { homedir } from 'node:os';
 import {
   LOCAL_ENGINE_ENDPOINT,
   RUNNER_ENGINE_SOCKET,
@@ -99,11 +101,15 @@ export const COMMANDS = Object.freeze({
   },
   // Decision 4: pre-defined, NOT active. They stay unavailable until Docker and the database
   // prerequisites are verified, and activation is a reviewed code change.
+  // B1-C: enabled only on a verified GitHub-hosted runner, and only with the confirmation safeguard
+  // (RESET_CONFIRMATION, checked in prepareRun). It rebuilds the LOCAL database from migrations and seed.
   'db reset': {
     active: false,
     requiresEngine: true,
+    runnerEngine: true,
+    inactiveReason: ENGINE_DISABLED,
     destructive: true,
-    note: 'Destroys local database data. When activated it must also require a separate, verified confirmation safeguard.',
+    note: 'Destroys local database data; needs the confirmation safeguard (RESET_CONFIRMATION).',
     flags: {},
     positionals: [0, 0],
   },
@@ -117,9 +123,12 @@ export const COMMANDS = Object.freeze({
     positionals: [0, 50],
     positional: (v, ctx) => insideTestsFolder(v, ctx.root),
   },
+  // B1-C (D-6): enabled only on a verified runner, through scripts/db/gen-types.mjs (types written to a file).
   'gen types': {
     active: false,
     requiresEngine: true,
+    runnerEngine: true,
+    inactiveReason: ENGINE_DISABLED,
     flags: {
       lang: { aliases: [], value: oneOf('typescript') },
       schema: { aliases: ['-s'], value: oneOf('public') },
@@ -501,12 +510,19 @@ export function enginePreflight(command, env, { platform = process.platform } = 
 /**
  * Full pre-flight for one invocation. Returns { ok, reason?, bin?, childEnv? }. Never includes env values.
  */
+/** The confirmation a destructive command (db reset) needs in its environment. Not a secret. */
+export const RESET_CONFIRMATION = Object.freeze({
+  name: 'CEEMPOD_CONFIRM_LOCAL_RESET',
+  value: 'reset-local-database',
+});
+
 export function prepareRun({
   args,
   env,
   root,
   runVersion = true,
   runnerCheck = runnerEngineVerification,
+  home = homedir(),
 }) {
   // Which command is it? (Syntax only; whether it may run is decided below.)
   const shape = validateArgs(args, { root, includeInactive: true });
@@ -521,17 +537,26 @@ export function prepareRun({
           ? `${v.reason}. Not enabled here: ${runner.reason}`
           : v.reason,
     };
+  // B1-C: a destructive command needs an explicit confirmation in the environment, every time.
+  if (spec && spec.destructive && env[RESET_CONFIRMATION.name] !== RESET_CONFIRMATION.value)
+    return {
+      ok: false,
+      reason: `refusing: "${shape.command}" destroys local database data; set ${RESET_CONFIRMATION.name}=${RESET_CONFIRMATION.value} for this one command to confirm`,
+    };
   const bad = dangerousEnvNames(env);
   if (bad.length)
     return {
       ok: false,
       reason: `refusing: environment variables that could redirect or authenticate the CLI are set: ${bad.map((b) => `${b.name} (${b.why})`).join(', ')}. Unset them and retry.`,
     };
+  // Linked-project and hosted-credential preflight, L1 to L4 (link-state.mjs). Names only, never values.
   if (linkStatePresent(root))
     return {
       ok: false,
       reason: 'refusing: a hosted project link file exists (supabase/.temp/project-ref)',
     };
+  const link = checkLinkState({ root, env, home });
+  if (!link.ok) return { ok: false, reason: `refusing: link-state: ${describeFailures(link)}` };
   // Finding F-2: engine commands are refused while any configuration could select a remote or unverified
   // engine. (They are also inactive; this gate stays in place for when they are re-enabled.)
   // On a verified runner, runnerEngineVerification has already applied every one of these findings (with
