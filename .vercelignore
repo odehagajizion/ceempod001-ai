@@ -1,0 +1,8 @@
+# Files Vercel does not upload. The site is the static page in ceempod-landing/ (index.html, css/,
+# assets/); these are local-development and repository files that should not be served publicly.
+/.claude
+/README.md
+/ceempod-landing/server.mjs
+/ceempod-landing/package.json
+/ceempod-landing/README.md
+/ceempod-landing/.gitignore
