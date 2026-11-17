@@ -223,10 +223,14 @@ These are **script-level safeguards, not a technical prevention mechanism** agai
   - `--omit=dev` (what the app ships): **0 vulnerabilities**.
   - Full audit, including dev dependencies: **7 moderate, 0 high, 0 critical.** All seven trace to one advisory, GHSA-g3hv-75wg-m249: a `minimatch` denial of service through glob-pattern amplification.
   - It is reached transitively through the `typescript-eslint` lint toolchain (6 `@typescript-eslint/*` packages plus `minimatch`). That code runs only at lint time on developer and CI machines and is not shipped.
-  - npm reports a non-major fix. **It is not applied in B1-C**: a lockfile change needs its own review.
+  - **Fixed on 17 November 2026** with `npm audit fix`, at the product owner's request. Only `package-lock.json` changed:
+    - `typescript-eslint` and the `@typescript-eslint/*` packages went from 8.72.1 to 8.73.0;
+    - their nested `minimatch` went from 10.2.6 to 11.0.9;
+    - there were two patch bumps;
+    - `package.json` is unchanged.
+  - After the fix, the full `npm audit` found **0 vulnerabilities**. Typecheck, lint, format, unit, rules, guards, `db:guard` and the build all pass locally.
 
 ### 7.6 Still open after B1-C
 - **Branch protection** requiring `static` and `database` on `main`: a GitHub setting for the product owner (D-7).
-- **Dev-dependency advisory** GHSA-g3hv-75wg-m249 (7 moderate, lint toolchain only): a reviewed `npm audit fix` is pending.
 - **Studio SQL editor role:** not verified.
 - **API-path RLS tests on real tables:** start with the first product table (B2). This is a known B1 limit.
