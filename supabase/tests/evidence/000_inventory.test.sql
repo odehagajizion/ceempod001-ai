@@ -64,7 +64,7 @@ select diag(format('relation: %s.%s kind=%s owner=%s rls=%s grants_to_public_ano
   n.nspname, c.relname, c.relkind, pg_get_userbyid(c.relowner), c.relrowsecurity,
   coalesce((select string_agg(distinct (case when x.grantee = 0 then 'PUBLIC' else pg_get_userbyid(x.grantee) end) || ':' || x.privilege_type, ',')
             from aclexplode(coalesce(c.relacl, acldefault(case when c.relkind = 'S' then 's' else 'r' end, c.relowner))) x
-            where x.grantee = 0 or x.grantee in ('anon'::regrole, 'authenticated'::regrole)), 'none')))
+            where x.grantee = 0 or pg_get_userbyid(x.grantee) in ('anon', 'authenticated')), 'none')))
 from pg_class c join pg_namespace n on n.oid = c.relnamespace
 where n.nspname in ('public', 'private', 'audit') and c.relkind in ('r', 'p', 'v', 'm', 'S') order by 1;
 
