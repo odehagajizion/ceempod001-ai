@@ -131,3 +131,102 @@
   - GAP-13 (who grants and revokes roles);
   - GAP-17 (who reads the full audit trail).
 - **Hosted pilot project still to verify:** V12 and V13 (real limits and their per-IP keying), V14 (visitor IP forwarding), and GAP-26 email (custom SMTP).
+
+## 7. B1-C: conformance to the B1 database tooling handoff rev 8 (17 November 2026)
+Approved by the product owner on 17 November 2026 (build-control decision R-01: B1R8 recommendations for D-2 and D-4 to D-12, full D-3, B1-C before B2). Branch `phase-2/b1-completion-ci` (PR #3).
+
+All database evidence below comes from **GitHub Actions** on disposable local stacks. **No local database evidence exists**: Docker is not installed on the development machine (approved environment decision). The local section lists only what ran without a database.
+
+### 7.1 CI evidence
+| Run | Commit | Jobs | Result |
+|---|---|---|---|
+| 44088795342 | `fd45e2a` | checks, database, evidence | all success: pgTAP run 1 **8 files, 116 tests, PASS**; run 2 **12 tests, PASS**; inventories recorded |
+| 44092241449 | `543c5ce` | static, database, browser, controls | all success (details below) |
+
+**Run 44092241449, `database` job:**
+- `db:link-state`: "L1-L4 clean";
+- `db:export-env`: local API and mail catcher on `127.0.0.1`; publishable and service keys masked;
+- `db:reset` with the confirmation, then `db:seed`: "10 local fixture accounts ready";
+- `db:test`: link-state clean; run 1 **8 files, 116 tests, PASS**; run 2 **12 tests, PASS**; Vitest `tests/db/api` **7 tests passed** (V1 and V2 for the anonymous client and for a real session of `amara.member@example.test`; V7 informational: each probe name answered HTTP 404, **not evidence**);
+- `db:types`: wrote the types, and the drift check matched (the committed file `lib/supabase/database.types.ts` is that run's output, an empty `public` surface).
+
+**Run 44092241449, `controls` job** (negative evidence; control fixtures copied into the runner's workspace in place of the migrations, never committed as migrations):
+- **T9 positive control.** Without the D-3 changes, T9 **failed 14 of 44** assertions, each on a real image default:
+  - 1(a): no global function row, so PUBLIC keeps EXECUTE;
+  - 1(c): schema-specific grants in `public` on tables and on sequences;
+  - 1(d): the probe function is executable by PUBLIC;
+  - 2(a)/2(b): the new table, sequence and function in `public`, and the new function in `private` and in `audit`.
+- **Per schema:** in `private` and `audit` the image ships **no schema-specific entry** for tables or sequences, so there was nothing for the control to fail on there. That is recorded, and **no control is claimed** for those combinations.
+- **Run-2 mutation check:** with `public._rls_probe` deliberately left in place, run 2 **failed exactly that assertion** (1 of 12). So the cleanup check can fail.
+
+### 7.2 Roles and default privileges (§6.3 steps 1, 2 and 6)
+| Role | Verified as | Evidence |
+|---|---|---|
+| Migration role | `postgres` (current_user and session_user) | scratch probe migration, evidence job |
+| Object-creating role | `postgres` (owner of the probe table, sequence and function) | same |
+| Test-runner role | `postgres`; can SET ROLE `postgres` = t, `supabase_admin` = f | inventory, every run |
+| Extension-installation role | `supabase_admin` (pgtap, pgcrypto, uuid-ossp, pg_stat_statements, supabase_vault) | inventory |
+| Studio SQL editor role | **not verified** (Studio is not used; no hosted access) | open limitation |
+
+**Default ACL before** (stack without the real migrations): 27 rows, **0 global**. For `postgres` in `public`:
+- tables: `anon`/`authenticated` MAINTAIN, REFERENCES, TRIGGER, TRUNCATE;
+- sequences: `anon`/`authenticated` UPDATE;
+- `service_role` entries on both;
+- the built-in default gives PUBLIC EXECUTE on new functions.
+
+**Default ACL after:** one global row (functions: the owner only, PUBLIC removed). There is no `anon`, `authenticated` or PUBLIC entry at the global level, or in `public`, `private` or `audit`.
+
+**Memberships:** `anon` and `authenticated` are members of no role. `authenticator` and `postgres` are members of `anon`, `authenticated` and `service_role`.
+
+**Changes, per level:**
+- **3a (existing functions):** the after-migration inventory found no product function in `public`, `private` or `audit`. Nothing to revoke.
+- **3b-1:** `20261110160000` (global function revoke for PUBLIC).
+- **3b-2:** no other global entry for `postgres`. Nothing more to change. **The global allow-list is empty.**
+- **3c-1 (`public`):** `20261117120000` revokes ALL on tables, sequences and functions from `anon`, `authenticated` and PUBLIC, as three statements.
+- **3c-2 and 3c-3 (`private`, `audit`):** no image entry. The statements in `20261110120000` and `20261117120000` (sequences) are defence in depth. **The schema-specific allow-list is empty.**
+- **`service_role` entries are kept,** preserved outside B1 scope (B3 completes `audit`).
+- **Other owners:** `supabase_admin` default entries are not changed by B1. T9 lists any that reach PUBLIC, `anon` or `authenticated` in the managed schemas (1(e)), and none did.
+
+**T9 coverage matrix:** role `postgres` × {`public`, `private`, `audit`} × {table, sequence, function}: **all 9 tested**.
+
+### 7.3 Tests now in place
+- **pgTAP run 1** (`supabase/tests/database`):
+  - 010 T7, T4;
+  - 020 T1, T2 (ACL and effective);
+  - 021 T8 unit cases and real check;
+  - 025 T5, T6;
+  - 030 T3 a–i, including the positive control (i);
+  - 031 T8 self-test;
+  - 040 T9;
+  - 050 the earlier deny-by-default acceptance file.
+- **Run 2** (`supabase/tests/post-run/900`): mechanism **M1**, a separate CLI invocation started after run 1 returned. Every probe is absent. This is T3 step j.
+- **Vitest** `tests/db/api`: V1, V2, V7 (informational).
+- **Guards** (no database): V3 service-key containment, V6 export script, V8 link-state L1–L4 (L4 fails, D-12), plus the earlier V4, V5 and wrapper tests.
+  - Local result (Windows, no database): **11 files, 584 tests passed**.
+  - The `static` job runs the same tests in CI.
+
+### 7.4 Scripts and safeguards added
+- **`link-state.mjs`** (L1–L4):
+  - L1's deny-list holds the link files only (CI shows a local start writes only `cli-latest`);
+  - L4 cannot see an OS keyring login.
+- **`db:reset`** runs only on the verified runner, and only with `CEEMPOD_CONFIRM_LOCAL_RESET=reset-local-database` set each time.
+- **`seed-test-users.mjs`** creates the fixture accounts through the local Auth admin API. `seed.sql` no longer writes `auth.users`.
+- **`export-local-env.mjs`** (replaces `ci-local-env.mjs`). D-4 mapping: `API_URL`→`CEEMPOD_LOCAL_API_URL`; the publishable key→`CEEMPOD_LOCAL_PUBLISHABLE_KEY`; the secret key→`CEEMPOD_LOCAL_SERVICE_ROLE_KEY`. The `C1_LOCAL_*` names are kept for the C1 checklist. Every status URL must be local, and both keys are masked.
+- **`db:types` and `db:types:check`** (D-6).
+- **CI jobs** `static`, `database`, `browser` and `controls` (D-7), on Node 22.
+
+These are **script-level safeguards, not a technical prevention mechanism** against someone running the CLI by hand.
+
+### 7.5 Local evidence (no database)
+- typecheck, lint, `format:check`, `test:unit`, `test:rules`, `test:guards` (584 tests) and `db:guard`: all pass on Windows.
+- **`npm audit` (AC-9, 17 November 2026):**
+  - `--omit=dev` (what the app ships): **0 vulnerabilities**.
+  - Full audit, including dev dependencies: **7 moderate, 0 high, 0 critical.** All seven trace to one advisory, GHSA-g3hv-75wg-m249: a `minimatch` denial of service through glob-pattern amplification.
+  - It is reached transitively through the `typescript-eslint` lint toolchain (6 `@typescript-eslint/*` packages plus `minimatch`). That code runs only at lint time on developer and CI machines and is not shipped.
+  - npm reports a non-major fix. **It is not applied in B1-C**: a lockfile change needs its own review.
+
+### 7.6 Still open after B1-C
+- **Branch protection** requiring `static` and `database` on `main`: a GitHub setting for the product owner (D-7).
+- **Dev-dependency advisory** GHSA-g3hv-75wg-m249 (7 moderate, lint toolchain only): a reviewed `npm audit fix` is pending.
+- **Studio SQL editor role:** not verified.
+- **API-path RLS tests on real tables:** start with the first product table (B2). This is a known B1 limit.

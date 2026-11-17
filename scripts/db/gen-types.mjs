@@ -1,6 +1,6 @@
 // Generated database types (B1 handoff rev 8; decision D-6: commit the types, with a drift check).
 //
-//   node scripts/db/gen-types.mjs           write lib/database.types.ts from the local stack
+//   node scripts/db/gen-types.mjs           write lib/supabase/database.types.ts from the local stack
 //   node scripts/db/gen-types.mjs --check   fail if the committed file differs from the local stack
 //
 // Runs `gen types --lang typescript --schema public` through prepareRun (cli-policy.mjs): the link-state
@@ -15,7 +15,7 @@ import { ROOT } from './local-config.mjs';
 import { prepareRun } from './cli-policy.mjs';
 import { createBoundedCollector } from './output-safety.mjs';
 
-export const TYPES_FILE = join('lib', 'database.types.ts');
+export const TYPES_FILE = join('lib', 'supabase', 'database.types.ts');
 export const GEN_ARGS = Object.freeze([
   'gen',
   'types',

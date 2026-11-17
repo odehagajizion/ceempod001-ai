@@ -84,15 +84,8 @@ jobs:
         run: npm run db:test
       - name: B1-C evidence, after state (roles and default privileges with the real migrations)
         run: npm run db:test:evidence
-      - name: Generate the database types (first run; committed after review, then drift-checked)
-        run: npm run db:types
-      - name: Keep the generated types
-        uses: actions/upload-artifact@v4
-        with:
-          name: database-types
-          path: lib/database.types.ts
-          retention-days: 7
-      - run: npm run db:types:check
+      - name: Generated database types match the local database (D-6 drift check)
+        run: npm run db:types:check
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - name: C1 real-Supabase checklist (V1-V16)
