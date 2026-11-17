@@ -1,0 +1,56 @@
+-- B1 T5 and T6 (B1 handoff rev 8 §6.4). One transaction, rolled back; it changes nothing.
+-- T5: every SECURITY DEFINER function in public, private and audit has an empty, fixed search_path.
+-- T6: no function there (extension-owned ones excluded and listed) is executable by PUBLIC (ACL read,
+--     grantee 0, with the acldefault fallback), anon or authenticated (ACL read and effective checks).
+--     The allow-list is empty at B1.
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(4);
+
+create temp table allow_list (signature text, grantee text) on commit drop;  -- empty at B1
+
+select diag(format('T6: extension-owned function excluded: %s.%s(%s) (extension %s)', n.nspname, p.proname,
+  pg_get_function_identity_arguments(p.oid), e.extname))
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+join pg_depend d on d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e'
+join pg_extension e on e.oid = d.refobjid
+where n.nspname in ('public', 'private', 'audit') order by 1;
+
+select is(
+  (select coalesce(string_agg(format('%s.%s', n.nspname, p.proname), ', '), '')
+   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname in ('public', 'private', 'audit') and p.prosecdef
+     and not ('search_path=""' = any (coalesce(p.proconfig, '{}')))),
+  '', 'T5: every SECURITY DEFINER function in public, private and audit sets search_path to empty');
+
+create temp table product_functions on commit drop as
+  select p.oid, format('%s.%s(%s)', n.nspname, p.proname, pg_get_function_identity_arguments(p.oid)) as signature,
+         coalesce(p.proacl, acldefault('f', p.proowner)) as acl
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname in ('public', 'private', 'audit')
+    and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e');
+select diag(format('T6: product functions checked: %s', count(*))) from product_functions;
+
+select is(
+  (select coalesce(string_agg(format('ACL %s PUBLIC:EXECUTE', f.signature), ', '), '')
+   from product_functions f cross join lateral aclexplode(f.acl) a
+   where a.grantee = 0 and a.privilege_type = 'EXECUTE'
+     and not exists (select 1 from allow_list l where l.signature = f.signature and l.grantee = 'PUBLIC')),
+  '', 'T6 (ACL read): no function in public, private or audit is executable by PUBLIC');
+
+select is(
+  (select coalesce(string_agg(format('ACL %s %s:EXECUTE', f.signature, pg_get_userbyid(a.grantee)), ', '), '')
+   from product_functions f cross join lateral aclexplode(f.acl) a
+   where a.privilege_type = 'EXECUTE' and pg_get_userbyid(a.grantee) in ('anon', 'authenticated')
+     and not exists (select 1 from allow_list l where l.signature = f.signature and l.grantee = pg_get_userbyid(a.grantee))),
+  '', 'T6 (ACL read): no function in public, private or audit names anon or authenticated for EXECUTE');
+
+select is(
+  (select coalesce(string_agg(format('effective %s %s:EXECUTE', f.signature, r.role), ', '), '')
+   from product_functions f cross join (values ('anon'), ('authenticated')) r(role)
+   where has_function_privilege(r.role, f.oid, 'EXECUTE')
+     and not exists (select 1 from allow_list l where l.signature = f.signature and l.grantee = r.role)),
+  '', 'T6 (effective): anon and authenticated cannot execute any function in public, private or audit');
+
+select * from finish();
+rollback;
