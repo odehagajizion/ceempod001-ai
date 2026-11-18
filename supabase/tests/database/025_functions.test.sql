@@ -2,12 +2,17 @@
 -- T5: every SECURITY DEFINER function in public, private, audit and authz (B2) has an empty, fixed search_path.
 -- T6: no function there (extension-owned ones excluded and listed) is executable by PUBLIC (ACL read,
 --     grantee 0, with the acldefault fallback), anon or authenticated (ACL read and effective checks).
---     The allow-list is empty at B1.
+--     The allow-list names each function signed-in members may call (B3: the audited role functions,
+--     which check the caller themselves). It never names anon or PUBLIC; every entry needs product-owner review.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(4);
+select plan(5);
 
-create temp table allow_list (signature text, grantee text) on commit drop;  -- empty at B1
+create temp table allow_list (signature text, grantee text) on commit drop;
+insert into allow_list values
+  ('public.grant_role(p_member uuid, p_role text, p_reason text)', 'authenticated'),
+  ('public.revoke_role(p_assignment uuid, p_reason text)', 'authenticated');
+select diag(format('T6 allow-list: %s %s:EXECUTE', signature, grantee)) from allow_list order by 1;
 
 select diag(format('T6: extension-owned function excluded: %s.%s(%s) (extension %s)', n.nspname, p.proname,
   pg_get_function_identity_arguments(p.oid), e.extname))
@@ -51,6 +56,9 @@ select is(
    where has_function_privilege(r.role, f.oid, 'EXECUTE')
      and not exists (select 1 from allow_list l where l.signature = f.signature and l.grantee = r.role)),
   '', 'T6 (effective): anon and authenticated cannot execute any function in public, private or audit');
+
+select is((select coalesce(string_agg(signature || ' ' || grantee, ', '), '') from allow_list where grantee <> 'authenticated'),
+  '', 'T6: the allow-list never names anon or PUBLIC');
 
 select * from finish();
 rollback;

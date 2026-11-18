@@ -1,6 +1,7 @@
 // V1, V2 and V7 (B1 handoff rev 8 §6.4 Layer 2), against the disposable local stack, after db:reset and
 // pgTAP runs 1 and 2. They confirm the exposed API surface:
-//   - anonymous: nothing described; signed in: exactly the B2 identity tables (SELECT, RLS-limited);
+//   - anonymous: nothing described; signed in: exactly the B2 identity tables (SELECT, RLS-limited), the
+//     B3 access-log view and the two audited role functions (which check the caller themselves);
 //   - private, audit and authz are refused as not exposed;
 //   - they do NOT prove privilege isolation of private and audit (T4 does), nor RLS (T3 does);
 //   - V7 is informational, not evidence: it never fails, and is never cited as proof of rollback.
@@ -24,7 +25,15 @@ async function schemaRefusal(schema, headers) {
 }
 
 /** What each client may see described: nothing for anonymous, the B2 tables (read only) when signed in. */
-const B2_TABLES = ['/declared_links', '/members', '/profiles', '/role_assignments'];
+const B2_TABLES = [
+  '/access_log_entries',
+  '/declared_links',
+  '/members',
+  '/profiles',
+  '/role_assignments',
+  '/rpc/grant_role',
+  '/rpc/revoke_role',
+];
 const clients = [
   ['V1 anonymous client', async () => ({}), []],
   [
@@ -36,7 +45,7 @@ const clients = [
 
 for (const [name, headersFor, described] of clients) {
   describe(name, () => {
-    test(`the exposed schema describes exactly [${described.join(', ')}] and no functions`, async () => {
+    test(`the exposed schema describes exactly [${described.join(', ')}] `, async () => {
       const r = await describedPaths(await headersFor());
       if (r.refused)
         console.log(`${name}: schema description refused (HTTP ${r.refused}); nothing described`);

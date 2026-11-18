@@ -7,7 +7,7 @@ import { API, PUBLISHABLE, fixtureSession } from './setup.mjs';
 
 const AMARA = 'b1000000-0000-4000-8000-000000000001';
 const TUNDE = 'b1000000-0000-4000-8000-000000000002';
-const TABLES = ['members', 'profiles', 'role_assignments', 'declared_links'];
+const TABLES = ['members', 'profiles', 'role_assignments', 'declared_links', 'access_log_entries'];
 
 const rest = (path, token, init = {}) =>
   fetch(`${API}/rest/v1/${path}`, {
@@ -61,6 +61,23 @@ describe('B2 identity through the API', () => {
     expect([401, 403]).toContain(change.status);
     const remove = await rest(`members?id=eq.${AMARA}`, token, { method: 'DELETE' });
     expect([401, 403]).toContain(remove.status);
+  });
+
+  test('B3: a member reads their own access log (empty for a new account), and cannot grant roles', async () => {
+    const token = await fixtureSession('amara.member@example.test');
+    const log = await rest('access_log_entries?select=id,actor', token);
+    expect(log.status).toBe(200);
+    expect(await log.json()).toEqual([]);
+    const grant = await rest('rpc/grant_role', token, {
+      method: 'POST',
+      body: JSON.stringify({
+        p_member: TUNDE,
+        p_role: 'reviewer',
+        p_reason: 'a member trying to grant',
+      }),
+    });
+    expect([401, 403]).toContain(grant.status);
+    expect((await grant.json()).code).toBe('42501');
   });
 
   test('anonymous visitors cannot read any identity table', async () => {
