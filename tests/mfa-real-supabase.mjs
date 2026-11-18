@@ -30,12 +30,27 @@ function record(id, title, ok, evidence) {
   results.push({ id, title, status: ok ? 'pass' : 'fail', evidence });
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${id} ${title}${evidence ? `  ${evidence}` : ''}`);
 }
-async function check(id, title, fn) {
+/** The step a check has reached, reported if it fails. */
+let stage = '';
+/** Where a page is, for failure evidence: path, whether a query is present, first alert and heading. */
+async function whereIs(page) {
+  if (!page) return '';
+  try {
+    const u = new URL(page.url());
+    const alert = (await page.locator('[role="alert"]').first().textContent({ timeout: 1000 }).catch(() => null)) ?? '-';
+    const h1 = (await page.locator('h1').first().textContent({ timeout: 1000 }).catch(() => null)) ?? '-';
+    return ` | stage: ${stage}; page at ${u.pathname}${u.search ? ' (query present)' : ''}; alert: ${alert.trim().slice(0, 120)}; h1: ${h1.trim().slice(0, 80)}`;
+  } catch {
+    return ` | stage: ${stage}`;
+  }
+}
+async function check(id, title, fn, page) {
+  stage = 'start';
   try {
     const [ok, evidence] = await fn();
-    record(id, title, ok, evidence);
+    record(id, title, ok, ok ? evidence : evidence + (await whereIs(page)));
   } catch (e) {
-    record(id, title, false, `step could not complete: ${String(e && e.message).split('\n')[0]}`);
+    record(id, title, false, `step could not complete: ${String(e && e.message).split('\n')[0]}` + (await whereIs(page)));
   }
 }
 
@@ -134,17 +149,21 @@ try {
   const fresh = await browser.newContext();
   const page = await fresh.newPage();
   await check('M-B3', 'aal1 Guild holder: /guild -> /auth/mfa; wrong code refused; right code (keyboard) -> /guild at aal2', async () => {
+    stage = 'sign in';
     await signIn(page);
     const aal1 = await aalIn(fresh);
+    stage = 'open /guild';
     await page.goto(SITE + '/guild', { waitUntil: 'networkidle' });
     const redirected = path(page) === '/auth/mfa' && new URL(page.url()).searchParams.get('next') === '/guild';
     const axe = await axeSerious(page);
+    stage = 'wrong code';
     await nextStep();
     const good = totp(secret);
     await page.fill('#step-up-code', good === '000000' ? '111111' : '000000');
     await page.click('button:has-text("Continue")');
     await page.waitForSelector('[role="alert"]', { timeout: 20000 });
     const refused = ((await page.textContent('[role="alert"]')) ?? '').includes('That code didn’t work');
+    stage = 'right code by keyboard';
     await page.fill('#step-up-code', '');
     await page.focus('#step-up-code');
     await page.keyboard.type(totp(secret));
@@ -156,7 +175,9 @@ try {
 
   // M-B4: remove the factor (confirmation dialog); Guild routes then offer no way through.
   await check('M-B4', 'Remove the factor with confirmation; /guild then shows the no-factor step-up page', async () => {
+    stage = 'open security page';
     await page.goto(SITE + '/settings/security', { waitUntil: 'networkidle' });
+    stage = 'open remove dialog';
     await page.click('button:has-text("Remove")');
     const dialogText = (await page.textContent('[role="dialog"]')) ?? '';
     const warnsGuild = dialogText.includes('Your Guild access stops immediately');
