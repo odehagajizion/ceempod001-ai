@@ -100,10 +100,29 @@ isOneToOne: false
                 }
           }
           Views: {
-            [_ in never]: never
+            "access_log_entries": {
+                  Row: {
+                    "action": string,"actor": string | null,"corrects_event_id": string | null,"id": string,"occurred_at": string,"reason": string | null,"target_type": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "action"?: string | null,"actor"?: never,"corrects_event_id"?: string | null,"id"?: string | null,"occurred_at"?: string | null,"reason"?: string | null,"target_type"?: string | null
+                         }
+                        Update: {
+                           "action"?: string | null,"actor"?: never,"corrects_event_id"?: string | null,"id"?: string | null,"occurred_at"?: string | null,"reason"?: string | null,"target_type"?: string | null
+                         }
+                        Relationships: [
+                    
+                  ]
+                }
           }
           Functions: {
-            [_ in never]: never
+            "grant_role":
+{ Args: { "p_member": string,"p_reason": string,"p_role": string }; Returns: string
+                           },
+"revoke_role":
+{ Args: { "p_assignment": string,"p_reason": string }; Returns: undefined
+                           }
           }
           Enums: {
             [_ in never]: never
