@@ -93,6 +93,7 @@ select ok(not pg_temp.has_as('halima', 'aal2', 'guild_lead'), 'T-M6: replacement
 
 -- T-M7: audited revoke and re-grant by another lead; the new assignment binds F3.
 create temp table old_lead as select pg_temp.lead_of('halima') as id;
+grant select on old_lead to authenticated;  -- read by ife's revoke_role call below
 select pg_temp.claims('ife', 'aal2');
 set local role authenticated;
 select lives_ok($$select public.revoke_role((select id from old_lead), 'device lost; role to be granted again')$$,
