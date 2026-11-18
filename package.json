@@ -34,6 +34,7 @@
     "db:test:post-run": "node scripts/db/run-supabase.mjs test db supabase/tests/post-run",
     "db:test:api": "vitest run --project db tests/db/api",
     "db:test:evidence": "node scripts/db/run-supabase.mjs test db supabase/tests/evidence",
+    "db:test:concurrency": "node scripts/db/run-supabase.mjs test db supabase/tests/concurrency",
     "db:export-env": "node scripts/db/export-local-env.mjs",
     "db:types": "node scripts/db/gen-types.mjs",
     "db:types:check": "node scripts/db/gen-types.mjs --check",
