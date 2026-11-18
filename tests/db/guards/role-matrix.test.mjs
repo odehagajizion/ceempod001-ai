@@ -16,14 +16,17 @@ describe('B2 role matrix: data access layer', () => {
   for (const [name, aal, roles] of EXPECTED) {
     test(`${name}@${aal} -> [${roles}]`, () => {
       const p = PERSONAS.find((x) => x.name === name);
-      expect(effectiveRoles(p.active, aal).join(',')).toBe(roles);
+      // Guild personas have a verified TOTP factor (060 sets it up), as the MFA batch requires.
+      expect(effectiveRoles(p.active, aal, true).join(',')).toBe(roles);
     });
   }
   test('revoked, unknown and client-supplied values never count', () => {
-    expect(effectiveRoles(['founder', 'admin', 42, null, 'guild_lead'], 'aal1')).toEqual([]);
-    expect(effectiveRoles(['guild_lead'], 'AAL2')).toEqual([]);
-    expect(effectiveRoles(['guild_lead'], undefined)).toEqual([]);
-    expect(effectiveRoles(['reviewer', 'reviewer'], 'aal1')).toEqual(['reviewer']);
+    expect(effectiveRoles(['founder', 'admin', 42, null, 'guild_lead'], 'aal1', true)).toEqual([]);
+    expect(effectiveRoles(['guild_lead'], 'AAL2', true)).toEqual([]);
+    expect(effectiveRoles(['guild_lead'], undefined, true)).toEqual([]);
+    // MFA batch: aal2 without a verified TOTP factor gives no Guild role; reviewer is unaffected.
+    expect(effectiveRoles(['guild_lead', 'reviewer'], 'aal2', false)).toEqual(['reviewer']);
+    expect(effectiveRoles(['reviewer', 'reviewer'], 'aal1', false)).toEqual(['reviewer']);
   });
 });
 

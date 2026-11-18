@@ -36,6 +36,11 @@ export const PILOT_LIMITS = {
   emailPerAccount: { max: 3, windowMs: 60 * MINUTE },
   /** Sign-up and reset emails requested from one visitor address (room for an onboarding session). */
   emailPerClient: { max: 60, windowMs: 60 * MINUTE },
+  /**
+   * Failed MFA codes for one account (step-up and enrolment, MFA spec v3 §3). Same value as the approved
+   * per-account sign-in limit; the Auth service's own MFA limits still apply behind it.
+   */
+  mfaPerAccount: { max: 10, windowMs: 15 * MINUTE },
 } satisfies Record<string, Limit>;
 
 export type LimitName = keyof typeof PILOT_LIMITS;

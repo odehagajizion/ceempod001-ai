@@ -54,6 +54,16 @@ insert into public.role_assignments (member_id, role)
   select p.id, r from persona p cross join unnest(p.active || p.revoked) r;
 update public.role_assignments ra set revoked_at = now()
   from persona p where ra.member_id = p.id and ra.role = any (p.revoked);
+-- MFA batch (20261121120000): a Guild role also needs a verified TOTP factor bound to the assignment at
+-- grant time. These assignments are inserted directly (test data), so each Guild persona gets a verified TOTP
+-- factor and the binding grant_role would have written. The expectations themselves are unchanged.
+insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
+  select gen_random_uuid(), p.id, 'matrix test ' || p.name, 'totp', 'verified', now(), now()
+  from persona p where p.active && array['guild_reviewer', 'guild_safety_reviewer', 'guild_lead'];
+insert into private.role_assignment_factors (assignment_id, factor_id)
+  select ra.id, f.id from public.role_assignments ra
+  join auth.mfa_factors f on f.user_id = ra.member_id and f.friendly_name like 'matrix test %'
+  where ra.revoked_at is null and ra.role in ('guild_reviewer', 'guild_safety_reviewer', 'guild_lead');
 insert into public.declared_links (member_id, other_member_id, kind) values
   ('b1000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000002', 'test_link'),
   ('b1000000-0000-4000-8000-000000000002', 'b1000000-0000-4000-8000-000000000001', 'test_link');

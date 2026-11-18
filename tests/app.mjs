@@ -81,7 +81,7 @@ await section('account menu', async () => {
   check((await btn.getAttribute('aria-expanded')) === 'false', 'account menu closed by default');
   await btn.click();
   const links = await page.$$eval('header [id] a', (as) => as.filter((a) => a.offsetParent).map((a) => a.textContent.trim()));
-  check((await btn.getAttribute('aria-expanded')) === 'true' && links.join('|') === 'Profile|Settings|Privacy settings|Access log|Notices|Help and support', 'opens with Profile, Settings, Privacy settings, Access log, Notices, Help and support', links.join(', '));
+  check((await btn.getAttribute('aria-expanded')) === 'true' && links.join('|') === 'Profile|Settings|Privacy settings|Security|Access log|Notices|Help and support', 'opens with Profile, Settings, Privacy settings, Security, Access log, Notices, Help and support', links.join(', '));
   await page.keyboard.press('Escape');
   const focusedIsButton = await page.evaluate(() => document.activeElement?.getAttribute('aria-expanded') === 'false');
   check(focusedIsButton, 'Escape closes the menu and returns focus to its button');
@@ -1234,7 +1234,7 @@ await section('ui-1e interface states', async () => {
     await page.click('button:has-text("Account")');
     return page.$$eval('[id] > ul a', (as) => as.map((a) => a.textContent.trim()));
   })();
-  check(menu.join('|') === 'Profile|Settings|Privacy settings|Access log|Notices|Help and support', 'account menu includes Settings and Help', menu.join(', '));
+  check(menu.join('|') === 'Profile|Settings|Privacy settings|Security|Access log|Notices|Help and support', 'account menu includes Settings and Help', menu.join(', '));
   await open(page, url('/design/states'));
   check(!!(await page.$('[aria-busy="true"]')) && !!(await page.$('button:has-text("Try again")')) && (await page.textContent('main')).includes('Your session ended'), 'states preview: loading, error with retry, session ended');
   check(!(await page.textContent('main')).match(/stack|TypeError|at \w+ \(/), 'the error state shows no raw error details');
