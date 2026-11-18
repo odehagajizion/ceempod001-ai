@@ -8,7 +8,7 @@
 // The CLI's output is collected in memory (bounded) and must look like generated TypeScript before it is
 // written or compared; it is never echoed.
 import { spawn } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT } from './local-config.mjs';
@@ -16,6 +16,7 @@ import { prepareRun } from './cli-policy.mjs';
 import { createBoundedCollector } from './output-safety.mjs';
 
 export const TYPES_FILE = join('lib', 'supabase', 'database.types.ts');
+export const DRIFT_FILE = join('test-results', 'database.types.generated.ts');
 export const GEN_ARGS = Object.freeze([
   'gen',
   'types',
@@ -68,10 +69,15 @@ async function main() {
     } catch {
       fail(`${TYPES_FILE} is missing; run npm run db:types and commit it.`);
     }
-    if (committed !== generated)
+    if (committed !== generated) {
+      // Kept for review: CI uploads it as an artifact, so the committed file can be refreshed from real
+      // output (engine commands, and so db:types, run only on the CI runner).
+      mkdirSync(join(ROOT, 'test-results'), { recursive: true });
+      writeFileSync(join(ROOT, DRIFT_FILE), generated);
       fail(
-        `${TYPES_FILE} differs from the local database (drift); run npm run db:types and commit it.`,
+        `${TYPES_FILE} differs from the local database (drift); the generated file is in ${DRIFT_FILE}. Review it and commit it as ${TYPES_FILE}.`,
       );
+    }
     console.log(`gen-types: ${TYPES_FILE} matches the local database.`);
     return;
   }

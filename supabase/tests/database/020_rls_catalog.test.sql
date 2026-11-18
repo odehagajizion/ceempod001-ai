@@ -1,13 +1,20 @@
 -- B1 T1 and T2 (B1 handoff rev 8 §6.4). One transaction, rolled back; it changes nothing.
 -- T1: every table in public has row-level security.
 -- T2: no table, view or sequence in public has a privilege for PUBLIC (grantee 0), anon or authenticated
---     in its ACL, and anon and authenticated have no effective privilege on any of them. The allow-list is
---     empty at B1 (it is the empty `allow_list` below; an entry needs product-owner review).
+--     in its ACL, and anon and authenticated have no effective privilege on any of them, except what the
+--     allow-list below names. Every entry needs product-owner review and is listed in its batch PR.
+--     B2 (approved 18 November 2026): authenticated SELECT on the four identity tables; RLS limits the rows.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(4);
+select plan(5);
 
-create temp table allow_list (relname text, grantee text, privilege text) on commit drop;  -- empty at B1
+create temp table allow_list (relname text, grantee text, privilege text) on commit drop;
+insert into allow_list values
+  ('members', 'authenticated', 'SELECT'),
+  ('profiles', 'authenticated', 'SELECT'),
+  ('role_assignments', 'authenticated', 'SELECT'),
+  ('declared_links', 'authenticated', 'SELECT');
+select diag(format('T2 allow-list: %s %s:%s', relname, grantee, privilege)) from allow_list order by 1;
 
 select is(
   (select coalesce(string_agg(c.relname, ', ' order by c.relname), '')
@@ -32,8 +39,10 @@ select is(
    cross join (values ('anon'), ('authenticated')) r(role)
    cross join (values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) p(priv)
    where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f')
-     and has_table_privilege(r.role, c.oid, p.priv)),
-  '', 'T2 (effective): anon and authenticated hold no table privilege on any table or view in public');
+     and has_table_privilege(r.role, c.oid, p.priv)
+     and not exists (select 1 from allow_list l where l.relname = c.relname and l.grantee = r.role
+                     and l.privilege = p.priv)),
+  '', 'T2 (effective): anon and authenticated hold no table privilege on any table or view in public, beyond the allow-list');
 
 select is(
   (select coalesce(string_agg(format('effective %s %s:%s', c.relname, r.role, p.priv), ', '), '')
@@ -43,6 +52,12 @@ select is(
    where n.nspname = 'public' and c.relkind = 'S'
      and has_sequence_privilege(r.role, c.oid, p.priv)),
   '', 'T2 (effective): anon and authenticated hold no privilege on any sequence in public');
+
+-- The allow-list itself is held to what was approved: anon never, PUBLIC never, SELECT only.
+select is(
+  (select coalesce(string_agg(format('%s %s:%s', relname, grantee, privilege), ', '), '') from allow_list
+   where grantee <> 'authenticated' or privilege <> 'SELECT'),
+  '', 'T2: the allow-list grants nothing to anon or PUBLIC, and nothing beyond SELECT');
 
 select * from finish();
 rollback;
