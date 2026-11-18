@@ -13,6 +13,7 @@
 --   grant_role/revoke_role  the only way roles change (R-04): a Guild lead on an MFA (aal2) session, never
 --                           for themselves, with a reason; a Guild role only for someone with a verified MFA
 --                           factor; each change and its audit event in one transaction.
+--   keep_one_guild_lead     the last active Guild lead can never be revoked, by any writer (trigger).
 --   bootstrap_guild_lead    the first Guild lead, granted by the database owner only (not callable through
 --                           the API), once, audited as a system action. Needs product-owner approval to run.
 
@@ -180,6 +181,28 @@ begin
 end $$;
 revoke all on function public.revoke_role(uuid, text) from public, anon;
 grant execute on function public.revoke_role(uuid, text) to authenticated;
+
+-- Defence in depth: whatever the path (revoke_role, or a direct change by the database owner), the last
+-- active Guild lead cannot be revoked. revoke_role cannot reach this case on its own (a lead cannot revoke
+-- themselves), so this guard is what makes the rule hold for every writer.
+create function private.keep_one_guild_lead() returns trigger
+  language plpgsql set search_path = '' as $$
+begin
+  if old.role = 'guild_lead' and old.revoked_at is null and new.revoked_at is not null then
+    -- Serialise lead revocations: two leads revoking each other at the same moment must not both pass the
+    -- check below. The second waits here, then (read committed: a fresh snapshot per statement) sees the
+    -- first revocation and is refused.
+    perform pg_advisory_xact_lock(hashtext('ceempod.role_assignments.guild_lead'));
+    if not exists (select 1 from public.role_assignments r
+                   where r.role = 'guild_lead' and r.revoked_at is null and r.id <> old.id) then
+      raise exception 'the last active Guild lead cannot be revoked' using errcode = '42501';
+    end if;
+  end if;
+  return new;
+end $$;
+revoke all on function private.keep_one_guild_lead() from public, anon, authenticated;
+create trigger role_assignments_keep_one_guild_lead before update on public.role_assignments
+  for each row execute function private.keep_one_guild_lead();
 
 -- The first Guild lead. Owner only (no grant to any API role), only while no Guild lead exists, only for a
 -- member with verified MFA; audited as a system action. Run by the product owner once per project, with

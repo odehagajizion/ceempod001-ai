@@ -8,7 +8,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 grant usage on schema extensions to anon, authenticated, service_role;
 grant execute on all functions in schema extensions to anon, authenticated, service_role;
-select plan(50);
+select plan(59);
 
 -- Fixture ids.
 create temp table p (name text primary key, id uuid not null);
@@ -167,6 +167,47 @@ set local role authenticated;
 select throws_ok('select 1 from audit.events', '42501', null, 'authenticated: no direct access to audit events, even a Guild lead');
 select throws_ok($$insert into audit.events (action) values ('role.granted')$$, '42501', null, 'authenticated: cannot insert events directly');
 reset role;
+
+-- ------------------------------------------------------------------------------ input validation, forgery
+select pg_temp.claims('halima', 'aal2');
+set local role authenticated;
+select throws_ok($$select public.grant_role(gen_random_uuid(), 'reviewer', 'a member who does not exist')$$,
+  '22023', null, 'grant: an invalid target (no such member) is refused');
+select throws_ok($$select public.grant_role('b1000000-0000-4000-8000-000000000001', 'reviewer', null)$$,
+  '22023', null, 'grant: a missing reason is refused');
+select throws_ok($$select public.grant_role('b1000000-0000-4000-8000-000000000001', 'reviewer', repeat('x', 501))$$,
+  '22023', null, 'grant: a reason over 500 characters is refused');
+select throws_ok($$select private.record_event('b1000000-0000-4000-8000-000000000001', 'role.granted', null, null, null, 'forged', '{}')$$,
+  '42501', null, 'forgery: a signed-in user cannot write audit events (or name another actor)');
+reset role;
+
+-- ------------------------------------------------------------------------------------ history intact
+select is((select count(*)::int from public.role_assignments
+           where member_id = 'b1000000-0000-4000-8000-000000000002' and role = 'reviewer'
+             and granted_by = 'b1000000-0000-4000-8000-000000000005'
+             and revoked_by = 'b1000000-0000-4000-8000-000000000005' and revoked_at is not null), 1,
+  'history: the revoked assignment is kept, with who granted it, who revoked it and when');
+
+-- ------------------------------------------------------------------------------------------ atomicity
+-- Make the audit write fail (test-only constraint, rolled back with the file): the grant must leave nothing.
+alter table audit.events add constraint b3_test_block_grants check (action <> 'role.granted') not valid;
+select pg_temp.claims('halima', 'aal2');
+set local role authenticated;
+select throws_ok($$select public.grant_role('b1000000-0000-4000-8000-000000000001', 'reviewer', 'grant whose audit write fails')$$,
+  '23514', null, 'atomicity: when the audit event cannot be written, the grant fails');
+reset role;
+select is((select count(*)::int from public.role_assignments where member_id = 'b1000000-0000-4000-8000-000000000001'), 0,
+  'atomicity: no role assignment is left behind without its audit event');
+alter table audit.events drop constraint b3_test_block_grants;
+
+-- ------------------------------------------------------------------------------------ last Guild lead
+-- Two active leads (halima, ife). Revoking one is allowed; the last one cannot be revoked by any writer.
+select lives_ok($$update public.role_assignments set revoked_at = now()
+                  where member_id = 'b1000000-0000-4000-8000-000000000003' and role = 'guild_lead' and revoked_at is null$$,
+  'last lead: with two leads, one can be revoked');
+select throws_ok($$update public.role_assignments set revoked_at = now()
+                   where member_id = 'b1000000-0000-4000-8000-000000000005' and role = 'guild_lead' and revoked_at is null$$,
+  '42501', null, 'last lead: the last active Guild lead cannot be revoked, even by the database owner');
 
 -- ------------------------------------------------------------------------------------------ corrections
 create temp table orig as select id, reason from audit.events where action = 'role.revoked' limit 1;
