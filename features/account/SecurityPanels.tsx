@@ -77,7 +77,9 @@ export function SecurityPanel({
   const [removeState, remove, removing] = useActionState(removeFactorAction, IDLE);
   const [toRemove, setToRemove] = useState<FactorSummary | null>(null);
   const noticeRef = useFocusOnChange(notice);
-  const enrolling = confirmState.status === 'enrolling' ? confirmState : enrolState.status === 'enrolling' ? enrolState : null;
+  // The setup screen comes from starting the enrolment; a failed confirmation keeps it and shows why.
+  const enrolling = enrolState.status === 'enrolling' ? enrolState : null;
+  const confirmError = confirmState.status === 'error' ? confirmState.message : undefined;
 
   return (
     <div className={styles.page}>
@@ -154,8 +156,9 @@ export function SecurityPanel({
             <p>
               Setup key (if you cannot scan): <code aria-label="Setup key">{enrolling.secret}</code>
             </p>
-            <Alert message={enrolling.message} />
+            <Alert message={confirmError} />
             <form action={confirm} className={styles.form}>
+              <input type="hidden" name="factorId" value={enrolling.factorId} />
               <CodeField id="enrol-code" />
               <div className={styles.saveRow}>
                 <Button type="submit" disabled={confirming}>

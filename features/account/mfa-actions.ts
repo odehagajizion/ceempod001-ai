@@ -63,26 +63,27 @@ export async function startEnrolmentAction(): Promise<MfaFormState> {
   };
 }
 
-/** Confirms a new authenticator app with its first code; the session becomes aal2. */
-export async function confirmEnrolmentAction(prev: MfaFormState, form: FormData): Promise<MfaFormState> {
+/**
+ * Confirms a new authenticator app with its first code; the session becomes aal2. The factor id comes from
+ * the form and is accepted only if it is one of the member's OWN unverified TOTP factors.
+ */
+export async function confirmEnrolmentAction(_: MfaFormState, form: FormData): Promise<MfaFormState> {
   const viewer = await requireViewer('/settings/security');
-  if (prev.status !== 'enrolling') return fail('not-found');
-  const again = (f: MfaFailure): MfaFormState => ({ ...prev, message: MFA_MESSAGES[f] });
   const code = text(form.get('code'));
-  if (!isTotpCode(code)) return again('bad-code');
+  if (!isTotpCode(code)) return fail('bad-code');
   const key = throttleKey(viewer.userId ?? '');
-  if (authThrottle.blocked('mfaPerAccount', key)) return again('rate-limited');
+  if (authThrottle.blocked('mfaPerAccount', key)) return fail('rate-limited');
   const supabase = await createAuthClient();
   if (!supabase) return fail('not-configured');
   const listed = await supabase.auth.mfa.listFactors();
-  if (listed.error || !listed.data) return again('unavailable');
-  const factor = ownFactor(listed.data.all, prev.factorId);
+  if (listed.error || !listed.data) return fail('unavailable');
+  const factor = ownFactor(listed.data.all, form.get('factorId'));
   if (!factor || factor.factor_type !== 'totp' || factor.status !== 'unverified') return fail('not-found');
   const verified = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
   if (verified.error) {
     const failure = codeFailure(verified.error);
     if (failure === 'bad-code') authThrottle.record('mfaPerAccount', key);
-    return again(failure);
+    return fail(failure);
   }
   authThrottle.clear('mfaPerAccount', key);
   redirect('/settings/security?added=1');
