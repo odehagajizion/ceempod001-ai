@@ -98,6 +98,8 @@ jobs:
       - run: npm run build
       - name: C1 real-Supabase checklist (V1-V16)
         run: npm run test:c1-real
+      - name: B3 bootstrap race (two sessions; last database step, leaves a test Guild lead in this disposable stack)
+        run: npm run db:test:concurrency
       - name: Keep the checklist results
         if: always()
         uses: actions/upload-artifact@v4
