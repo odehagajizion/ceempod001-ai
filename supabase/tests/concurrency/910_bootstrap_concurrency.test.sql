@@ -15,12 +15,40 @@
 -- the disposable stack only. Nothing here runs against a real database.
 begin;
 create extension if not exists pgtap with schema extensions;
-create extension if not exists dblink with schema extensions;
-select plan(10);
+select plan(12);
+create function pg_temp.try(stmt text) returns text language plpgsql as $f$
+begin
+  execute stmt;
+  return 'ok';
+exception when others then
+  return format('failed: %s %s', sqlstate, sqlerrm);
+end $f$;
+select diag('dblink extension: ' || pg_temp.try('create extension if not exists dblink with schema extensions'));
+select ok(exists (select 1 from pg_extension where extname = 'dblink'), 'race: the dblink extension is available');
 
-select extensions.dblink_connect('c0', 'host=127.0.0.1 port=5432 dbname=postgres user=postgres password=postgres');
-select extensions.dblink_connect('c1', 'host=127.0.0.1 port=5432 dbname=postgres user=postgres password=postgres');
-select extensions.dblink_connect('c2', 'host=127.0.0.1 port=5432 dbname=postgres user=postgres password=postgres');
+-- Open the three sessions. The local image trusts loopback connections without a password, and dblink lets a
+-- non-superuser connect only with password authentication, so the database's own network address is tried
+-- first, then loopback. Errors are reported as diagnostics (never the connection string), not raised.
+create function pg_temp.open(name text) returns text language plpgsql as $f$
+declare
+  host text;
+  errors text := '';
+begin
+  foreach host in array array[host(inet_server_addr()), '127.0.0.1', 'localhost'] loop
+    continue when host is null;
+    begin
+      perform extensions.dblink_connect(name, format('host=%s port=5432 dbname=postgres user=postgres password=postgres', host));
+      return 'ok via ' || host;
+    exception when others then
+      errors := errors || format(' [%s: %s %s]', host, sqlstate, sqlerrm);
+    end;
+  end loop;
+  return 'failed:' || errors;
+end $f$;
+create temp table conn as select n, pg_temp.open(n) as result from unnest(array['c0', 'c1', 'c2']) n;
+select diag(format('session %s: %s', n, result)) from conn order by n;
+
+select is((select count(*)::int from conn where result like 'ok%'), 3, 'race: three database sessions are open');
 
 -- Committed setup: no Guild lead yet; both candidates have a verified MFA factor.
 select is((select count(*)::int from public.role_assignments where role = 'guild_lead' and revoked_at is null), 0,
