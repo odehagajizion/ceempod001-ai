@@ -13,7 +13,8 @@ insert into allow_list values
   ('members', 'authenticated', 'SELECT'),
   ('profiles', 'authenticated', 'SELECT'),
   ('role_assignments', 'authenticated', 'SELECT'),
-  ('declared_links', 'authenticated', 'SELECT');
+  ('declared_links', 'authenticated', 'SELECT'),
+  ('access_log_entries', 'authenticated', 'SELECT');  -- B3: the member's own access log (view)
 select diag(format('T2 allow-list: %s %s:%s', relname, grantee, privilege)) from allow_list order by 1;
 
 select is(
