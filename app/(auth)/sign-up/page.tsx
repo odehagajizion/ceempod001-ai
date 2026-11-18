@@ -1,9 +1,13 @@
 import type { Metadata } from 'next';
-import { PlaceholderPage } from '@/components/placeholder/PlaceholderPage';
+import { connection } from 'next/server';
+import { AuthPanel } from '@/features/account/AuthPanel';
+import { authConfig } from '@/lib/auth/config';
 import { ROUTES } from '@/lib/routes';
 
 export const metadata: Metadata = { title: ROUTES.signUp.title };
 
-export default function Page() {
-  return <PlaceholderPage route="signUp" />;
+/** Rendered per request, so the "accounts are open" check reads this server's settings, not the build's. */
+export default async function Page() {
+  await connection();
+  return <AuthPanel mode="sign-up" available={authConfig() !== null} />;
 }

@@ -27,8 +27,8 @@ export function AppShell({ viewer, children }: { viewer: Viewer; children: React
         <Link href="/home" className={styles.logo} aria-label="Ceempod home">
           <Logo tone="light" />
         </Link>
-        <p className={styles.notice}>Preview of the app structure. Nothing here is functional yet.</p>
-        <AccountMenu signedIn={viewer.signedIn} showGuild={showGuild} />
+        <p className={styles.notice}>Preview: your account works; Pods, projects and other saved data are not connected yet.</p>
+        <AccountMenu email={viewer.email} showGuild={showGuild} />
       </header>
 
       <PrimaryNav items={items} />
@@ -36,7 +36,7 @@ export function AppShell({ viewer, children }: { viewer: Viewer; children: React
       <LiveRegionProvider>
         <main id="app-main" tabIndex={-1} className={styles.main}>
           {/* Same notice as the top bar, shown here where the top bar has no room (tablet and phone). */}
-          <p className={styles.noticeCompact}>Preview of the app structure. Nothing here is functional yet.</p>
+          <p className={styles.noticeCompact}>Preview: your account works; Pods, projects and other saved data are not connected yet.</p>
           {children}
         </main>
       </LiveRegionProvider>

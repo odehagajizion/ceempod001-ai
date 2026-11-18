@@ -3,10 +3,13 @@
  *
  * `status: 'placeholder'` means the route exists so the structure is in place, but it has NO working
  * functionality: no authentication, no data, no forms. Placeholder pages say so on screen.
+ * `status: 'interface'` means the screen is built and works in the browser, but the backend it needs is not
+ * connected yet (accounts: batch C1; data: B1 database, blocked). Such screens say so on screen
+ * (`data-backend-notice`) and never show sample data as real.
  * `plannedBatch` is shown on the placeholder page and refers to the Phase 2B readiness plan (docs/phase2/PHASE_2B_ENGINEERING_READINESS.md).
  */
 export type RouteArea = 'marketing' | 'auth' | 'onboarding' | 'member' | 'account' | 'reviewer' | 'guild';
-export type RouteStatus = 'live' | 'placeholder';
+export type RouteStatus = 'live' | 'interface' | 'placeholder';
 
 export interface PlatformRoute {
   href: string;
@@ -20,25 +23,34 @@ export interface PlatformRoute {
 
 export const ROUTES = {
   home: { href: '/', title: 'Landing page', area: 'marketing', status: 'live', purpose: 'Public introduction to Ceempod.' },
-  signUp: { href: '/sign-up', title: 'Sign up', area: 'auth', status: 'placeholder', plannedBatch: 'Batch C1 (authentication)', purpose: 'Create a Ceempod account.' },
-  signIn: { href: '/sign-in', title: 'Sign in', area: 'auth', status: 'placeholder', plannedBatch: 'Batch C1 (authentication)', purpose: 'Sign in to an existing Ceempod account.' },
-  onboarding: { href: '/onboarding', title: 'Onboarding', area: 'onboarding', status: 'placeholder', plannedBatch: 'Batch C2 (onboarding)', purpose: 'A five-step onboarding after you sign up. Your profile stays private by default.' },
+  signUp: { href: '/sign-up', title: 'Sign up', area: 'auth', status: 'live', purpose: 'Create a Ceempod account. One account for everyone.' },
+  signIn: { href: '/sign-in', title: 'Sign in', area: 'auth', status: 'live', purpose: 'Sign in to an existing Ceempod account.' },
+  forgotPassword: { href: '/forgot-password', title: 'Reset your password', area: 'auth', status: 'live', purpose: 'Get a link to choose a new password.' },
+  resetPassword: { href: '/reset-password', title: 'Choose a new password', area: 'auth', status: 'live', purpose: 'Set a new password from a reset link.' },
+  onboarding: { href: '/onboarding', title: 'Onboarding', area: 'onboarding', status: 'interface', plannedBatch: 'Batch C2 (saving answers to the profile)', purpose: 'A five-step onboarding after you sign up. Your profile stays private by default.' },
 
   // The five destinations (handoff §1, §7)
-  appHome: { href: '/home', title: 'Home', area: 'member', status: 'placeholder', plannedBatch: 'After Learn, My Pods and Inbox, because Home summarises them (plan §9.1)', purpose: 'Your next step, Pod updates and anything waiting for you.' },
+  appHome: { href: '/home', title: 'Home', area: 'member', status: 'interface', plannedBatch: 'Data after batch C1 and the B1 database', purpose: 'Your next step, Pod updates and anything waiting for you.' },
   learn: { href: '/learn', title: 'Learn', area: 'member', status: 'placeholder', plannedBatch: 'Batch D1–D4 (goals, evidence, review, appeals)', purpose: 'One learning goal, activities, evidence, review and appeal, with full history.' },
-  discover: { href: '/discover', title: 'Discover', area: 'member', status: 'placeholder', plannedBatch: 'Batch E1 (ventures and Discover)', purpose: 'Find beginner tasks and ventures.' },
-  pods: { href: '/pods', title: 'My Pods', area: 'member', status: 'placeholder', plannedBatch: 'Batch E2–E3 (Pods, Pod Engine)', purpose: 'Your Pods and their workspaces; before you join one, explained Pod suggestions.' },
-  inbox: { href: '/inbox', title: 'Inbox', area: 'member', status: 'placeholder', plannedBatch: 'Batch F1–F4 (messaging, report, block)', purpose: 'Pod, direct and support conversations, with report and block.' },
+  discover: { href: '/discover', title: 'Discover', area: 'member', status: 'interface', plannedBatch: 'Listings after batch C1, the B1 database and the Pod Engine (E2–E3); ventures in E1', purpose: 'Find open Pods to join; later, beginner tasks and ventures.' },
+  pods: { href: '/pods', title: 'My Pods', area: 'member', status: 'interface', plannedBatch: 'Data after batch C1 and the B1 database; suggestions with the Pod Engine (E2–E3)', purpose: 'Your Pods and their workspaces; before you join one, explained Pod suggestions.' },
+  projectPlan: { href: '/pods/plan', title: 'Plan a project', area: 'member', status: 'interface', plannedBatch: 'Sharing with a Pod after batch C1 and the B1 database', purpose: 'Objectives, milestones and a work board with evidence for a Pod project.' },
+  podNew: { href: '/pods/new', title: 'Start a Pod', area: 'member', status: 'interface', plannedBatch: 'Saving after batch C1 and the B1 database', purpose: 'Describe a new Pod: purpose, shape and the responsibilities it needs.' },
+  inbox: { href: '/inbox', title: 'Inbox', area: 'member', status: 'interface', plannedBatch: 'Batch F1–F4 (messaging, report, block)', purpose: 'Pod, direct and support conversations, with report and block.' },
 
   // Account menu (provisional placement, readiness plan GAP-09)
-  profile: { href: '/profile', title: 'Profile', area: 'account', status: 'placeholder', plannedBatch: 'Batch C3 (profile and privacy)', purpose: 'Your profile and portfolio. Every field is private until you choose to share it.' },
-  privacy: { href: '/settings/privacy', title: 'Privacy settings', area: 'account', status: 'placeholder', plannedBatch: 'Batch C3 (profile and privacy)', purpose: 'Choose who can see each part of your profile. Every change is confirmed and recorded.' },
-  accessLog: { href: '/settings/access-log', title: 'Access log', area: 'account', status: 'placeholder', plannedBatch: 'Batch C4 (access log)', purpose: 'See who viewed or changed information about you, and why.' },
-  notices: { href: '/notices', title: 'Notices', area: 'account', status: 'placeholder', plannedBatch: 'Batch G1–G4 (governance)', purpose: 'Removal notices, protective actions and appeal outcomes that concern you, with appeal routes.' },
+  profile: { href: '/profile', title: 'Profile', area: 'account', status: 'interface', plannedBatch: 'Batch C3 (profile and privacy)', purpose: 'Your profile and portfolio. Every field is private until you choose to share it.' },
+  privacy: { href: '/settings/privacy', title: 'Privacy settings', area: 'account', status: 'interface', plannedBatch: 'Batch C3 (profile and privacy)', purpose: 'Choose who can see each part of your profile. Every change is confirmed and recorded.' },
+  accessLog: { href: '/settings/access-log', title: 'Access log', area: 'account', status: 'interface', plannedBatch: 'Batch C4 (access log)', purpose: 'See who viewed or changed information about you, and why.' },
+  settings: { href: '/settings', title: 'Settings', area: 'account', status: 'interface', plannedBatch: 'Saving after batch C1', purpose: 'Profile, privacy, notifications and access log in one place.' },
+  notificationSettings: { href: '/settings/notifications', title: 'Notification settings', area: 'account', status: 'interface', plannedBatch: 'In-app after batch C1; email waits for GAP-26', purpose: 'Choose what Ceempod tells you about.' },
+  help: { href: '/help', title: 'Help and support', area: 'account', status: 'interface', plannedBatch: 'Support conversations wait for GAP-15', purpose: 'How Ceempod works and how to get help.' },
+  notices: { href: '/notices', title: 'Notices', area: 'account', status: 'interface', plannedBatch: 'Batch G1–G4 (governance)', purpose: 'Removal notices, protective actions and appeal outcomes that concern you, with appeal routes.' },
 
   // Role-gated (shown only to people who hold the role; roles arrive in batch B2)
-  guild: { href: '/guild', title: 'Guild Command Centre', area: 'guild', status: 'placeholder', plannedBatch: 'Batch H1–H3 (after Guild operations are defined)', purpose: 'Guidance and governance: cohort-safe activity measures, reviews, people and applications, within defined permissions.' },
+  guild: { href: '/guild', title: 'Guild Command Centre', area: 'guild', status: 'interface', plannedBatch: 'Roles in batch B2; data after C1 and the B1 database; measures in H1–H3 (GAP-07)', purpose: 'Venture application review for Guild roles; measures, people and other operations later, within defined permissions.' },
+  ventureApply: { href: '/ventures/apply', title: 'Apply with a venture', area: 'member', status: 'interface', plannedBatch: 'Sending after batch C1 and the B1 database', purpose: 'Propose a venture for Guild review.' },
+  ventureApplications: { href: '/ventures/applications', title: 'My applications', area: 'member', status: 'interface', plannedBatch: 'Data after batch C1 and the B1 database', purpose: 'Your venture applications, their status and the Guild’s feedback.' },
 
   // Deferred (kept in the architecture, not in the navigation; handoff §1)
   community: { href: '/community', title: 'Community', area: 'member', status: 'placeholder', plannedBatch: 'Deferred in the approved design (handoff rev 3); not scheduled', purpose: 'Questions, progress updates and resources shared between members. Deferred, not in the navigation.' },
@@ -50,7 +62,7 @@ export type RouteKey = keyof typeof ROUTES;
 export const PRIMARY_NAV = ['appHome', 'learn', 'discover', 'pods', 'inbox'] as const satisfies readonly RouteKey[];
 
 /** Account menu entries (provisional placement until GAP-09 is decided). */
-export const ACCOUNT_NAV = ['profile', 'privacy', 'accessLog', 'notices'] as const satisfies readonly RouteKey[];
+export const ACCOUNT_NAV = ['profile', 'settings', 'privacy', 'accessLog', 'notices', 'help'] as const satisfies readonly RouteKey[];
 
 /** Roles that see the Guild entry. Roles are separate from the account (handoff §8.2); none exist until batch B2. */
 export const GUILD_ROLES = ['guild_reviewer', 'guild_safety_reviewer', 'guild_lead'] as const;

@@ -1,0 +1,58 @@
+// V1, V2 and V7 (B1 handoff rev 8 §6.4 Layer 2), against the disposable local stack, after db:reset and
+// pgTAP runs 1 and 2. At B1 these confirm the exposed API surface only:
+//   - they do NOT prove privilege isolation of private and audit (T4 does), nor RLS (T3 does);
+//   - V7 is informational, not evidence: it never fails, and is never cited as proof of rollback.
+import { describe, expect, test } from 'vitest';
+import { API, PUBLISHABLE, fixtureSession } from './setup.mjs';
+
+/** The API's description of the exposed schema: either refused, or a document listing nothing but "/". */
+async function describedPaths(headers) {
+  const res = await fetch(`${API}/rest/v1/`, { headers: { apikey: PUBLISHABLE, ...headers } });
+  if (!res.ok) return { refused: res.status, paths: [] };
+  const doc = await res.json();
+  return { refused: null, paths: Object.keys(doc.paths ?? {}).filter((p) => p !== '/') };
+}
+
+async function schemaRefusal(schema, headers) {
+  const res = await fetch(`${API}/rest/v1/b1_any`, {
+    headers: { apikey: PUBLISHABLE, 'accept-profile': schema, ...headers },
+  });
+  const body = await res.json().catch(() => ({}));
+  return { status: res.status, code: body.code };
+}
+
+const clients = [
+  ['V1 anonymous client', async () => ({})],
+  [
+    'V2 signed-in client (fixture amara.member@example.test, real local session)',
+    async () => ({ authorization: `Bearer ${await fixtureSession('amara.member@example.test')}` }),
+  ],
+];
+
+for (const [name, headersFor] of clients) {
+  describe(name, () => {
+    test('the exposed schema describes no tables, views or functions', async () => {
+      const r = await describedPaths(await headersFor());
+      if (r.refused)
+        console.log(`${name}: schema description refused (HTTP ${r.refused}); nothing described`);
+      expect(r.paths).toEqual([]);
+    });
+    for (const schema of ['private', 'audit']) {
+      test(`selecting the ${schema} schema is refused as not exposed (PGRST106)`, async () => {
+        const r = await schemaRefusal(schema, await headersFor());
+        expect(r.status).toBe(406);
+        expect(r.code).toBe('PGRST106');
+      });
+    }
+  });
+}
+
+describe('V7 informational, not evidence', () => {
+  test('ask the API about the probe names and log the answers (never fails)', async () => {
+    for (const probe of ['_rls_probe', '_t8_probe', '_dp_probe_table']) {
+      const res = await fetch(`${API}/rest/v1/${probe}`, { headers: { apikey: PUBLISHABLE } });
+      console.log(`V7 (informational, not evidence): ${probe} -> HTTP ${res.status}`);
+    }
+    expect(true).toBe(true);
+  });
+});

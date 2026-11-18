@@ -1,0 +1,11 @@
+# Phase 2 B1 (handoff rev 3 §7.5): Prettier is scoped to new B1 files only. Never run a repo-wide --write.
+features/marketing/**
+legacy/**
+public/**
+docs/**
+tests/screenshots/**
+package-lock.json
+.next/**
+node_modules/**
+lib/supabase/database.types.ts
+supabase/migrations/**

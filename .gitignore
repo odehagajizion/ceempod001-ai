@@ -11,3 +11,12 @@ tests/screenshots/_diff/
 out/
 next-env.d.ts
 *.tsbuildinfo
+
+# Supabase local stack (Phase 2 B1)
+supabase/.temp/
+supabase/.branches/
+supabase/.env
+.vitest-cache/
+
+# C1 real-Supabase checklist results (CI artifact)
+test-results/

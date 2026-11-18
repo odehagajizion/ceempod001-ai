@@ -11,6 +11,8 @@ interface FieldFrame {
   /** Error message. Sets aria-invalid and is announced with the field. */
   error?: ReactNode;
   required?: boolean;
+  /** Hide the (required)/(optional) marker, for controls that always have a value (for example a visibility choice). */
+  hideRequirement?: boolean;
 }
 
 function useFieldIds(id?: string) {
@@ -23,12 +25,12 @@ function describedBy(ids: { hintId: string; errorId: string }, hint: unknown, er
   return [hint ? ids.hintId : '', error ? ids.errorId : ''].filter(Boolean).join(' ') || undefined;
 }
 
-function Frame({ ids, label, hint, error, required, children }: FieldFrame & { ids: ReturnType<typeof useFieldIds>; children: ReactNode }) {
+function Frame({ ids, label, hint, error, required, hideRequirement, children }: FieldFrame & { ids: ReturnType<typeof useFieldIds>; children: ReactNode }) {
   return (
     <div className={styles.field}>
       <label className={styles.label} htmlFor={ids.id}>
         {label}
-        {required ? <span className={styles.req}> (required)</span> : <span className={styles.opt}> (optional)</span>}
+        {hideRequirement ? null : required ? <span className={styles.req}> (required)</span> : <span className={styles.opt}> (optional)</span>}
       </label>
       {hint && <p id={ids.hintId} className={styles.hint}>{hint}</p>}
       {children}
@@ -74,10 +76,10 @@ export function TextareaField({ label, hint, error, required, id, className, ...
   );
 }
 
-export function SelectField({ label, hint, error, required, id, className, children, ...rest }: FieldFrame & Omit<SelectHTMLAttributes<HTMLSelectElement>, 'required'>) {
+export function SelectField({ label, hint, error, required, hideRequirement, id, className, children, ...rest }: FieldFrame & Omit<SelectHTMLAttributes<HTMLSelectElement>, 'required'>) {
   const ids = useFieldIds(id);
   return (
-    <Frame ids={ids} label={label} hint={hint} error={error} required={required}>
+    <Frame ids={ids} label={label} hint={hint} error={error} required={required} hideRequirement={hideRequirement}>
       <div className={styles.selectWrap}>
         <select
           id={ids.id}

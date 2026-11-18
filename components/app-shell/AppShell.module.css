@@ -249,3 +249,8 @@
   .main { padding: var(--cp-space-6) var(--cp-space-4) calc(var(--tabbar) + var(--cp-space-8)); }
   .accountPanel { width: min(280px, calc(100vw - 32px)); }
 }
+
+/* Batch C1: account email and sign-out in the account menu. */
+.accountEmail { font-weight: 600; color: var(--cp-text); overflow-wrap: anywhere; }
+.signOut { margin: var(--cp-space-2) 0 0; padding-top: var(--cp-space-2); border-top: 1px solid var(--cp-border); }
+.signOut .accountLink { width: 100%; border: 0; background: none; font: inherit; font-weight: 500; cursor: pointer; text-align: left; }

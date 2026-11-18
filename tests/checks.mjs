@@ -2,12 +2,25 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import { root, startServer, newPage, launch, open, VIEWPORTS, TARGET } from './lib.mjs';
+import { root, startServer, newPage, pageFor, launch, open, useTestSession, sessionCookie, VIEWPORTS, TARGET } from './lib.mjs';
 
 const results = []; let failures = 0, warnings = 0;
 const server = await startServer(3102);
 async function section(name, fn) { try { await fn(); } catch (e) { failures++; results.push(['FAIL', name + ' (step could not complete)', String(e.message).split('\n')[0]]); } }
 const browser = await launch();
+// Batch C1: app routes need a session (a test account in the local auth stand-in, tests/auth-stub.mjs).
+await useTestSession(browser, server);
+const withSession = { headers: { cookie: sessionCookie() } };
+// The page content is <main>. Outside it, the shell's only form is the account menu's Sign out (a real
+// action since C1); anything else outside <main> is reported.
+const splitPage = (html) => {
+  const m = /<main[\s\S]*<\/main>/i.exec(html);
+  const main = m ? m[0] : html;
+  const rest = m ? html.replace(m[0], '') : '';
+  const forms = [...rest.matchAll(/<form[\s\S]*?<\/form>/gi)].map((f) => f[0]);
+  const strayForms = forms.filter((f) => !/>Sign out</.test(f)).length + (rest.replace(/<form[\s\S]*?<\/form>/gi, '').match(/<input|type="password"/gi) || []).length;
+  return { main, strayForms };
+};
 
 const pass = (n, d = '') => results.push(['PASS', n, d]);
 const fail = (n, d = '') => { failures++; results.push(['FAIL', n, d]); };
@@ -154,7 +167,7 @@ await section('contrast', async () => {
 
 // ---------- 6. Automated accessibility audit (axe-core, WCAG 2.0/2.1/2.2 A and AA rules)
 const axeRun = async (path, viewport, label) => {
-  const page = await newPage(browser, viewport);
+  const page = await pageFor(browser, viewport, path);
   await open(page, server.url + path);
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   await page.close();
@@ -172,23 +185,42 @@ const axeRun = async (path, viewport, label) => {
 await section('axe landing desktop', () => axeRun('/', VIEWPORTS.desktop, 'landing @1440'));
 await section('axe landing mobile', () => axeRun('/', VIEWPORTS.mobile, 'landing @390'));
 
-// ---------- 7. Placeholder routes (Next.js only): honest placeholder states, no fake functionality
+// ---------- 7. Placeholder and interface routes (Next.js only): honest states, no fake functionality
 if (TARGET === 'next') {
   await section('routes', async () => {
     const src = await readFile(join(root, 'lib', 'routes.ts'), 'utf8');
     const placeholders = [...src.matchAll(/href: '([^']+)'[^}]*status: 'placeholder'/g)].map((m) => m[1]);
-    placeholders.length >= 14 ? pass('route registry lists the planned areas', `${placeholders.length} placeholder routes`) : fail('route registry', placeholders.join(', '));
+    const interfaces = [...src.matchAll(/href: '([^']+)'[^}]*status: 'interface'/g)].map((m) => m[1]);
+    // UI-1A moved /home, /sign-in, /sign-up and /onboarding from placeholder to interface (screen built, backend not connected).
+    // C1 made sign-in and sign-up live; the other interface routes still have no data source.
+    placeholders.length + interfaces.length >= 14 && interfaces.length >= 4
+      ? pass('route registry lists the planned areas', `${placeholders.length} placeholder, ${interfaces.length} interface routes`)
+      : fail('route registry', `placeholder: ${placeholders.join(', ')}; interface: ${interfaces.join(', ')}`);
     const problems = [];
     for (const p of placeholders) {
-      const res = await fetch(server.url + p);
+      const res = await fetch(server.url + p, withSession);
       const html = await res.text();
       if (res.status !== 200) problems.push(`${p}: HTTP ${res.status}`);
       if (!/<h1[^>]*>/.test(html)) problems.push(`${p}: no h1`);
       if (!html.includes('Placeholder: not available yet')) problems.push(`${p}: no placeholder notice`);
-      if (/<form|<input|type="password"/i.test(html)) problems.push(`${p}: contains a form or input`);
+      const page = splitPage(html);
+      if (/<form|<input|type="password"/i.test(page.main) || page.strayForms) problems.push(`${p}: contains a form or input`);
       if (!/<meta name="robots" content="noindex, nofollow"/.test(html)) problems.push(`${p}: not marked noindex`);
     }
     problems.length ? fail('placeholder routes', problems.join(' | ')) : pass('every placeholder route: 200, h1, visible placeholder notice, no forms/inputs, noindex');
+    const iproblems = [];
+    for (const p of interfaces) {
+      const res = await fetch(server.url + p, withSession);
+      const html = await res.text();
+      if (res.status !== 200) iproblems.push(`${p}: HTTP ${res.status}`);
+      if (!/<h1[^>]*>/.test(html)) iproblems.push(`${p}: no h1`);
+      if (!html.includes('data-backend-notice')) iproblems.push(`${p}: no backend-status notice`);
+      if (html.includes('Placeholder: not available yet')) iproblems.push(`${p}: still shows the placeholder notice`);
+      const page = splitPage(html);
+      if (/<form[^>]*action="(?!javascript)/i.test(page.main) || page.strayForms) iproblems.push(`${p}: form posts somewhere`);
+      if (!/<meta name="robots" content="noindex, nofollow"/.test(html)) iproblems.push(`${p}: not marked noindex`);
+    }
+    iproblems.length ? fail('interface routes', iproblems.join(' | ')) : pass('every interface route: 200, h1, visible backend-status notice, no placeholder, no form action, noindex');
     const nf = await fetch(server.url + '/this-route-does-not-exist');
     nf.status === 404 ? pass('unknown route returns 404') : fail('unknown route status', String(nf.status));
     const home = await (await fetch(server.url)).text();
@@ -196,8 +228,10 @@ if (TARGET === 'next') {
       ? fail('landing page links to placeholder routes (links must stay as approved in Phase 0)')
       : pass('landing page links unchanged: no links to unfinished routes');
   });
-  await section('axe placeholder', () => axeRun('/home', VIEWPORTS.desktop, '/home @1440'));
-  await section('axe placeholder mobile', () => axeRun('/sign-in', VIEWPORTS.mobile, '/sign-in @390'));
+  await section('axe placeholder', () => axeRun('/learn', VIEWPORTS.desktop, '/learn @1440'));
+  await section('axe placeholder mobile', () => axeRun('/community', VIEWPORTS.mobile, '/community @390'));
+  await section('axe interface', () => axeRun('/home', VIEWPORTS.desktop, '/home @1440'));
+  await section('axe interface mobile', () => axeRun('/sign-in', VIEWPORTS.mobile, '/sign-in @390'));
 }
 
 await browser.close(); server.stop();

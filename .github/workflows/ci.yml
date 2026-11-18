@@ -1,0 +1,162 @@
+# Ceempod CI (Phase 2 B1, conformed to the B1 database tooling handoff rev 8 in batch B1-C).
+#
+# Jobs on GitHub-hosted Ubuntu runners, Node 22 (decision D-7: `static` and `database` are the checks to
+# require on main; `browser` is optional in B1; `controls` records the negative evidence):
+#   static    typecheck, lint, formatting, unit, rules, guards (V3-V6, V8), hosted-reference guard, production
+#             build and a scan proving no secret reaches the browser bundle. No Docker, no browsers.
+#   database  a DISPOSABLE local Supabase stack on the runner (approved environment decision; never a hosted
+#             project): export the local URLs and keys (masked), db:reset (with its confirmation safeguard)
+#             and the fixture accounts, db:lint, db:test (link-state, pgTAP run 1, run 2, Vitest V1/V2/V7),
+#             the after-state inventory, the generated types, and the C1 real-Supabase checklist. Always stops.
+#   browser   the existing app and route/accessibility suites. The visual suite is not run: its baselines are
+#             Windows-only (tests/screenshots/win32) (decision D-5).
+#   controls  a stack WITHOUT the real migrations (workspace-only control fixture): T9 must fail there (its
+#             positive control) and run 2 must fail on a deliberately leaked probe (the mutation check).
+# The CLI wrapper (scripts/db/run-supabase.mjs) enables engine commands only after positive verification
+# that this is a GitHub-hosted runner with a local engine (scripts/db/engine-context.mjs), and after the
+# link-state check L1-L4 (scripts/db/link-state.mjs). No repository secret is used.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run test:unit
+      - run: npm run test:rules
+      - run: npm run test:guards
+      - run: npm run db:guard
+      - run: npm run build
+      - name: No secret or server-only setting in the browser bundle
+        run: |
+          if grep -rlE 'sb_secret_|service_role|SUPABASE_PUBLISHABLE_KEY|SUPABASE_URL' .next/static; then
+            echo "A secret or server-only setting name was found in the browser bundle." >&2
+            exit 1
+          fi
+          echo "Browser bundle clean."
+
+  database:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Link-state check (L1-L4)
+        run: npm run db:link-state
+      - name: Start the disposable local Supabase stack
+        run: npm run db:start
+      - run: npm run db:status
+      - name: Export the local URLs and keys to this job only (keys masked)
+        run: npm run db:export-env
+      - name: Reset the local database and create the fixture accounts
+        env:
+          CEEMPOD_CONFIRM_LOCAL_RESET: reset-local-database
+        run: npm run db:reset
+      - name: Lint the database (findings are shown through an allowlist)
+        run: npm run db:lint -- --level warning --fail-on error
+      - name: Database tests (link-state, pgTAP run 1, run 2, then Vitest V1/V2/V7)
+        run: npm run db:test
+      - name: B1-C evidence, after state (roles and default privileges with the real migrations)
+        run: npm run db:test:evidence
+      - name: Generated database types match the local database (D-6 drift check)
+        run: npm run db:types:check
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: C1 real-Supabase checklist (V1-V16)
+        run: npm run test:c1-real
+      - name: Keep the checklist results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c1-real-supabase-results
+          path: test-results/c1-real-supabase.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Stop the local stack
+        if: always()
+        run: npm run db:stop
+
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run test:app
+      - run: npm run test:checks
+
+  # Negative evidence (B1 handoff rev 8 §6.4: T9 item 2(d) positive control; run-2 mutation check). The
+  # control fixtures replace the migrations in this runner's workspace only; they are never migrations.
+  controls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Workspace only - replace the migrations with the control fixtures
+        run: |
+          mv supabase/migrations "$RUNNER_TEMP/held-migrations"
+          mkdir supabase/migrations
+          cp tests/db/fixtures/b1_role_probe.sql supabase/migrations/20200101000000_b1_role_probe.sql
+          cp tests/db/fixtures/b1_control_state.sql supabase/migrations/20200101000001_b1_control_state.sql
+          ls -1 supabase/migrations
+      - name: Start the disposable local Supabase stack (no D-3 changes)
+        run: npm run db:start
+      - name: Inventory, before state (roles and the image's own default privileges)
+        run: npm run db:test:evidence
+      - name: T9 positive control - T9 MUST fail without the D-3 changes
+        run: |
+          if node scripts/db/run-supabase.mjs test db supabase/tests/database/040_default_privileges.test.sql; then
+            echo "T9 passed without the D-3 changes: it cannot detect them." >&2
+            exit 1
+          fi
+          echo "T9 failed as required: it detects the image's default privileges."
+      - name: Run-2 mutation check - run 2 MUST fail on the leaked probe public._rls_probe
+        run: |
+          if npm run db:test:post-run; then
+            echo "Run 2 passed with a leaked probe: the cleanup check cannot fail." >&2
+            exit 1
+          fi
+          echo "Run 2 failed as required on the leaked probe."
+      - name: Files a local start wrote to supabase/.temp (names only)
+        if: always()
+        run: ls -1A supabase/.temp 2>/dev/null || echo "(no supabase/.temp)"
+      - name: Stop the local stack
+        if: always()
+        run: npm run db:stop

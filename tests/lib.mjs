@@ -4,10 +4,12 @@
 //   TARGET=next   (default) the Next.js app, served by `next start` (run `npm run build` first)
 //   TARGET=legacy the Phase 0 static page in legacy/static-landing (the visual reference)
 import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
+import { startAuthStub } from './auth-stub.mjs';
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const TARGET = process.env.TARGET || 'next';
@@ -25,8 +27,18 @@ async function waitForHttp(url, child, ms) {
   throw new Error('server did not start within ' + ms + 'ms');
 }
 
-export async function startServer(port) {
+/**
+ * Starts the app. For the Next.js target it also starts the local auth stand-in (tests/auth-stub.mjs) and
+ * points the server at it. SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SITE_URL and AUTH_CLIENT_IP_HEADER are
+ * always overwritten, so a value in the developer's shell can never send test traffic to a hosted project.
+ * `auth: false` starts the app with no auth service configured. The key below is a made-up value accepted
+ * only by the stand-in. `siteUrl` replaces SITE_URL (e.g. '' or an unsafe value, to test that the app
+ * then fails closed). The visitor-address header is x-real-ip, which the browser never sends, so only the
+ * checks that set it are limited per address.
+ */
+export async function startServer(port, { auth = true, stub: stubOptions, siteUrl } = {}) {
   let child;
+  let stub = null;
   if (TARGET === 'legacy') {
     child = spawn(process.execPath, ['server.mjs'], {
       cwd: join(root, 'legacy', 'static-landing'), env: { ...process.env, PORT: String(port) }, stdio: ['ignore', 'ignore', 'inherit'],
@@ -34,20 +46,30 @@ export async function startServer(port) {
   } else {
     if (!existsSync(join(root, '.next', 'BUILD_ID'))) throw new Error('No production build found. Run `npm run build` first.');
     const nextBin = join(root, 'node_modules', 'next', 'dist', 'bin', 'next');
+    stub = auth ? await startAuthStub(stubOptions) : null;
+    if (stub && !/^http:\/\/127\.0\.0\.1:\d+$/.test(stub.url)) throw new Error('auth stand-in must be on 127.0.0.1');
+    const env = {
+      ...process.env, NEXT_TELEMETRY_DISABLED: '1',
+      SUPABASE_URL: stub ? stub.url : '', SUPABASE_PUBLISHABLE_KEY: stub ? 'sb_publishable_local_test_stand_in' : '',
+      SITE_URL: siteUrl ?? `http://localhost:${port}`, AUTH_CLIENT_IP_HEADER: 'x-real-ip',
+    };
     child = spawn(process.execPath, [nextBin, 'start', '-H', '127.0.0.1', '-p', String(port)], {
-      cwd: root, env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' }, stdio: ['ignore', 'ignore', 'inherit'],
+      cwd: root, env, stdio: ['ignore', 'ignore', 'inherit'],
     });
   }
   const url = `http://localhost:${port}`;
   await waitForHttp(url, child, 30000);
-  return { url, target: TARGET, stop: () => child.kill() };
+  return { url, target: TARGET, stub, stop: () => { child.kill(); stub?.stop(); } };
 }
 
 // Fonts come from Google Fonts. Blocking them makes renders deterministic and offline-safe
 // (system fallback fonts are used), so screenshots do not depend on network state.
-export async function newPage(browser, viewport) {
+export async function newPage(browser, viewport, { signedIn = true, storageState } = {}) {
   // An explicit context (rather than browser.newPage) is required by @axe-core/playwright.
-  const context = await browser.newContext({ viewport, reducedMotion: 'reduce' });
+  // Pages are signed in to the shared test account by default (see useTestSession); pass signedIn: false
+  // for a visitor with no session.
+  const state = storageState ?? (signedIn ? sharedSession : undefined);
+  const context = await browser.newContext({ viewport, reducedMotion: 'reduce', ...(state ? { storageState: state } : {}) });
   const page = await context.newPage();
   page.on('close', () => { context.close().catch(() => {}); });
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
@@ -66,3 +88,40 @@ export const VIEWPORTS = {
   tablet: { width: 768, height: 1024 },
   mobile: { width: 390, height: 844 },
 };
+
+/** A password for a test account: random for every run, never stored in the repository. */
+export const testPassword = () => 'T-' + randomBytes(12).toString('base64url');
+
+/**
+ * Creates an account in the auth stand-in and signs in to it through the real sign-in form, so the session
+ * cookies are the ones the app itself set. Returns the browser storage state for that session.
+ */
+export async function signInAs(browser, server, email, password = testPassword(), userOptions) {
+  server.stub.createUser(email, password, userOptions);
+  const page = await newPage(browser, VIEWPORTS.desktop, { signedIn: false });
+  await page.goto(server.url + '/sign-in', { waitUntil: 'networkidle' });
+  await page.fill('#auth-email', email);
+  await page.fill('#auth-password', password);
+  await Promise.all([page.waitForURL('**/home'), page.click('button[type="submit"]')]);
+  const state = await page.context().storageState();
+  await page.close();
+  return { state, email, password };
+}
+
+let sharedSession;
+/** Signs in the shared account that newPage uses by default. Call once after startServer and launch. */
+export async function useTestSession(browser, server) {
+  if (!server.stub) return null;
+  const s = await signInAs(browser, server, 'member@example.test');
+  sharedSession = s.state;
+  return s;
+}
+
+/** The shared session as a Cookie header, for plain fetch() checks of protected pages. */
+export const sessionCookie = () => (sharedSession?.cookies ?? []).map((c) => `${c.name}=${c.value}`).join('; ');
+
+/** Auth pages are for visitors without a session (a signed-in visitor is redirected away from them). */
+const AUTH_PAGES = ['/sign-in', '/sign-up', '/forgot-password'];
+export const isAuthPage = (path) => AUTH_PAGES.includes(path.split('?')[0]);
+/** A page for `path`: signed out for the auth pages, signed in for everything else. */
+export const pageFor = (browser, viewport, path) => newPage(browser, viewport, { signedIn: !isAuthPage(path) });
