@@ -123,7 +123,7 @@ try {
     const added = (await ownerPage.textContent('[role="status"]'))?.includes('Authenticator app added.');
     const aal = await aalIn(owner);
     return [axe.length === 0 && !!qrAlt && added && aal === 'aal2', `axe serious: ${axe.length}; QR alt text: ${!!qrAlt}; notice: ${added}; aal: ${aal}`];
-  });
+  }, ownerPage);
 
   // Step 4 fixture: a Guild assignment bound to that factor (disposable stack only).
   const fixture = spawnSync(process.execPath, [join(ROOT, 'scripts', 'db', 'run-supabase.mjs'), 'test', 'db', 'supabase/tests/mfa-fixture'], { cwd: ROOT, encoding: 'utf8' });
@@ -152,7 +152,7 @@ try {
     const aal2 = await aalIn(fresh);
     return [aal1 === 'aal1' && redirected && axe.length === 0 && refused && path(page) === '/guild' && aal2 === 'aal2',
       `start ${aal1}; redirected to step-up: ${redirected}; axe serious: ${axe.length}; wrong code refused: ${refused}; landed ${path(page)} at ${aal2}`];
-  });
+  }, page);
 
   // M-B4: remove the factor (confirmation dialog); Guild routes then offer no way through.
   await check('M-B4', 'Remove the factor with confirmation; /guild then shows the no-factor step-up page', async () => {
@@ -167,7 +167,7 @@ try {
     secret = '';
     return [warnsGuild && aal === 'aal1' && path(page) === '/auth/mfa' && heading.includes('needs your authenticator app'),
       `dialog warns about Guild access: ${warnsGuild}; aal after removal: ${aal}; /guild -> ${path(page)} (${heading.trim()})`];
-  });
+  }, page);
 } finally {
   await browser?.close();
   app.kill();

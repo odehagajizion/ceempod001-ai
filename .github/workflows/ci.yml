@@ -96,10 +96,13 @@ jobs:
           retention-days: 7
       - run: npx playwright install --with-deps chromium
       - run: npm run build
-      - name: C1 real-Supabase checklist (V1-V16)
-        run: npm run test:c1-real
+      # MFA browser checks run before the C1 checklist: both verify tokens from 127.0.0.1, and the local
+      # Auth limit (token_verifications, 30 per 5 minutes per address) is shared between them.
       - name: MFA browser checks (real local Auth; commits a test Guild assignment in this disposable stack)
         run: npm run test:mfa-real
+      - name: C1 real-Supabase checklist (V1-V16)
+        if: always()
+        run: npm run test:c1-real
       - name: Keep the MFA check results
         if: always()
         uses: actions/upload-artifact@v4
