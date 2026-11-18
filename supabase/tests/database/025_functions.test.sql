@@ -1,5 +1,5 @@
 -- B1 T5 and T6 (B1 handoff rev 8 §6.4). One transaction, rolled back; it changes nothing.
--- T5: every SECURITY DEFINER function in public, private and audit has an empty, fixed search_path.
+-- T5: every SECURITY DEFINER function in public, private, audit and authz (B2) has an empty, fixed search_path.
 -- T6: no function there (extension-owned ones excluded and listed) is executable by PUBLIC (ACL read,
 --     grantee 0, with the acldefault fallback), anon or authenticated (ACL read and effective checks).
 --     The allow-list is empty at B1.
@@ -19,9 +19,9 @@ where n.nspname in ('public', 'private', 'audit') order by 1;
 select is(
   (select coalesce(string_agg(format('%s.%s', n.nspname, p.proname), ', '), '')
    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-   where n.nspname in ('public', 'private', 'audit') and p.prosecdef
+   where n.nspname in ('public', 'private', 'audit', 'authz') and p.prosecdef
      and not ('search_path=""' = any (coalesce(p.proconfig, '{}')))),
-  '', 'T5: every SECURITY DEFINER function in public, private and audit sets search_path to empty');
+  '', 'T5: every SECURITY DEFINER function in public, private, audit and authz sets search_path to empty');
 
 create temp table product_functions on commit drop as
   select p.oid, format('%s.%s(%s)', n.nspname, p.proname, pg_get_function_identity_arguments(p.oid)) as signature,

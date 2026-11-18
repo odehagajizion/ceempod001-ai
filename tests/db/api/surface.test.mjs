@@ -1,5 +1,7 @@
 // V1, V2 and V7 (B1 handoff rev 8 §6.4 Layer 2), against the disposable local stack, after db:reset and
-// pgTAP runs 1 and 2. At B1 these confirm the exposed API surface only:
+// pgTAP runs 1 and 2. They confirm the exposed API surface:
+//   - anonymous: nothing described; signed in: exactly the B2 identity tables (SELECT, RLS-limited);
+//   - private, audit and authz are refused as not exposed;
 //   - they do NOT prove privilege isolation of private and audit (T4 does), nor RLS (T3 does);
 //   - V7 is informational, not evidence: it never fails, and is never cited as proof of rollback.
 import { describe, expect, test } from 'vitest';
@@ -21,23 +23,26 @@ async function schemaRefusal(schema, headers) {
   return { status: res.status, code: body.code };
 }
 
+/** What each client may see described: nothing for anonymous, the B2 tables (read only) when signed in. */
+const B2_TABLES = ['/declared_links', '/members', '/profiles', '/role_assignments'];
 const clients = [
-  ['V1 anonymous client', async () => ({})],
+  ['V1 anonymous client', async () => ({}), []],
   [
     'V2 signed-in client (fixture amara.member@example.test, real local session)',
     async () => ({ authorization: `Bearer ${await fixtureSession('amara.member@example.test')}` }),
+    B2_TABLES,
   ],
 ];
 
-for (const [name, headersFor] of clients) {
+for (const [name, headersFor, described] of clients) {
   describe(name, () => {
-    test('the exposed schema describes no tables, views or functions', async () => {
+    test(`the exposed schema describes exactly [${described.join(', ')}] and no functions`, async () => {
       const r = await describedPaths(await headersFor());
       if (r.refused)
         console.log(`${name}: schema description refused (HTTP ${r.refused}); nothing described`);
-      expect(r.paths).toEqual([]);
+      expect([...r.paths].sort()).toEqual(r.refused ? [] : described);
     });
-    for (const schema of ['private', 'audit']) {
+    for (const schema of ['private', 'audit', 'authz']) {
       test(`selecting the ${schema} schema is refused as not exposed (PGRST106)`, async () => {
         const r = await schemaRefusal(schema, await headersFor());
         expect(r.status).toBe(406);

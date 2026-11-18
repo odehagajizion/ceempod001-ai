@@ -4,7 +4,7 @@
 -- session, not an API response.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(14);
 
 select ok(to_regclass('public._rls_probe') is null, 'run 2: T3 probe public._rls_probe was rolled back');
 select ok(to_regclass('public._t8_probe') is null, 'run 2: T8 self-test probe public._t8_probe was rolled back');
@@ -19,6 +19,17 @@ select ok(to_regclass('audit._dp_probe_seq') is null, 'run 2: T9 probe audit._dp
 select ok(to_regprocedure('audit._dp_probe_fn()') is null, 'run 2: T9 probe audit._dp_probe_fn() was rolled back');
 select ok(to_regclass('public.b1_probe') is null and to_regclass('public.b1_rls_probe') is null,
   'run 2: deny-by-default probes public.b1_probe and public.b1_rls_probe were rolled back');
+
+-- B2: the role matrix (060) assigned roles and declared links inside its transaction only. Counted
+-- through a helper so the control job (a stack without B2 tables) fails only on its planted probe.
+create function pg_temp.rows_in(rel text) returns int language plpgsql as $f$
+declare n int := 0;
+begin
+  if to_regclass(rel) is not null then execute format('select count(*)::int from %s', rel) into n; end if;
+  return n;
+end $f$;
+select is(pg_temp.rows_in('public.role_assignments'), 0, 'run 2: no role assignment persists (B2 has no grant path; 060 rolled back)');
+select is(pg_temp.rows_in('public.declared_links'), 0, 'run 2: no declared link persists (060 rolled back)');
 
 select * from finish();
 rollback;

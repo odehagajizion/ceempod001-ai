@@ -5,7 +5,99 @@ export type Database = {
   
   "public": {
           Tables: {
-            [_ in never]: never
+            "declared_links": {
+                  Row: {
+                    "declared_at": string,"ended_at": string | null,"id": string,"kind": string,"member_id": string,"other_member_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "declared_at"?: string,"ended_at"?: string | null,"id"?: string,"kind": string,"member_id": string,"other_member_id": string
+                  }
+                  Update: {
+                    "declared_at"?: string,"ended_at"?: string | null,"id"?: string,"kind"?: string,"member_id"?: string,"other_member_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "declared_links_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "declared_links_other_member_id_fkey"
+      columns: ["other_member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"members": {
+                  Row: {
+                    "created_at": string,"id": string,"locale": string | null,"onboarding_completed_at": string | null,"time_zone": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id": string,"locale"?: string | null,"onboarding_completed_at"?: string | null,"time_zone"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"locale"?: string | null,"onboarding_completed_at"?: string | null,"time_zone"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"profiles": {
+                  Row: {
+                    "created_at": string,"display_name": string | null,"member_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"display_name"?: string | null,"member_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"display_name"?: string | null,"member_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "profiles_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: true
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"role_assignments": {
+                  Row: {
+                    "granted_at": string,"granted_by": string | null,"id": string,"member_id": string,"revoked_at": string | null,"revoked_by": string | null,"role": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "granted_at"?: string,"granted_by"?: string | null,"id"?: string,"member_id": string,"revoked_at"?: string | null,"revoked_by"?: string | null,"role": string
+                  }
+                  Update: {
+                    "granted_at"?: string,"granted_by"?: string | null,"id"?: string,"member_id"?: string,"revoked_at"?: string | null,"revoked_by"?: string | null,"role"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "role_assignments_granted_by_fkey"
+      columns: ["granted_by"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "role_assignments_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "role_assignments_revoked_by_fkey"
+      columns: ["revoked_by"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
           }
           Views: {
             [_ in never]: never

@@ -86,6 +86,14 @@ jobs:
         run: npm run db:test:evidence
       - name: Generated database types match the local database (D-6 drift check)
         run: npm run db:types:check
+      - name: Keep the generated types when they drifted (for review, then commit)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: database-types-generated
+          path: test-results/database.types.generated.ts
+          if-no-files-found: ignore
+          retention-days: 7
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - name: C1 real-Supabase checklist (V1-V16)
