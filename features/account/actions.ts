@@ -4,6 +4,7 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { authConfig, clientIpHeader } from '@/lib/auth/config';
 import {
+  FAILED_SIGN_IN_MIN_MS,
   FAILURE_MESSAGES,
   classifyAuthError,
   hasErrors,
@@ -74,6 +75,7 @@ export async function signInAction(_: AuthFormState, form: FormData): Promise<Au
   ]);
   if (!reservation) return failed('rate-limited', email);
   let failure: AuthFailure | null = null;
+  const started = Date.now();
   try {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) failure = classifyAuthError(error);
@@ -83,12 +85,22 @@ export async function signInAction(_: AuthFormState, form: FormData): Promise<Au
     if (failure === 'invalid-credentials') authThrottle.confirm(reservation);
     else authThrottle.release(reservation);
   }
-  if (failure) return failed(failure, email);
+  if (failure) {
+    // The auth service answers a wrong password for a real account more slowly than an unknown address
+    // (it only hashes for real accounts; measured on the local stack: about 60 ms against 2 ms, C1 check
+    // V16). Every failed sign-in therefore takes at least FAILED_SIGN_IN_MIN_MS, so timing does not reveal
+    // which addresses have accounts.
+    await new Promise((r) => setTimeout(r, Math.max(0, started + FAILED_SIGN_IN_MIN_MS - Date.now())));
+    return failed(failure, email);
+  }
   // Only this address's completed failures are cleared: attempts still in flight stay counted, and failures
   // from elsewhere still count toward the account-wide limit.
   authThrottle.clear('signInPerAccountClient', accountFromClient);
   redirect(safeNext(form.get('next')));
 }
+
+/** The auth service's minimum interval between emails to one existing account (max_frequency). */
+const isEmailInterval = (error: { code?: unknown } | null) => error?.code === 'over_email_send_rate_limit';
 
 /** Counts one account email (sign-up or reset); false when the address or the visitor has used them up. */
 async function allowEmail(email: string): Promise<boolean> {
@@ -121,6 +133,9 @@ export async function signUpAction(_: AuthFormState, form: FormData): Promise<Au
     // An address that already has an account gets exactly the answer a new address gets. (With email
     // confirmation on, the auth service itself answers that way; this covers it being switched off.)
     if (failure === 'account-exists') return { status: 'check-email', email };
+    // The service's per-address email interval only applies to addresses that already have an account, so
+    // reporting it would reveal them (C1 check V7). It gets the neutral answer too.
+    if (isEmailInterval(error)) return { status: 'check-email', email };
     return failed(failure, email);
   }
   // With email confirmation on (required for launch), there is no session until the link is opened.
@@ -142,9 +157,12 @@ export async function requestPasswordResetAction(
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: callbackUrl(config.siteUrl, '/reset-password'),
   });
-  // Only a rate limit is reported. Any other outcome looks the same, so this form cannot be used to
-  // find out which addresses have accounts.
-  if (error && classifyAuthError(error) === 'rate-limited') return failed('rate-limited', email);
+  // Only a rate limit that does not depend on the address is reported (the service's per-IP limit; Ceempod's
+  // own address-count limit is checked above). Any other outcome, including the service's per-address email
+  // interval, which only applies to existing accounts (C1 check V7), looks the same, so this form cannot be
+  // used to find out which addresses have accounts.
+  if (error && !isEmailInterval(error) && classifyAuthError(error) === 'rate-limited')
+    return failed('rate-limited', email);
   return { status: 'sent' };
 }
 

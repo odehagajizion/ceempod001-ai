@@ -95,7 +95,16 @@ const config = [
     files: ['eslint.config.mjs'],
     rules: { 'ceempod/no-restricted-static-string': 'off' },
   },
-  { ignores: ['.next/**', 'node_modules/**', 'legacy/**', 'tests/**', 'next-env.d.ts'] },
+  {
+    ignores: [
+      '.next/**',
+      'node_modules/**',
+      'legacy/**',
+      'tests/**',
+      'next-env.d.ts',
+      'lib/supabase/database.types.ts',
+    ],
+  },
 ];
 
 export default config;

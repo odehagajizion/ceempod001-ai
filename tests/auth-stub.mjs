@@ -28,6 +28,7 @@ export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, ac
   let autoConfirm = autoConfirmAtStart;
   const refreshLimited = new Set(); // user ids whose token refreshes get HTTP 429
   const holds = new Map(); // email -> { arrived, gate }: the next wrong-password answer is held (test control)
+  const emailInterval = new Set(); // addresses inside Supabase's per-account email interval (max_frequency)
   const users = new Map(); // email -> user record
   const access = new Map(); // access token -> { userId, sessionId, exp }
   const refresh = new Map(); // refresh token -> { userId, sessionId, used }
@@ -108,6 +109,10 @@ export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, ac
     const b = req.method === 'POST' || req.method === 'PUT' ? await body(req) : {};
     const email = typeof b.email === 'string' ? b.email.trim().toLowerCase() : '';
     if (email.startsWith('limited')) return fail(429, 'over_request_rate_limit', 'Request rate limit reached');
+    // Like Supabase Auth's max_frequency: an email to an EXISTING account within the interval is refused with
+    // 429 over_email_send_rate_limit (an unknown address never gets this answer).
+    if ((p === '/auth/v1/signup' || p === '/auth/v1/recover') && emailInterval.has(email) && users.has(email))
+      return fail(429, 'over_email_send_rate_limit', 'For security purposes, you can only request this after 60 seconds.');
 
     // ---- test controls
     if (p === '/__stub/mail') return send(200, mail.get((u.searchParams.get('to') || '').toLowerCase()) ?? null);
@@ -235,6 +240,11 @@ export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, ac
      * request reaches the stand-in; it then waits until `release()` is called, and answers invalid_credentials.
      * Lets a test finish other requests while one failure is still in flight, without relying on timing.
      */
+    /** Puts an existing address inside the per-account email interval (true) or takes it out (false). */
+    emailIntervalFor(email, on) {
+      if (on) emailInterval.add(email.toLowerCase());
+      else emailInterval.delete(email.toLowerCase());
+    },
     holdNextWrongPassword(email) {
       let arrived;
       let release;

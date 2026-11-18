@@ -53,6 +53,29 @@ npm run test:parity               # landing vs Phase 0 page with real fonts (nee
 - `test:parity`: renders the Phase 0 page (Google Fonts) and the Next.js page (self-hosted fonts) and requires 0 differing pixels.
 - Known exceptions: `tests/known-placeholder-links.json` (8 placeholder links, F-06), `tests/known-axe-issues.json` (empty).
 
+## Database (Phase 2 B1)
+The database is developed and tested **only** on a disposable local Supabase stack. In this project that stack runs **inside GitHub Actions** (the `database` and `controls` CI jobs); Docker is not installed on development machines. No script talks to a hosted Supabase project, and none should be pointed at one.
+
+- **Schemas:** `public` (reached through the API, always with row-level security and explicit grants), `private` and `audit` (closed to `anon` and `authenticated`).
+- **Deny by default (decision D-3):** objects that the migration role (`postgres`) creates get no automatic privileges for PUBLIC, `anon` or `authenticated`. Every migration grants what it needs. See `supabase/migrations/`.
+- **CLI wrapper:** every package script that uses the Supabase CLI goes through `scripts/db/run-supabase.mjs`. It runs the link-state check (L1–L4: link files, hosted-credential variables, `config.toml` identity, stored CLI login), an allowlist of local subcommands, and the GitHub-hosted runner verification. Engine commands (`start`, `stop`, `status`, `db lint`, `db reset`, `test db`, `gen types`) run only on that runner. These are **script-level safeguards**: they do not stop anyone from running the CLI by hand.
+
+| Script | What it does |
+|---|---|
+| `db:migration:new <name>` | Creates an empty migration file (works anywhere). |
+| `db:link-state` | L1–L4 check on its own. |
+| `db:start`, `db:stop`, `db:status` | Local stack (runner only). `status` shows a safe summary, never keys. |
+| `db:export-env` | CI only: puts the local URLs and keys into the job environment, keys masked. |
+| `db:reset` | Rebuilds the local database from migrations, then creates the fixture accounts. Needs `CEEMPOD_CONFIRM_LOCAL_RESET=reset-local-database` every time. |
+| `db:seed` | Creates the ten synthetic `@example.test` fixture accounts through the local Auth admin API. Test fixtures only: not Ceempod identities, no roles. |
+| `db:lint` | Database lint, shown through an allowlist. |
+| `db:test` | Link-state, pgTAP run 1 (`supabase/tests/database`, T1–T9), run 2 (`supabase/tests/post-run`, the probes are gone), then Vitest `tests/db/api` (V1, V2, V7 informational). |
+| `db:types`, `db:types:check` | Writes `lib/supabase/database.types.ts` from the local database / fails on drift (D-6). |
+| `db:guard` | Scans the repository for hosted-project references (runs in CI). |
+| `test:guards` | Tooling tests that need no database (V3–V6, V8, wrapper). |
+
+The service-role key may appear only in `scripts/db/seed-test-users.mjs`, `scripts/db/export-local-env.mjs` and the test setup `tests/db/api/setup.mjs` (lint rule and V3). It is never in `app/`, `lib/` or `components/`, and never in a `NEXT_PUBLIC_` variable.
+
 ## Project structure
 ```
 app/                       Routes (App Router)

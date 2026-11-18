@@ -17,3 +17,6 @@ supabase/.temp/
 supabase/.branches/
 supabase/.env
 .vitest-cache/
+
+# C1 real-Supabase checklist results (CI artifact)
+test-results/

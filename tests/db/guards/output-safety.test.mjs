@@ -615,7 +615,10 @@ describe('wrapper surface', { timeout: 60000 }, () => {
     expect(cliArgsFor(['start'])).toEqual(['start']);
     expect(outputMode(['status'])).toBe('status');
     expect(outputMode(['migration', 'new', 'x'])).toBe('migration');
-    for (const a of [['start'], ['stop'], ['db', 'lint']]) expect(outputMode(a)).toBe('withheld');
+    // B1 completion: lint and test results have their own allowlisted displays (lintSummary, tapSummary).
+    expect(outputMode(['db', 'lint'])).toBe('lint');
+    expect(outputMode(['test', 'db'])).toBe('tap');
+    for (const a of [['start'], ['stop']]) expect(outputMode(a)).toBe('withheld');
   });
   test('status output flags stay refused by the policy', () => {
     for (const args of [
