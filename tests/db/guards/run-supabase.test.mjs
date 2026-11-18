@@ -498,6 +498,7 @@ describe('the npm scripts use permitted arguments', () => {
         'db:test:post-run',
         'db:test:evidence',
         'db:test:concurrency',
+        'db:test:post-api',
       ].sort(),
     );
     for (const [name, cmd] of calls) {
