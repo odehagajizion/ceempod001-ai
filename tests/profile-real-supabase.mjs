@@ -96,7 +96,7 @@ async function addLogEntries(pairs) {
     const b = await c.rpc('set_profile_visibility', { p_field: 'availability', p_audience: 'only_me' });
     if (a.error || b.error) throw new Error('could not add log entries');
   }
-  await c.auth.signOut();
+  await c.auth.signOut({ scope: 'local' }); // this client only: the browser session stays signed in
 }
 
 /** Finishes the fixture's onboarding through the C2 functions when needed (real session, public key). */
@@ -110,7 +110,7 @@ async function ensureOnboarded() {
     const b = await c.rpc('complete_onboarding', { p_conduct_version: 'draft-1', p_time_zone: 'Africa/Lagos' });
     if (a.error || b.error) throw new Error('fixture onboarding failed');
   }
-  await c.auth.signOut();
+  await c.auth.signOut({ scope: 'local' }); // this client only: the browser session stays signed in
 }
 
 const app = startApp();
@@ -212,7 +212,7 @@ try {
     stage = 'filter: your changes';
     await page.click('[data-filter="mine"]');
     await page.waitForURL((u) => u.searchParams.get('filter') === 'mine');
-    const actors = await page.$eval('[data-access-log] li', (ls) => [...new Set(ls.map((l) => l.getAttribute('data-actor')))]);
+    const actors = await page.$$eval('[data-access-log] li', (ls) => [...new Set(ls.map((l) => l.getAttribute('data-actor')))]);
     stage = 'filter: role changes';
     await page.click('[data-filter="roles"]');
     await page.waitForURL((u) => u.searchParams.get('filter') === 'roles');
@@ -226,11 +226,11 @@ try {
     stage = 'add entries';
     await addLogEntries(26);
     await page.goto(SITE + '/settings/access-log', { waitUntil: 'networkidle' });
-    const one = await page.$eval('[data-access-log] li', (ls) => ls.map((l) => l.id));
+    const one = await page.$$eval('[data-access-log] li', (ls) => ls.map((l) => l.id));
     stage = 'show older';
     await page.click('a:has-text("Show older")');
     await page.waitForURL((u) => u.searchParams.has('before'));
-    const two = await page.$eval('[data-access-log] li', (ls) => ls.map((l) => l.id));
+    const two = await page.$$eval('[data-access-log] li', (ls) => ls.map((l) => l.id));
     const overlap = two.filter((id) => one.includes(id)).length;
     const back = !!(await page.$('a:has-text("Back to the newest")'));
     return [one.length === 50 && two.length > 0 && overlap === 0 && back,
