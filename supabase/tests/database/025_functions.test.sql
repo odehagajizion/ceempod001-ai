@@ -18,7 +18,14 @@ insert into allow_list values
   -- C3: the member's own profile edits and visibility, and reading a profile through the one visibility rule
   ('public.update_profile(p_changes jsonb)', 'authenticated'),
   ('public.set_profile_visibility(p_field text, p_audience text)', 'authenticated'),
-  ('public.get_member_profile(p_member uuid, p_preview_as text)', 'authenticated');
+  ('public.get_member_profile(p_member uuid, p_preview_as text)', 'authenticated'),
+  -- D1: the member's own goals and evidence
+  ('public.create_goal(p_title text, p_focus_skill text, p_why text)', 'authenticated'),
+  ('public.close_goal(p_goal uuid, p_outcome text)', 'authenticated'),
+  ('public.save_evidence(p_evidence uuid, p_fields jsonb)', 'authenticated'),
+  ('public.submit_evidence(p_evidence uuid)', 'authenticated'),
+  ('public.withdraw_evidence(p_evidence uuid)', 'authenticated'),
+  ('public.delete_evidence_draft(p_evidence uuid)', 'authenticated');
 select diag(format('T6 allow-list: %s %s:EXECUTE', signature, grantee)) from allow_list order by 1;
 
 select diag(format('T6: extension-owned function excluded: %s.%s(%s) (extension %s)', n.nspname, p.proname,

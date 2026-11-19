@@ -1119,6 +1119,11 @@ await section('c3 profile and privacy without a data source', async () => {
     check((await page.textContent('h1'))?.trim() === title && main.includes('Your profile could not be loaded') && main.includes('Nothing is lost'), `${p} with no data source: heading and an honest "could not be loaded" state`);
     check(!(await page.$('main form')) && !(await page.$('main select')), `${p}: no form or visibility control when the profile cannot be read`);
   }
+  // D1: Learn reads the member's goals from the database, so it says plainly that they could not be loaded
+  // (the goal and evidence flows run against the real local stack: tests/learn-real-supabase.mjs).
+  await open(page, url('/learn'));
+  const learn = await page.textContent('main');
+  check((await page.textContent('h1'))?.trim() === 'Learn' && learn.includes('Your goals could not be loaded') && !(await page.$('main form')), '/learn with no data source: an honest "could not be loaded" state, no form');
   check(writes.length === 0, 'nothing is sent', writes.slice(0, 3).join(', '));
   await page.close();
 });

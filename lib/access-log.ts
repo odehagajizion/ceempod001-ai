@@ -1,4 +1,5 @@
 // Explicit .ts extensions: the unit tests run this module directly with Node's type stripping.
+import { SKILL_OPTIONS } from './onboarding.ts';
 import { audienceLabel, isAudience, isRow, rowLabel, CHANGED_FIELD_LABELS } from './profile.ts';
 
 /**
@@ -73,6 +74,8 @@ export function parseEntry(row: unknown): LogEntry | null {
   };
 }
 
+const skill = (v: unknown) => SKILL_OPTIONS.find((s) => s.value === v)?.label ?? 'a skill';
+const EVIDENCE_FIELDS: Record<string, string> = { title: 'title', skill: 'skill', links: 'links', summary: 'write-up' };
 const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 const role = (v: unknown) => ROLE_NAMES[str(v, 40)] ?? 'a role';
 
@@ -100,6 +103,24 @@ export function describe(e: LogEntry): Described {
       return { ...base, what: 'Set you up as the first Guild lead', detail: `Role: ${role(d.role)}` };
     case 'onboarding.completed':
       return { ...base, what: 'Finished setting up your account', detail: '' };
+    case 'goal.created':
+      return { ...base, what: 'Added a learning goal', detail: d.focus_skill ? `Skill: ${skill(d.focus_skill)}` : '' };
+    case 'goal.closed':
+      return {
+        ...base,
+        what: d.outcome === 'finished' ? 'Finished a learning goal' : 'Set a learning goal aside',
+        detail: '',
+      };
+    case 'evidence.submitted':
+      return { ...base, what: 'Submitted evidence for review', detail: d.skill ? `Skill: ${skill(d.skill)}` : '' };
+    case 'evidence.edited': {
+      const fields = list(d.fields).map((f) => EVIDENCE_FIELDS[f] ?? 'another field');
+      return { ...base, what: 'Changed submitted evidence', detail: fields.length ? `Changed: ${fields.join(', ')}` : '' };
+    }
+    case 'evidence.withdrawn':
+      return { ...base, what: 'Withdrew evidence', detail: d.skill ? `Skill: ${skill(d.skill)}` : '' };
+    case 'evidence.deleted':
+      return { ...base, what: 'Deleted a draft that had been submitted before', detail: d.skill ? `Skill: ${skill(d.skill)}` : '' };
     case 'conduct.accepted':
       return { ...base, what: 'Accepted the code of conduct', detail: d.version ? `Version: ${str(d.version, 32)}` : '' };
     case 'profile.updated': {

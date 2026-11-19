@@ -1,9 +1,27 @@
 import type { Metadata } from 'next';
-import { PlaceholderPage } from '@/components/placeholder/PlaceholderPage';
+import { FinishSetupFirst } from '@/features/account/ProfileStates';
+import { LearnScreen } from '@/features/learn/LearnScreen';
+import { ErrorState } from '@/components/ui/Display';
+import { loadLearn } from '@/lib/learn-data';
 import { ROUTES } from '@/lib/routes';
+import { requireViewer } from '@/lib/viewer';
+import styles from '@/features/account/settings.module.css';
 
 export const metadata: Metadata = { title: ROUTES.learn.title };
 
-export default function Page() {
-  return <PlaceholderPage route="learn" />;
+/** Learn (D1): the member's one active goal and its evidence, saved to the account. */
+export default async function Page() {
+  const viewer = await requireViewer('/learn');
+  const result = await loadLearn(viewer);
+  if (result.kind === 'not-onboarded') return <FinishSetupFirst title="Learn" />;
+  if (result.kind === 'unavailable')
+    return (
+      <div className={styles.page}>
+        <h1 className={styles.title}>Learn</h1>
+        <ErrorState title="Your goals could not be loaded">
+          <p>Nothing is lost. Try again shortly.</p>
+        </ErrorState>
+      </div>
+    );
+  return <LearnScreen active={result.active} evidence={result.evidence} past={result.past} timeZone={viewer.timeZone} />;
 }

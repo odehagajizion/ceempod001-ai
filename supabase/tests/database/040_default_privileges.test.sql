@@ -88,7 +88,13 @@ select is(
                    'public.complete_onboarding(p_conduct_version text, p_time_zone text)',
                    'public.update_profile(p_changes jsonb)',
                    'public.set_profile_visibility(p_field text, p_audience text)',
-                   'public.get_member_profile(p_member uuid, p_preview_as text)'))),
+                   'public.get_member_profile(p_member uuid, p_preview_as text)',
+                   'public.create_goal(p_title text, p_focus_skill text, p_why text)',
+                   'public.close_goal(p_goal uuid, p_outcome text)',
+                   'public.save_evidence(p_evidence uuid, p_fields jsonb)',
+                   'public.submit_evidence(p_evidence uuid)',
+                   'public.withdraw_evidence(p_evidence uuid)',
+                   'public.delete_evidence_draft(p_evidence uuid)'))),
   '', 'T9 1(d) 3a: no existing product function in public, private or audit is executable by PUBLIC, anon or authenticated');
 
 -- 1(e) unchangeable entries and remaining privileges: other owners' defaults in the managed schemas.
