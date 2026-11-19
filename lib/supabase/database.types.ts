@@ -235,6 +235,9 @@ isOneToOne: false
 "ask_for_more_information":
 { Args: { "p_assignment": string,"p_question": string }; Returns: undefined
                            },
+"assign_appeal":
+{ Args: { "p_appeal": string,"p_decider": string }; Returns: undefined
+                           },
 "assign_review":
 { Args: { "p_confirm_repeat"?: boolean,"p_evidence": string,"p_reviewer": string }; Returns: string
                            },
@@ -247,6 +250,9 @@ isOneToOne: false
 "create_goal":
 { Args: { "p_focus_skill": string,"p_title": string,"p_why"?: string }; Returns: string
                            },
+"decide_appeal":
+{ Args: { "p_appeal": string,"p_outcome": string,"p_reasoning": string }; Returns: undefined
+                           },
 "declare_conflict":
 { Args: { "p_assignment": string }; Returns: undefined
                            },
@@ -256,6 +262,15 @@ isOneToOne: false
 "delete_evidence_draft":
 { Args: { "p_evidence": string }; Returns: undefined
                            },
+"file_appeal":
+{ Args: { "p_assignment": string,"p_reason": string }; Returns: string
+                           },
+"get_appeal_case":
+{ Args: { "p_appeal": string }; Returns: Json
+                           },
+"get_appeal_queue":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "get_assignment_queue":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -264,6 +279,9 @@ isOneToOne: false
                            },
 "get_member_profile":
 { Args: { "p_member": string,"p_preview_as"?: string }; Returns: Json
+                           },
+"get_my_appeal_cases":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_my_assignments":
 { Args: Record<PropertyKey, never>; Returns: Json
