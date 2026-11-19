@@ -13,6 +13,8 @@ import {
   parseOptions,
   parseThreads,
   validateReview,
+  canAppeal,
+  appealOutcomeLabel,
 } from '../../lib/review.ts';
 
 const MIGRATION = readFileSync(
@@ -112,4 +114,63 @@ test('the case record and reviewer options are read defensively', () => {
   assert.deepEqual(o, [
     { reviewerId: 'r', name: 'Halima', conflict: 'declared_link', repeat: false },
   ]);
+});
+
+test('D4 A-1, A-2: an appeal is offered for "Not yet", once, until the window closes', () => {
+  const base = {
+    review: { ratings: [], decision: 'not_yet' as const, feedback: '', sentAt: '' },
+    appeal: null,
+    appealUntil: new Date(Date.now() + 86400000).toISOString(),
+  };
+  assert.equal(canAppeal(base), true);
+  assert.equal(
+    canAppeal({ ...base, review: { ...base.review, decision: 'meets' as const } }),
+    false,
+  );
+  assert.equal(
+    canAppeal({ ...base, appealUntil: new Date(Date.now() - 1000).toISOString() }),
+    false,
+  );
+  assert.equal(
+    canAppeal({
+      ...base,
+      appeal: {
+        status: 'filed',
+        reason: 'x',
+        filedAt: '',
+        outcome: '',
+        reasoning: '',
+        decidedAt: '',
+      },
+    }),
+    false,
+  );
+  assert.equal(canAppeal({ ...base, appealUntil: '' }), false);
+});
+
+test('D4: the member tag follows the appeal; the decider is never parsed into the thread', () => {
+  const t = parseThreads([
+    {
+      assignment_id: 'a1',
+      status: 'sent',
+      review: {
+        rating_1: 'meets',
+        rating_2: 'meets',
+        rating_3: 'meets',
+        rating_4: 'meets',
+        decision: 'not_yet',
+        feedback: 'x',
+      },
+      appeal: {
+        status: 'decided',
+        outcome: 'upheld',
+        reasoning: 'Fine',
+        decider_id: 'b1000000-0000-4000-8000-000000000006',
+      },
+      corrections: [],
+    },
+  ]);
+  assert.equal(memberTag(t[0]), 'Appeal upheld');
+  assert.ok(!JSON.stringify(t).includes('b1000000'));
+  assert.match(appealOutcomeLabel('not_upheld'), /review stands/);
 });

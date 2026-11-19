@@ -43,3 +43,11 @@ export async function loadThreads(evidenceIds: string[]): Promise<Record<string,
   if (results.some((r) => r.error)) return null;
   return Object.fromEntries(evidenceIds.map((id, i) => [id, parseThreads(results[i]?.data)]));
 }
+
+/* --------------------------------------------------------------------------------------- appeals (D4) */
+import { parseAppealCase, parseAppealCases, parseAppealQueue, type AppealCase, type AppealCaseRow, type AppealQueueItem } from './review';
+
+export const loadAppealQueue = () => call<AppealQueueItem[]>('get_appeal_queue', {}, parseAppealQueue);
+export const loadMyAppealCases = () => call<AppealCaseRow[]>('get_my_appeal_cases', {}, parseAppealCases);
+export const loadAppealCase = (appealId: string) =>
+  call<AppealCase | null>('get_appeal_case', { p_appeal: appealId }, parseAppealCase);

@@ -38,6 +38,7 @@
     "db:test:concurrency": "node scripts/db/run-supabase.mjs test db supabase/tests/concurrency",
     "db:test:mfa-fixture": "node scripts/db/run-supabase.mjs test db supabase/tests/mfa-fixture",
     "db:test:review-fixture": "node scripts/db/run-supabase.mjs test db supabase/tests/review-fixture",
+    "db:test:appeal-fixture": "node scripts/db/run-supabase.mjs test db supabase/tests/appeal-fixture",
     "db:export-env": "node scripts/db/export-local-env.mjs",
     "db:types": "node scripts/db/gen-types.mjs",
     "db:types:check": "node scripts/db/gen-types.mjs --check",
