@@ -1,15 +1,24 @@
-// Unit tests for the profile, privacy and communication models (UI-1E). Run: npm run test:unit
+// Unit tests for the profile and privacy model (C3; lib/profile.ts) and the communication model (UI-1E).
+// Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
-  EMPTY_PROFILE,
-  PRIVATE_VISIBILITY,
-  parseProfile,
-  setVisibility,
+  AUDIENCES,
+  PROFILE_ROWS,
+  isAudience,
+  optionLabel,
+  parseOwnProfile,
+  parseProfileView,
+  profilePayload,
+  rowValue,
+  savedMessage,
   validLink,
   validateProfile,
-  visibleTo,
-  type Profile,
+  widenQuestion,
+  widens,
+  type ProfileForm,
 } from '../../lib/profile.ts';
 import {
   DEFAULT_PREFERENCES,
@@ -22,64 +31,151 @@ import {
   unreadCount,
 } from '../../lib/communication.ts';
 
-const filled: Profile = {
+const MIGRATION = readFileSync(
+  join(
+    import.meta.dirname,
+    '..',
+    '..',
+    'supabase',
+    'migrations',
+    '20261123120000_c3_profile_privacy.sql',
+  ),
+  'utf8',
+);
+
+const filled: ProfileForm = {
   displayName: 'Ada',
   headline: 'Learning product design by building',
-  bio: 'I build accessible tools.',
-  areas: ['design', 'software'],
-  participation: 'both',
-  links: ['https://example.com/ada', ''],
-  visibility: PRIVATE_VISIBILITY,
+  about: 'I build accessible tools.\nOne line more.',
+  links: ['https://example.com/ada'],
+  country: 'NG',
+  city: 'Lagos',
+  experience: 'some_basics',
+  intents: ['join_pod'],
+  skills: ['design'],
+  learning: ['product_design'],
+  interests: ['education'],
+  hours: '5_8',
+  freeTimes: ['weekends'],
 };
 
-test('a new profile is private: every field defaults to "only me"', () => {
-  assert.ok(Object.values(EMPTY_PROFILE.visibility).every((a) => a === 'private'));
-  assert.deepEqual(visibleTo(filled, 'pods'), []);
-  assert.deepEqual(visibleTo(filled, 'members'), []);
-});
-
-test('sharing a field shows it to exactly the chosen audience', () => {
-  let p = setVisibility(filled, 'headline', 'pods');
-  p = setVisibility(p, 'displayName', 'members');
-  assert.deepEqual(visibleTo(p, 'pods'), ['displayName', 'headline']);
-  assert.deepEqual(visibleTo(p, 'members'), ['displayName']);
+test('P-1: the eight rows equal private.profile_fields() exactly, in order', () => {
+  const m = /array\[('name'[^\]]*)\]/.exec(MIGRATION);
+  assert.ok(m);
+  const sql = [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
   assert.deepEqual(
-    setVisibility(p, 'bio', 'everyone' as never).visibility.bio,
-    'private',
-    'unknown audiences are ignored',
+    PROFILE_ROWS.map((r) => r.id),
+    sql,
   );
 });
 
-test('empty fields are never shown, whatever their visibility', () => {
-  const p = setVisibility({ ...filled, headline: '  ' }, 'headline', 'members');
-  assert.deepEqual(visibleTo(p, 'members'), []);
+test('R-08: three audiences, Only me first; unknown audiences are refused', () => {
+  assert.deepEqual(
+    AUDIENCES.map((a) => a.label),
+    ['Only me', 'My Pods', 'All members'],
+  );
+  assert.ok(isAudience('all_members') && !isAudience('everyone') && !isAudience('private'));
 });
 
-test('profile validation', () => {
-  assert.deepEqual(validateProfile(filled), {});
-  assert.ok(validateProfile({ ...filled, displayName: ' ' }).displayName);
-  assert.ok(validateProfile({ ...filled, bio: 'x'.repeat(601) }).bio);
-  assert.ok(validateProfile({ ...filled, areas: ['design', 'evil'] }).areas);
-  assert.ok(validateProfile({ ...filled, links: ['http://example.com'] }).links);
-  for (const bad of ['javascript:alert(1)', 'https://localhost', 'https://a:b@example.com'])
+test('R-10: only widening asks first', () => {
+  assert.ok(widens('only_me', 'my_pods'));
+  assert.ok(widens('only_me', 'all_members'));
+  assert.ok(widens('my_pods', 'all_members'));
+  assert.ok(!widens('all_members', 'my_pods'));
+  assert.ok(!widens('my_pods', 'only_me'));
+  assert.ok(!widens('only_me', 'only_me'));
+  assert.match(widenQuestion('name', 'all_members').body, /Anyone with a Ceempod account/);
+  assert.match(widenQuestion('name', 'my_pods').body, /Pods are not live yet/);
+});
+
+test('SC-09: the saved message says the row and who can now see it', () => {
+  assert.equal(
+    savedMessage('location', 'all_members'),
+    'Saved. City and country is now visible to: All members. This change is in your history. You can change it back any time.',
+  );
+});
+
+test('P-15: links are full https addresses only', () => {
+  assert.ok(validLink('https://example.com/ada?x=1'));
+  for (const bad of [
+    'javascript:alert(1)',
+    'http://example.com',
+    'https://localhost',
+    'https://a:b@example.com',
+    'https://ex ample.com',
+    'https://example.com/',
+  ])
     assert.equal(validLink(bad), false, bad);
 });
 
-test('stored profiles are untrusted: unknown audiences become private', () => {
-  assert.deepEqual(parseProfile(JSON.stringify(filled)), filled);
-  assert.equal(parseProfile('{'), null);
-  const p = parseProfile({
-    displayName: 'x'.repeat(80),
-    visibility: { bio: 'public', headline: 'members' },
-    areas: ['design', 'design', 'nope'],
-    participation: 'staff',
+test('profile validation: name required, limits, lists, links', () => {
+  assert.deepEqual(validateProfile(filled), {});
+  assert.ok(validateProfile({ ...filled, displayName: ' ' }).displayName);
+  assert.ok(validateProfile({ ...filled, about: 'x'.repeat(601) }).about);
+  assert.ok(validateProfile({ ...filled, headline: 'bell' }).headline);
+  assert.ok(validateProfile({ ...filled, skills: ['hacking'] }).skills);
+  assert.ok(validateProfile({ ...filled, country: 'ZZ' }).country);
+  assert.ok(validateProfile({ ...filled, links: ['https://a.com', 'https://a.com'] }).links);
+  assert.ok(
+    validateProfile({
+      ...filled,
+      links: ['https://a.com', 'https://b.com', 'https://c.com', 'https://d.com'],
+    }).links,
+  );
+});
+
+test('the payload holds every editable key, empty text as null, links deduplicated', () => {
+  const p = profilePayload({
+    ...filled,
+    headline: ' ',
+    links: ['https://a.com', ' ', 'https://a.com'],
   });
-  assert.ok(p);
-  assert.equal(p.displayName.length, 50);
-  assert.equal(p.visibility.bio, 'private');
-  assert.equal(p.visibility.headline, 'members');
-  assert.deepEqual(p.areas, ['design']);
-  assert.equal(p.participation, '');
+  assert.equal(p.headline, null);
+  assert.deepEqual(p.links, ['https://a.com']);
+  assert.deepEqual(Object.keys(p).sort(), [
+    'city',
+    'country',
+    'display_name',
+    'experience',
+    'free_times',
+    'headline',
+    'hours',
+    'intents',
+    'interests',
+    'learning',
+    'links',
+    'skills',
+    'summary',
+  ]);
+});
+
+test('P-8: a viewer sees only the rows the database returned; a private name is "A Ceempod member"', () => {
+  const v = parseProfileView({
+    visible: ['location', 'secret'],
+    display_label: 'A Ceempod member',
+    location: { country: 'GH', city: 'Accra' },
+  });
+  assert.deepEqual(v.visible, ['location']);
+  assert.equal(v.displayLabel, 'A Ceempod member');
+  assert.equal(rowValue('location', v.values, optionLabel), 'Accra, Ghana');
+  assert.equal(parseProfileView(null).displayLabel, 'A Ceempod member');
+});
+
+test('the owner view is read defensively: unknown audiences fall back to Only me', () => {
+  const o = parseOwnProfile({
+    visible: ['name'],
+    name: 'Ada',
+    visibility: { name: 'all_members', about: 'everyone' },
+    time_zone: 'Bad/Zone',
+    recent_changes: [
+      { at: '2026-11-19T10:00:00Z', field: 'name', from: 'only_me', to: 'all_members' },
+      { field: 'x' },
+    ],
+  });
+  assert.equal(o.visibility.name, 'all_members');
+  assert.equal(o.visibility.about, 'only_me');
+  assert.equal(o.timeZone, '');
+  assert.equal(o.recentChanges.length, 1);
 });
 
 test('notification preferences: notices about you can never be turned off', () => {

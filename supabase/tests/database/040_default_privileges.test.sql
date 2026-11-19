@@ -85,7 +85,10 @@ select is(
               and format('%s.%s(%s)', n.nspname, p.proname, pg_get_function_identity_arguments(p.oid)) in
                   ('public.grant_role(p_member uuid, p_role text, p_reason text)', 'public.revoke_role(p_assignment uuid, p_reason text)',
                    'public.save_onboarding_step(p_step integer, p_answers jsonb)',
-                   'public.complete_onboarding(p_conduct_version text, p_time_zone text)'))),
+                   'public.complete_onboarding(p_conduct_version text, p_time_zone text)',
+                   'public.update_profile(p_changes jsonb)',
+                   'public.set_profile_visibility(p_field text, p_audience text)',
+                   'public.get_member_profile(p_member uuid, p_preview_as text)'))),
   '', 'T9 1(d) 3a: no existing product function in public, private or audit is executable by PUBLIC, anon or authenticated');
 
 -- 1(e) unchangeable entries and remaining privileges: other owners' defaults in the managed schemas.

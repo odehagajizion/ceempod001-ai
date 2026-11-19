@@ -1106,49 +1106,20 @@ await section('ui-1d Guild review preview', async () => {
 });
 
 // ---------- 7f. UI-1E: profile and privacy, notifications, inbox, settings, help, interface states.
-await section('ui-1e profile and privacy', async () => {
+await section('c3 profile and privacy without a data source', async () => {
+  // C3 saves the profile and its visibility to the account. This suite's auth stand-in has no database, so
+  // both pages must say plainly that the profile could not be loaded, never show an empty form that could be
+  // saved over it. Editing, sharing, confirmation, preview and history run against the real local stack
+  // (tests/profile-real-supabase.mjs; database rules in supabase/tests/database/095).
   const page = await newPage(browser, VIEWPORTS.desktop);
   const writes = trackWrites(page);
-  const visSelect = (field) => page.getByLabel(`Who can see your ${field}?`);
-  const preview = () => page.$$eval('#preview-title ~ dl dt', (ds) => ds.map((d) => d.textContent.trim()));
-  await open(page, url('/profile'));
-  check((await page.textContent('h1'))?.trim() === 'Your profile' && !!(await page.$('[data-backend-notice]')), '/profile: heading and "kept in this tab" notice');
-  const allPrivate = await page.$$eval('select', (ss) => ss.filter((s) => s.id && s.closest('form')).every((s) => s.value === 'private'));
-  check(allPrivate && (await page.textContent('aside[aria-labelledby="preview-title"]')).includes('Nothing. Your profile is private to them.'), 'a new profile is private: every field "Only me", others see nothing');
-  check(!(await page.textContent('form')).includes('Who can see your name? (optional)'), 'visibility controls carry no misleading "(optional)" marker');
-  await page.click('button:has-text("Use my setup answers")');
-  check((await page.textContent('header [role="status"]'))?.includes('No setup answers were found'), 'setup answers: says plainly when there are none');
-  await page.evaluate(() => sessionStorage.setItem('ceempod:onboarding-draft:v1', JSON.stringify({ displayName: 'Ada', stage: 'working', participation: 'both', interests: ['design'], goal: 'project', time: '3-6' })));
-  await page.click('button:has-text("Use my setup answers")');
-  check((await page.getByRole('textbox', { name: /^Name/ }).inputValue()) === 'Ada' && (await page.getByRole('checkbox', { name: 'Design and user experience' }).isChecked()), 'setup answers fill the name, areas and participation');
-  await page.getByRole('textbox', { name: /^Headline/ }).fill('Learning product design by building');
-  await visSelect('headline').selectOption('pods');
-  check((await page.evaluate(() => document.activeElement?.textContent?.trim())) === 'Cancel', 'a visibility change asks first, with Cancel focused');
-  await page.click('dialog[open] button:has-text("Cancel")');
-  check((await visSelect('headline').inputValue()) === 'private', 'cancelling leaves the field private');
-  await visSelect('name').selectOption('members');
-  const dlg = await page.textContent('dialog[open]');
-  check(dlg.includes('Anyone with a Ceempod account') && dlg.includes('make it private again'), 'the confirmation says exactly who will see it', dlg.replace(/\s+/g, ' ').slice(0, 120));
-  await page.click('dialog[open] button:has-text("Share with signed-in members")');
-  await page.getByRole('radio', { name: 'Any signed-in member' }).check();
-  check(JSON.stringify(await preview()) === JSON.stringify(['Name']), 'preview as a signed-in member: only the shared name', JSON.stringify(await preview()));
-  await page.getByRole('textbox', { name: /^Link 1/ }).fill('http://example.com/ada');
-  await page.click('button:has-text("Save profile")');
-  check((await page.textContent('form[aria-label="Edit profile"]')).includes('https://'), 'a non-https link is refused on save');
-  await page.getByRole('textbox', { name: /^Link 1/ }).fill('https://example.com/ada');
-  await page.click('button:has-text("Save profile")');
-  check((await page.textContent('form [role="status"]'))?.includes('Saved in this browser tab'), 'saving says where it was saved');
-  await page.reload({ waitUntil: 'networkidle' });
-  check((await page.getByRole('textbox', { name: /^Headline/ }).inputValue()) === 'Learning product design by building' && (await visSelect('name').inputValue()) === 'members', 'the profile and its visibility survive a reload');
-
-  await open(page, url('/settings/privacy'));
-  const rows = await page.$$eval('ul li', (ls) => ls.map((l) => l.querySelector('p')?.textContent.trim() + ':' + l.querySelector('[class*="chip"]')?.textContent.trim()).filter((x) => !x.startsWith('undefined')));
-  check(rows.includes('Name:Signed-in members') && rows.includes('Headline:Only me') && (await page.textContent('main')).includes('1 of 6 parts are shared'), 'privacy settings show the same choices as the profile', rows.join(' | '));
-  await page.click('button:has-text("Make everything private")');
-  await page.click('dialog[open] button:has-text("Make everything private")');
-  check((await page.textContent('main')).includes('Everything is private'), 'Make everything private applies after confirming');
-  check((await page.textContent('main')).includes('GAP-21'), 'the audiences are marked provisional (GAP-21)');
-  check(writes.length === 0, 'nothing is sent from profile or privacy', writes.slice(0, 3).join(', '));
+  for (const [p, title] of [['/profile', 'Your profile'], ['/settings/privacy', 'Privacy settings']]) {
+    await open(page, url(p));
+    const main = await page.textContent('main');
+    check((await page.textContent('h1'))?.trim() === title && main.includes('Your profile could not be loaded') && main.includes('Nothing is lost'), `${p} with no data source: heading and an honest "could not be loaded" state`);
+    check(!(await page.$('main form')) && !(await page.$('main select')), `${p}: no form or visibility control when the profile cannot be read`);
+  }
+  check(writes.length === 0, 'nothing is sent', writes.slice(0, 3).join(', '));
   await page.close();
 });
 

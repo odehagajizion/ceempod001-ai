@@ -4,7 +4,7 @@
 -- session, not an API response.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(20);
 
 select ok(to_regclass('public._rls_probe') is null, 'run 2: T3 probe public._rls_probe was rolled back');
 select ok(to_regclass('public._t8_probe') is null, 'run 2: T8 self-test probe public._t8_probe was rolled back');
@@ -39,6 +39,7 @@ select is(pg_temp.rows_in('private.role_assignment_factors'), 0, 'run 2: no gran
 
 select is(pg_temp.rows_in('public.onboarding_answers'), 0, 'run 2: no onboarding answers persist (090 rolled back)');
 select is(pg_temp.rows_in('public.conduct_acceptances'), 0, 'run 2: no conduct acceptance persists (090 rolled back)');
+select is(pg_temp.rows_in('public.profile_visibility'), 0, 'run 2: no profile visibility setting persists (095 rolled back)');
 
 select * from finish();
 rollback;

@@ -16,7 +16,8 @@ insert into allow_list values
   ('declared_links', 'authenticated', 'SELECT'),
   ('access_log_entries', 'authenticated', 'SELECT'),  -- B3: the member's own access log (view)
   ('onboarding_answers', 'authenticated', 'SELECT'),  -- C2: the member's own answers (RLS: own row)
-  ('conduct_acceptances', 'authenticated', 'SELECT'); -- C2: the member's own acceptances (RLS: own rows)
+  ('conduct_acceptances', 'authenticated', 'SELECT'), -- C2: the member's own acceptances (RLS: own rows)
+  ('profile_visibility', 'authenticated', 'SELECT');  -- C3: the member's own visibility settings (RLS: own rows)
 select diag(format('T2 allow-list: %s %s:%s', relname, grantee, privilege)) from allow_list order by 1;
 
 select is(

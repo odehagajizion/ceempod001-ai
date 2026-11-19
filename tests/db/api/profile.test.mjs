@@ -1,0 +1,146 @@
+// C3 profile and privacy (spec v1 §5) through the REAL local API and Auth service, with the installed SDK
+// (@supabase/supabase-js, publishable key, real password sessions). Fixture accounts: halima.reviewer (05) and
+// outsider (10), used by no other API test. Each finishes onboarding here if needed; they are left with their
+// profiles private again at the end (committed in this disposable stack).
+import { createClient } from '@supabase/supabase-js';
+import { describe, expect, test } from 'vitest';
+import { LOCAL_ONLY_FIXTURE_PASSWORD } from '../../../scripts/db/seed-test-users.mjs';
+import { API, PUBLISHABLE } from './setup.mjs';
+
+const HALIMA = 'halima.reviewer@example.test';
+const OUTSIDER = 'outsider@example.test';
+const options = { auth: { persistSession: false, autoRefreshToken: false } };
+
+async function signedIn(email) {
+  const c = createClient(API, PUBLISHABLE, options);
+  const { data, error } = await c.auth.signInWithPassword({
+    email,
+    password: LOCAL_ONLY_FIXTURE_PASSWORD,
+  });
+  if (error || !data.session) throw new Error('fixture sign-in failed');
+  return { c, id: data.user.id };
+}
+
+/** Finishes onboarding through the C2 functions when it is not finished yet. */
+async function onboarded(email, name) {
+  const s = await signedIn(email);
+  const m = await s.c.from('members').select('onboarding_completed_at').single();
+  if (!m.data?.onboarding_completed_at) {
+    expect(
+      (
+        await s.c.rpc('save_onboarding_step', {
+          p_step: 1,
+          p_answers: { display_name: name, country: 'KE', city: 'Nairobi' },
+        })
+      ).error,
+    ).toBeNull();
+    expect(
+      (
+        await s.c.rpc('complete_onboarding', {
+          p_conduct_version: 'draft-1',
+          p_time_zone: 'Africa/Nairobi',
+        })
+      ).error,
+    ).toBeNull();
+  }
+  return s;
+}
+
+describe('C3 profile and privacy through the real local API', () => {
+  let halima;
+  let outsider;
+
+  test('P-A1 anonymous: cannot read any profile', async () => {
+    const a = createClient(API, PUBLISHABLE, options);
+    const r = await a.rpc('get_member_profile', {
+      p_member: '00000000-0000-4000-8000-000000000000',
+    });
+    expect(r.error).not.toBeNull();
+    const t = await a.from('profile_visibility').select('*');
+    expect(t.data ?? []).toEqual([]);
+  });
+
+  test('P-A2 a new profile is private to another member', async () => {
+    halima = await onboarded(HALIMA, 'Halima');
+    outsider = await onboarded(OUTSIDER, 'Out Sider');
+    const r = await outsider.c.rpc('get_member_profile', { p_member: halima.id });
+    expect(r.error).toBeNull();
+    expect(r.data.visible).toEqual([]);
+    expect(r.data.display_label).toBe('A Ceempod member');
+    expect(Object.keys(r.data).sort()).toEqual(['display_label', 'member_id', 'visible']);
+  });
+
+  test('P-A3 edits are saved and audited; sharing shows exactly the shared rows', async () => {
+    const e = await halima.c.rpc('update_profile', {
+      p_changes: { summary: 'Reviewing with care.', links: ['https://example.com/halima'] },
+    });
+    expect(e.error).toBeNull();
+    expect(e.data).toEqual(['links', 'summary']);
+    expect(
+      (await halima.c.rpc('set_profile_visibility', { p_field: 'name', p_audience: 'all_members' }))
+        .error,
+    ).toBeNull();
+    expect(
+      (
+        await halima.c.rpc('set_profile_visibility', {
+          p_field: 'about',
+          p_audience: 'all_members',
+        })
+      ).error,
+    ).toBeNull();
+    expect(
+      (await halima.c.rpc('set_profile_visibility', { p_field: 'location', p_audience: 'my_pods' }))
+        .error,
+    ).toBeNull();
+    const r = await outsider.c.rpc('get_member_profile', { p_member: halima.id });
+    expect(r.data.visible).toEqual(['name', 'about']);
+    expect(r.data.name).toBe('Halima');
+    expect(r.data.about).toBe('Reviewing with care.');
+    expect(r.data.location).toBeUndefined();
+    const preview = await halima.c.rpc('get_member_profile', {
+      p_member: halima.id,
+      p_preview_as: 'all_members',
+    });
+    expect(preview.data.visible).toEqual(r.data.visible);
+    const log = await halima.c
+      .from('access_log_entries')
+      .select('action, actor')
+      .in('action', ['profile.updated', 'profile.visibility_changed']);
+    expect(log.data.filter((x) => x.action === 'profile.updated')).toEqual([
+      { action: 'profile.updated', actor: 'you' },
+    ]);
+    expect(log.data.filter((x) => x.action === 'profile.visibility_changed').length).toBe(3);
+  });
+
+  test('P-A4 nobody else can preview, and direct writes are refused', async () => {
+    const p = await outsider.c.rpc('get_member_profile', {
+      p_member: halima.id,
+      p_preview_as: 'all_members',
+    });
+    expect(p.error?.code).toBe('42501');
+    const ins = await outsider.c
+      .from('profile_visibility')
+      .insert({ member_id: outsider.id, field: 'name', audience: 'all_members' });
+    expect(ins.error).not.toBeNull();
+    const upd = await outsider.c
+      .from('profiles')
+      .update({ summary: 'direct' })
+      .eq('member_id', outsider.id);
+    expect(upd.error).not.toBeNull();
+    const bad = await outsider.c.rpc('update_profile', {
+      p_changes: { links: ['http://example.com'] },
+    });
+    expect(bad.error?.code).toBe('23514');
+  });
+
+  test('P-A5 narrowing hides a row at once; everything private again', async () => {
+    for (const f of ['name', 'about', 'location'])
+      expect(
+        (await halima.c.rpc('set_profile_visibility', { p_field: f, p_audience: 'only_me' })).error,
+      ).toBeNull();
+    const r = await outsider.c.rpc('get_member_profile', { p_member: halima.id });
+    expect(r.data.visible).toEqual([]);
+    const own = await halima.c.from('profile_visibility').select('field');
+    expect(own.data).toEqual([]);
+  });
+});

@@ -1,35 +1,42 @@
 'use client';
 
 import { useState } from 'react';
-import { PolicyPlaceholder } from '@/components/patterns/PolicyPlaceholder';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { SelectField } from '@/components/ui/Field';
-import { AUDIENCES, audienceLabel, type Audience } from '@/lib/profile';
+import { AUDIENCES, widenQuestion, widens, type Audience, type RowId } from '@/lib/profile';
 import styles from './settings.module.css';
 
 /**
- * "Who can see this": every change is confirmed before it applies (readiness plan §C3), and the confirmation
- * says exactly who will be able to see the field.
+ * "Who can see this" for one profile row (C3). R-10: a change that lets MORE people see the row asks first,
+ * saying exactly who will see it; narrowing applies at once. The database records every change (P-7).
  */
 export function VisibilityControl({
-  field,
+  row,
+  label,
   value,
-  onConfirm,
+  disabled,
+  onChange,
 }: {
-  field: string;
+  row: RowId;
+  label: string;
   value: Audience;
-  onConfirm: (next: Audience) => void;
+  disabled?: boolean;
+  onChange: (next: Audience) => void;
 }) {
   const [pending, setPending] = useState<Audience | null>(null);
+  const question = pending ? widenQuestion(row, pending) : null;
   return (
     <div className={styles.visibility}>
       <SelectField
-        label={`Who can see your ${field.toLowerCase()}?`}
+        label={`Who can see your ${label.toLowerCase()}?`}
         hideRequirement
         value={pending ?? value}
+        disabled={disabled}
         onChange={(e) => {
           const next = e.target.value as Audience;
-          if (next !== value) setPending(next);
+          if (next === value) return;
+          if (widens(value, next)) setPending(next);
+          else onChange(next);
         }}
       >
         {AUDIENCES.map((a) => (
@@ -40,42 +47,30 @@ export function VisibilityControl({
       </SelectField>
       <ConfirmDialog
         open={pending !== null}
-        title={
-          pending === 'private'
-            ? `Make your ${field.toLowerCase()} private?`
-            : `Share your ${field.toLowerCase()}?`
-        }
-        confirmLabel={
-          pending === 'private'
-            ? 'Make private'
-            : `Share with ${pending ? audienceLabel(pending).toLowerCase() : ''}`
-        }
+        title={question?.title ?? ''}
+        confirmLabel={question?.confirm ?? ''}
         onCancel={() => setPending(null)}
         onConfirm={() => {
-          if (pending) onConfirm(pending);
+          if (pending) onChange(pending);
           setPending(null);
         }}
       >
-        {pending === 'private'
-          ? `Only you will be able to see your ${field.toLowerCase()}.`
-          : `${pending ? AUDIENCES.find((a) => a.value === pending)?.hint : ''} They will be able to see your ${field.toLowerCase()}. You can make it private again at any time.`}
+        {question?.body}
       </ConfirmDialog>
     </div>
   );
 }
 
-/** The audiences are provisional until GAP-21 is decided; shown once per page that changes visibility. */
+/** R-08 (approved): the three audiences, and that everything starts private. */
 export function AudiencesNote() {
   return (
-    <PolicyPlaceholder
-      kind="unresolved"
-      topic="Exact visibility options"
-      reference="Phase 2B readiness plan, GAP-21"
-    >
-      <p>
-        “Only me”, “My Pod members” and “Signed-in members” follow the plan’s example and may
-        change. Everything stays private unless you change it.
-      </p>
-    </PolicyPlaceholder>
+    <ul className={styles.bullets}>
+      {AUDIENCES.map((a) => (
+        <li key={a.value}>
+          <strong>{a.label}:</strong> {a.hint}
+        </li>
+      ))}
+      <li>Everything starts as Only me. Nothing is shared until you choose.</li>
+    </ul>
   );
 }
