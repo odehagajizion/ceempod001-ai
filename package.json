@@ -36,11 +36,13 @@
     "db:test:post-api": "node scripts/db/run-supabase.mjs test db supabase/tests/post-api",
     "db:test:evidence": "node scripts/db/run-supabase.mjs test db supabase/tests/evidence",
     "db:test:concurrency": "node scripts/db/run-supabase.mjs test db supabase/tests/concurrency",
+    "db:test:mfa-fixture": "node scripts/db/run-supabase.mjs test db supabase/tests/mfa-fixture",
     "db:export-env": "node scripts/db/export-local-env.mjs",
     "db:types": "node scripts/db/gen-types.mjs",
     "db:types:check": "node scripts/db/gen-types.mjs --check",
     "db:link-state": "node scripts/db/link-state.mjs",
     "test:c1-real": "node tests/c1-real-supabase.mjs",
+    "test:mfa-real": "node tests/mfa-real-supabase.mjs",
     "db:migration:new": "node scripts/db/run-supabase.mjs migration new"
   },
   "dependencies": {

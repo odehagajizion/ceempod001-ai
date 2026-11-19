@@ -26,6 +26,7 @@ export const ROUTES = {
   signUp: { href: '/sign-up', title: 'Sign up', area: 'auth', status: 'live', purpose: 'Create a Ceempod account. One account for everyone.' },
   signIn: { href: '/sign-in', title: 'Sign in', area: 'auth', status: 'live', purpose: 'Sign in to an existing Ceempod account.' },
   forgotPassword: { href: '/forgot-password', title: 'Reset your password', area: 'auth', status: 'live', purpose: 'Get a link to choose a new password.' },
+  mfaStepUp: { href: '/auth/mfa', title: 'Confirm it’s you', area: 'auth', status: 'live', purpose: 'Enter the code from your authenticator app to continue (MFA step-up, spec v3).' },
   resetPassword: { href: '/reset-password', title: 'Choose a new password', area: 'auth', status: 'live', purpose: 'Set a new password from a reset link.' },
   onboarding: { href: '/onboarding', title: 'Onboarding', area: 'onboarding', status: 'interface', plannedBatch: 'Batch C2 (saving answers to the profile)', purpose: 'A five-step onboarding after you sign up. Your profile stays private by default.' },
 
@@ -41,6 +42,7 @@ export const ROUTES = {
   // Account menu (provisional placement, readiness plan GAP-09)
   profile: { href: '/profile', title: 'Profile', area: 'account', status: 'interface', plannedBatch: 'Batch C3 (profile and privacy)', purpose: 'Your profile and portfolio. Every field is private until you choose to share it.' },
   privacy: { href: '/settings/privacy', title: 'Privacy settings', area: 'account', status: 'interface', plannedBatch: 'Batch C3 (profile and privacy)', purpose: 'Choose who can see each part of your profile. Every change is confirmed and recorded.' },
+  security: { href: '/settings/security', title: 'Security', area: 'account', status: 'live', purpose: 'Add or remove the authenticator app that protects Guild access (MFA, spec v3).' },
   accessLog: { href: '/settings/access-log', title: 'Access log', area: 'account', status: 'interface', plannedBatch: 'Batch C4 (access log)', purpose: 'See who viewed or changed information about you, and why.' },
   settings: { href: '/settings', title: 'Settings', area: 'account', status: 'interface', plannedBatch: 'Saving after batch C1', purpose: 'Profile, privacy, notifications and access log in one place.' },
   notificationSettings: { href: '/settings/notifications', title: 'Notification settings', area: 'account', status: 'interface', plannedBatch: 'In-app after batch C1; email waits for GAP-26', purpose: 'Choose what Ceempod tells you about.' },
@@ -62,7 +64,7 @@ export type RouteKey = keyof typeof ROUTES;
 export const PRIMARY_NAV = ['appHome', 'learn', 'discover', 'pods', 'inbox'] as const satisfies readonly RouteKey[];
 
 /** Account menu entries (provisional placement until GAP-09 is decided). */
-export const ACCOUNT_NAV = ['profile', 'settings', 'privacy', 'accessLog', 'notices', 'help'] as const satisfies readonly RouteKey[];
+export const ACCOUNT_NAV = ['profile', 'settings', 'privacy', 'security', 'accessLog', 'notices', 'help'] as const satisfies readonly RouteKey[];
 
 /** Roles that see the Guild entry. Roles are separate from the account (handoff §8.2); none exist until batch B2. */
 export const GUILD_ROLES = ['guild_reviewer', 'guild_safety_reviewer', 'guild_lead'] as const;

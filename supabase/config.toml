@@ -312,8 +312,10 @@ max_enrolled_factors = 10
 
 # Control MFA via App Authenticator (TOTP)
 [auth.mfa.totp]
-enroll_enabled = false
-verify_enabled = false
+# MFA batch (spec v3, M-1/M-9): TOTP only. On for the local stack so CI can test real enrolment, challenge
+# and verification; the hosted project already has TOTP enabled (read-only config diff, 20 Nov 2026).
+enroll_enabled = true
+verify_enabled = true
 
 # Configure MFA via Phone Messaging
 [auth.mfa.phone]
