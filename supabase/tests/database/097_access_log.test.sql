@@ -74,7 +74,7 @@ select is((select details from public.access_log_entries where id = (select id f
   '{"version": "draft-1"}'::jsonb, 'details: conduct acceptance shows the version');
 select is((select details from public.access_log_entries where id = (select id from ev where label = 'unknown')),
   '{}'::jsonb, 'details: an action the view does not know shows nothing (L-7)');
-select is((select actor || '|' || (details ->> 'role')) from public.access_log_entries where id = (select id from ev where label = 'bootstrap'),
+select is((select actor || '|' || (details ->> 'role') from public.access_log_entries where id = (select id from ev where label = 'bootstrap')),
   'system|guild_lead', 'who: a system action is "system"');
 select is((select corrects_event_id from public.access_log_entries where id = (select id from ev where label = 'correction')),
   (select id from ev where label = 'granted'), 'corrections: the entry points at the one it corrects (L-6)');
