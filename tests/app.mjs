@@ -294,7 +294,9 @@ await section('c1 sign-up, sign-out and sign-in', async () => {
   } finally { server.stub.setAutoConfirm(true); }
   await open(page, confirmLink);
   await page.waitForURL('**/onboarding');
-  check((await page.textContent('h1'))?.trim() === 'Welcome to Ceempod', 'the confirmation link signs you in and continues to onboarding');
+  // The stand-in has no database, so onboarding shows its honest unavailable state (the saved flow itself is
+  // checked against the real local stack: tests/onboarding-real-supabase.mjs).
+  check((await page.textContent('h1'))?.trim() === 'Set up your account', 'the confirmation link signs you in and continues to onboarding');
   const [cookie] = await authCookies(page);
   check(!!cookie && cookie.httpOnly && cookie.secure && cookie.sameSite === 'Lax', 'the session cookie is HttpOnly, Secure and SameSite=Lax', cookie ? `${cookie.name} httpOnly=${cookie.httpOnly} secure=${cookie.secure} ${cookie.sameSite}` : 'none');
   check(!(await page.evaluate(() => document.cookie)).includes('auth-token'), 'page scripts cannot read the session');
@@ -752,48 +754,17 @@ await section('ui-1a auth', async () => {
   await page.close();
 });
 
-await section('ui-1a onboarding', async () => {
+await section('c2 onboarding without a data source', async () => {
+  // C2 saves onboarding to the account. This suite's auth stand-in has no database, so the page must say
+  // plainly that setup could not be loaded, never show an empty form that could overwrite saved answers. The
+  // five steps, saving, resume and completion run against the real local stack (tests/onboarding-real-supabase.mjs).
   const page = await newPage(browser, VIEWPORTS.desktop);
   const writes = trackWrites(page);
-  const h1 = async () => (await page.textContent('h1'))?.trim();
-  const cont = () => page.click('button:has-text("Continue")');
   await open(page, url('/onboarding'));
-  check((await h1()) === 'Welcome to Ceempod', 'onboarding starts with a welcome step');
-  check((await page.$$eval('ol[aria-label="Setup steps"] li', (l) => l.length)) === 5, 'the five setup steps are listed');
-  check(!!(await page.$('[data-backend-notice]')), 'every step says answers stay in this tab and are not sent');
-  await page.click('button:has-text("Get started")');
-  check((await h1()) === 'About you' && (await page.evaluate(() => document.activeElement?.tagName)) === 'H1', 'moving on changes the heading and moves focus to it');
-  await cont();
-  check(await focusMovesTo(page, 'onboarding-errors'), 'missing answers: the error summary appears and receives focus');
-  const stages = await page.$$eval('fieldset:first-of-type input[name="stage"] + label', (ls) => ls.map((l) => l.textContent.trim()));
-  check(stages.length === 6 && stages.some((s) => /school, college or university/.test(s)) && stages.some((s) => /Working/.test(s)), 'stage options are not limited to university students', stages.join(' | '));
-  await page.fill('input[autocomplete="given-name"]', 'Ada');
-  await page.getByRole('radio', { name: 'Changing careers' }).check();
-  await page.getByRole('radio', { name: /^Both/ }).check();
-  await cont();
-  check((await h1()) === 'What you want to work on', 'valid answers move to the next step');
-  for (const n of ['Software development', 'Design and user experience', 'Data and AI', 'Product management', 'Marketing and growth']) await page.getByRole('checkbox', { name: n }).check();
-  check(await page.getByRole('checkbox', { name: 'Writing and content' }).isDisabled(), 'at most five areas: further choices are disabled');
-  await page.getByRole('checkbox', { name: 'Marketing and growth' }).uncheck();
-  await cont();
-  await page.getByRole('radio', { name: 'Build a project with other people' }).check();
-  await page.getByRole('radio', { name: '3 to 6 hours a week' }).check();
-  await cont();
-  check((await h1()) === 'Privacy and review', 'the last step is privacy and review');
-  const rows = await page.$$eval('dl > div', (ds) => ds.map((d) => [d.querySelector('dt').textContent.trim(), d.querySelector('dd').textContent.trim()]));
-  const row = (k) => rows.find((r) => r[0] === k)?.[1];
-  check(row('Name') === 'Ada' && row('How you take part') === 'Both' && row('Areas') === 'Software development, Design and user experience, Data and AI, Product management', 'review shows the answers in plain words', JSON.stringify(rows));
-  await page.getByRole('button', { name: 'Change name' }).click();
-  check((await h1()) === 'About you' && (await page.inputValue('input[autocomplete="given-name"]')) === 'Ada', 'Change returns to the right step with the answer kept');
-  await cont(); await cont(); await cont();
-  await page.click('button:has-text("Finish setup")');
-  check((await h1()) === 'You are set up, Ada', 'finishing shows the completion screen');
-  await page.reload({ waitUntil: 'networkidle' });
-  check((await page.textContent('main')).includes('We kept your earlier answers in this tab.'), 'answers survive a reload in the same tab');
-  await page.click('button:has-text("Start over")');
-  const stored = await page.evaluate(() => sessionStorage.getItem('ceempod:onboarding-draft:v1'));
-  check(stored === null && !(await page.textContent('main')).includes('We kept your earlier answers'), 'Start over clears the stored answers');
-  check(writes.length === 0, 'nothing is sent: no non-GET requests during onboarding', writes.slice(0, 3).join(', '));
+  check((await page.textContent('h1'))?.trim() === 'Set up your account', 'signed-in /onboarding with no data source: a page heading');
+  check((await page.textContent('main')).includes('Your setup could not be loaded') && (await page.textContent('main')).includes('Nothing is lost'), 'an honest "could not be loaded" state, saying nothing is lost');
+  check(!(await page.$('input[name="displayName"]')) && !(await page.$('form')), 'no form is offered when saved answers cannot be read');
+  check(writes.length === 0, 'nothing is sent', writes.slice(0, 3).join(', '));
   await page.close();
 });
 

@@ -11,7 +11,7 @@ import {
   summarise,
   validateStep,
   type OnboardingAnswers,
-} from '../../lib/onboarding.ts';
+} from '../../lib/legacy-setup.ts';
 import { emptyDashboard, getDashboard, nextSteps, percent } from '../../lib/dashboard.ts';
 
 const complete: OnboardingAnswers = {

@@ -8,6 +8,7 @@ export const metadata: Metadata = { title: ROUTES.appHome.title };
 
 /** Personal dashboard (UI-1A). Shows only the viewer's real data; signed-out and unavailable states otherwise. */
 export default async function Page() {
-  const result = await getDashboard(await getViewer());
-  return <DashboardScreen result={result} />;
+  const viewer = await getViewer();
+  const result = await getDashboard(viewer);
+  return <DashboardScreen result={result} onboardingComplete={viewer.onboardingComplete} />;
 }

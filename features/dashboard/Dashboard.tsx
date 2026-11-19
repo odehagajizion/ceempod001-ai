@@ -24,9 +24,17 @@ const fmt = (iso: string, f: Intl.DateTimeFormat) => {
 };
 
 /** The personal dashboard at /home: every state of the result from getDashboard. */
-export function DashboardScreen({ result }: { result: DashboardResult }) {
+export function DashboardScreen({
+  result,
+  onboardingComplete,
+}: {
+  result: DashboardResult;
+  /** From the member's own record (C2); undefined when unknown, which keeps the setup prompt. */
+  onboardingComplete?: boolean;
+}) {
   if (result.kind === 'signed-out') return <StartDashboard signedIn={false} />;
-  if (result.kind === 'not-connected') return <StartDashboard signedIn />;
+  if (result.kind === 'not-connected')
+    return <StartDashboard signedIn onboardingComplete={onboardingComplete === true} />;
   if (result.kind === 'unavailable')
     return (
       <section className={styles.page} aria-labelledby="home-title">
@@ -103,8 +111,27 @@ const SECTIONS: { title: string; body: string; icon: AppIconName }[] = [
 ];
 
 /** Before there is anything personal to show: signed out, or signed in while data is not connected. */
-function StartDashboard({ signedIn }: { signedIn: boolean }) {
-  const journey = signedIn ? JOURNEY.filter((s) => s.href !== '/sign-up') : JOURNEY;
+function StartDashboard({
+  signedIn,
+  onboardingComplete = false,
+}: {
+  signedIn: boolean;
+  onboardingComplete?: boolean;
+}) {
+  // Signed in: no "create account"; after onboarding (C2), no setup step either. Until then, a soft prompt
+  // to finish setting up (C-11): never a forced redirect.
+  const journey = (signedIn ? JOURNEY.filter((s) => s.href !== '/sign-up') : JOURNEY)
+    .filter((s) => !(onboardingComplete && s.href === '/onboarding'))
+    .map((s) =>
+      signedIn && s.href === '/onboarding'
+        ? {
+            ...s,
+            title: 'Finish setting up',
+            body: 'Your answers are saved as you go. Pick up where you left off.',
+            action: 'Continue setup',
+          }
+        : s,
+    );
   return (
     <div className={styles.page}>
       <section className={styles.hero} aria-labelledby="home-title">
@@ -127,7 +154,13 @@ function StartDashboard({ signedIn }: { signedIn: boolean }) {
           </span>
         </p>
         <div className={styles.heroActions}>
-          <ButtonLink href="/onboarding">Set up your profile</ButtonLink>
+          {onboardingComplete ? (
+            <ButtonLink href="/profile">See your profile</ButtonLink>
+          ) : (
+            <ButtonLink href="/onboarding">
+              {signedIn ? 'Finish setting up' : 'Set up your profile'}
+            </ButtonLink>
+          )}
           {signedIn ? (
             <ButtonLink href="/discover" variant="secondary">
               Explore Discover

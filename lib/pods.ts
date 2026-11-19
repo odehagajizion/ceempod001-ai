@@ -1,6 +1,6 @@
 import type { Viewer } from './viewer';
 // Explicit .ts extension: the unit tests run this module directly with Node's type stripping.
-import { INTEREST_OPTIONS, type Option } from './onboarding.ts';
+import { INTEREST_OPTIONS, type Option } from './legacy-setup.ts';
 
 /**
  * Pods (UI-1B): discovery, formation and the Pod workspace. Pure apart from the async loaders.

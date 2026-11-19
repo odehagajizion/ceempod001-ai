@@ -1,85 +1,124 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button, ButtonLink } from '@/components/ui/Button';
-import { Checkbox, RadioGroup, TextField } from '@/components/ui/Field';
+import { ErrorState } from '@/components/ui/Display';
+import { Checkbox, RadioGroup, SelectField, TextField } from '@/components/ui/Field';
 import {
-  EMPTY_ANSWERS,
-  GOAL_OPTIONS,
+  CONDUCT_POINTS_DRAFT,
+  EXPERIENCE_OPTIONS,
+  FEATURED_TIME_ZONES,
+  FREE_TIME_OPTIONS,
+  HOURS_OPTIONS,
+  INTENT_OPTIONS,
   INTEREST_OPTIONS,
-  MAX_INTERESTS,
-  MAX_NAME_LENGTH,
-  ONBOARDING_STEPS,
-  PARTICIPATION_OPTIONS,
-  STAGE_OPTIONS,
-  TIME_OPTIONS,
-  parseDraft,
-  summarise,
+  LEARNING_OPTIONS,
+  LIMITS,
+  SKILL_OPTIONS,
+  STEPS,
+  formatInZone,
+  preferredTimeZone,
   validateStep,
-  type OnboardingAnswers,
+  type Answers,
+  type Option,
   type StepErrors,
-  type StepId,
+  type StepNumber,
 } from '@/lib/onboarding';
+import { completeAction, saveStepAction, type OnboardingState } from './actions';
 import styles from './onboarding.module.css';
 
-/**
- * The draft store. sessionStorage keeps answers for this browser tab only; they are gone when the tab
- * closes. If storage is blocked (private mode, policy), an in-memory copy keeps the flow working.
- * Read through useSyncExternalStore: the server snapshot is empty, so hydration always matches.
- */
-const DRAFT_KEY = 'ceempod:onboarding-draft:v1';
-const listeners = new Set<() => void>();
-let memoryDraft: string | null = null;
+const IDLE: OnboardingState = { status: 'idle' };
 
-function readRaw(): string | null {
-  try {
-    return window.sessionStorage.getItem(DRAFT_KEY);
-  } catch {
-    return memoryDraft;
-  }
-}
-function writeRaw(value: string | null) {
-  try {
-    if (value === null) window.sessionStorage.removeItem(DRAFT_KEY);
-    else window.sessionStorage.setItem(DRAFT_KEY, value);
-  } catch {
-    memoryDraft = value;
-  }
-  listeners.forEach((l) => l());
-}
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-const serverSnapshot = () => null;
-
-const FIELD_LABELS: Record<keyof OnboardingAnswers, string> = {
-  displayName: 'Name',
-  stage: 'Where you are now',
-  participation: 'How you take part',
-  interests: 'Areas',
-  goal: 'Main goal',
-  time: 'Time',
+const FIELD_LABELS: Record<keyof Answers, string> = {
+  displayName: 'Display name',
+  country: 'Country',
+  city: 'City',
+  intro: 'About you',
+  intents: 'How you want to take part',
+  experience: 'Experience',
+  skills: 'Skills',
+  learning: 'What you want to learn',
+  interests: 'Interests',
+  timeZone: 'Time zone',
+  hours: 'Hours a week',
+  freeTimes: 'Free times',
 };
 
+/** The browser's own time zone, read after hydration (the server has no browser zone). */
+const noSubscribe = () => () => {};
+const browserZone = () => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone ?? null;
+  } catch {
+    return null;
+  }
+};
+const noZone = () => null;
+
+/** Shown when the member's saved answers cannot be read: never an empty form that could overwrite them. */
+export function OnboardingUnavailable() {
+  return (
+    <section className={styles.wrap} aria-labelledby="onboarding-title">
+      <h1 id="onboarding-title" className={styles.title}>
+        Set up your account
+      </h1>
+      <ErrorState title="Your setup could not be loaded">
+        <p>Nothing is lost. Try again shortly.</p>
+      </ErrorState>
+    </section>
+  );
+}
+
 /**
- * Five-step onboarding (UI-1A). Works fully in the browser; accounts do not exist yet (batch C1), so
- * answers are kept in this tab only and are never sent. The final screen says so plainly.
+ * Five-step onboarding (C2; the Onboarding board). Each Continue saves that step to the member's account
+ * (C-10), so the flow resumes on any device. Steps 2 to 4 can be skipped (C-3). Finish needs the conduct-code
+ * tick; the database records completion and acceptance and audits both (C-13). Placeholder styling until a
+ * design board exists (NEW-33).
  */
-export function OnboardingFlow() {
-  const [step, setStep] = useState(0);
-  const raw = useSyncExternalStore(subscribe, readRaw, serverSnapshot);
-  const answers = useMemo(() => parseDraft(raw) ?? EMPTY_ANSWERS, [raw]);
-  const [errors, setErrors] = useState<StepErrors>({});
-  const [done, setDone] = useState(false);
-  const [touched, setTouched] = useState(false);
-  const restored = raw !== null && !touched;
+export function OnboardingFlow({
+  initialAnswers,
+  initialStep,
+  countries,
+  zones,
+}: {
+  initialAnswers: Answers;
+  initialStep: StepNumber;
+  /** Computed on the server (labels from Intl), so the client renders exactly the same options. */
+  countries: Option[];
+  zones: Option[];
+}) {
+  const [step, setStep] = useState<StepNumber>(initialStep);
+  const [answers, setAnswers] = useState<Answers>(initialAnswers);
+  const [clientErrors, setClientErrors] = useState<StepErrors>({});
+  const [conductTicked, setConductTicked] = useState(false);
+  const [conductError, setConductError] = useState(false);
+  // Server messages older than the last Back or Skip belong to another step: not shown.
+  const [navAt, setNavAt] = useState(0);
+  const [saveState, save, saving] = useActionState(saveStepAction, IDLE);
+  const [doneState, complete, completing] = useActionState(completeAction, IDLE);
+  const detected = useSyncExternalStore(noSubscribe, browserZone, noZone);
   const heading = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
 
+  // A successful save moves on (adjusting state from the action's new result, during render).
+  const [seenSave, setSeenSave] = useState(saveState);
+  if (saveState !== seenSave) {
+    setSeenSave(saveState);
+    if (saveState.status === 'saved') {
+      setStep(saveState.next);
+      setClientErrors({});
+    }
+  }
+
+  const done = doneState.status === 'done' ? doneState : null;
   useEffect(() => {
     if (firstRender.current) {
       firstRender.current = false;
@@ -88,47 +127,11 @@ export function OnboardingFlow() {
     heading.current?.focus();
   }, [step, done]);
 
-  const current = ONBOARDING_STEPS[step] ?? ONBOARDING_STEPS[0];
-  const last = step === ONBOARDING_STEPS.length - 1;
-
-  function update(patch: Partial<OnboardingAnswers>) {
-    const next = { ...answers, ...patch };
-    setTouched(true);
-    writeRaw(JSON.stringify(next));
-    if (Object.keys(errors).length) setErrors(validateStep(current.id, next));
-  }
-
-  function goTo(id: StepId) {
-    setErrors({});
-    setStep(ONBOARDING_STEPS.findIndex((s) => s.id === id));
-  }
-
-  function next() {
-    const e = validateStep(current.id, answers);
-    setErrors(e);
-    if (Object.keys(e).length) {
-      requestAnimationFrame(() => document.getElementById('onboarding-errors')?.focus());
-      return;
-    }
-    if (last) {
-      setDone(true);
-      return;
-    }
-    setStep(step + 1);
-  }
-
-  function back() {
-    setErrors({});
-    setStep(Math.max(0, step - 1));
-  }
-
-  function startOver() {
-    writeRaw(null);
-    setErrors({});
-    setDone(false);
-    setTouched(false);
-    setStep(0);
-  }
+  // Time zone: the saved one, else the browser's, else WAT (C-5).
+  const zone = answers.timeZone || preferredTimeZone(detected);
+  const zoneOptions = zones.some((z) => z.value === zone)
+    ? zones
+    : [{ value: zone, label: zone }, ...zones];
 
   if (done) {
     return (
@@ -137,263 +140,342 @@ export function OnboardingFlow() {
           <AppIcon name="check" size={28} />
         </span>
         <h1 id="onboarding-title" ref={heading} tabIndex={-1} className={styles.title}>
-          You are set up, {answers.displayName.trim()}
+          You are in{done.displayName ? `, ${done.displayName}` : ''}
         </h1>
-        <p className={styles.lead}>
-          Next, find a Pod: a small team you learn and build with on a real project.
+        <p className={styles.lead}>We saved your answers. Only you can see them for now.</p>
+        <p className={styles.hint} data-completed-at>
+          Finished {formatInZone(done.completedAt, done.timeZone)}.
         </p>
-        <p className={styles.notice} data-backend-notice>
-          <AppIcon name="info" size={18} />
-          <span>
-            Saving answers to your account is not connected yet, so they are kept in this browser
-            tab only. They were not sent to Ceempod and disappear when you close the tab.
-          </span>
+        <p className={styles.lead}>
+          Next: your Home shows one suggested first step and a few small ways to contribute.
         </p>
         <div className={styles.actions}>
-          <ButtonLink href="/discover">Explore Pods and projects</ButtonLink>
-          <ButtonLink href="/home" variant="secondary">
-            Go to your dashboard
+          <ButtonLink href="/home">Go to Home</ButtonLink>
+          <ButtonLink href="/discover" variant="secondary">
+            Explore Pods and projects
           </ButtonLink>
-          <Button variant="ghost" onClick={startOver}>
-            Clear my answers
-          </Button>
         </div>
       </section>
     );
   }
 
-  const errorList = Object.entries(errors) as [keyof OnboardingAnswers, string][];
+  const current = STEPS[step - 1] ?? STEPS[0];
+  const serverError = step === 5 ? doneState : saveState;
+  const serverFailed =
+    serverError.status === 'error' && serverError.at > navAt ? serverError : null;
+  const errors: StepErrors = {
+    ...(serverFailed?.errors ?? {}),
+    ...clientErrors,
+  };
+  const errorList = Object.entries(errors) as [keyof Answers, string][];
+  const message =
+    serverFailed && !Object.keys(clientErrors).length ? serverFailed.message : undefined;
+
+  const update = (patch: Partial<Answers>) => {
+    const next = { ...answers, ...patch };
+    setAnswers(next);
+    if (Object.keys(clientErrors).length && step < 5) setClientErrors(validateStep(step, next));
+  };
+  const toggle = (
+    field: 'intents' | 'skills' | 'learning' | 'interests' | 'freeTimes',
+    value: string,
+  ) =>
+    update({
+      [field]: answers[field].includes(value)
+        ? answers[field].filter((v) => v !== value)
+        : [...answers[field], value],
+    });
+
+  const focusErrors = () =>
+    requestAnimationFrame(() => document.getElementById('onboarding-errors')?.focus());
+  function beforeSubmit(e: FormEvent<HTMLFormElement>) {
+    if (step === 5) {
+      if (!conductTicked) {
+        e.preventDefault();
+        setClientErrors({});
+        setConductError(true);
+        focusErrors();
+      }
+      return;
+    }
+    const found = validateStep(step, { ...answers, timeZone: zone });
+    setClientErrors(found);
+    if (Object.keys(found).length) {
+      e.preventDefault();
+      focusErrors();
+    }
+  }
+  const go = (n: StepNumber) => {
+    setClientErrors({});
+    setConductError(false);
+    setNavAt(Date.now());
+    setStep(n);
+  };
+
+  const choices = (
+    field: 'intents' | 'skills' | 'learning' | 'interests' | 'freeTimes',
+    legend: string,
+    options: readonly Option[],
+    hint?: string,
+  ) => (
+    <fieldset className={styles.fieldset} aria-invalid={errors[field] ? true : undefined}>
+      <legend className={styles.legend}>
+        {legend} <span className={styles.req}>(optional)</span>
+      </legend>
+      {hint && <p className={styles.hint}>{hint}</p>}
+      <div className={styles.choices}>
+        {options.map((o) => (
+          <Checkbox
+            key={o.value}
+            name={field}
+            value={o.value}
+            label={o.label}
+            checked={answers[field].includes(o.value)}
+            onChange={() => toggle(field, o.value)}
+          />
+        ))}
+      </div>
+      {errors[field] && (
+        <p className={styles.fieldError}>
+          <AppIcon name="alert" size={16} />
+          <span>{errors[field]}</span>
+        </p>
+      )}
+    </fieldset>
+  );
 
   return (
     <section className={styles.wrap} aria-labelledby="onboarding-title">
       <ol className={styles.progress} aria-label="Setup steps">
-        {ONBOARDING_STEPS.map((s, i) => (
+        {STEPS.map((s) => (
           <li
-            key={s.id}
+            key={s.n}
             className={styles.progressItem}
-            data-state={i < step ? 'done' : i === step ? 'current' : 'todo'}
-            aria-current={i === step ? 'step' : undefined}
+            data-state={s.n < step ? 'done' : s.n === step ? 'current' : 'todo'}
+            aria-current={s.n === step ? 'step' : undefined}
           >
             <span className={styles.progressDot} aria-hidden="true">
-              {i < step ? <AppIcon name="check" size={14} /> : i + 1}
+              {s.n < step ? <AppIcon name="check" size={14} /> : s.n}
             </span>
             <span className={styles.progressLabel}>{s.title}</span>
           </li>
         ))}
       </ol>
 
-      <p className={styles.stepCount}>
-        Step {step + 1} of {ONBOARDING_STEPS.length}
-      </p>
+      <p className={styles.stepCount}>Step {step} of 5</p>
       <h1 id="onboarding-title" ref={heading} tabIndex={-1} className={styles.title}>
         {current.title}
       </h1>
 
-      <p className={styles.notice} data-backend-notice>
-        <AppIcon name="info" size={18} />
+      <p className={styles.notice}>
+        <AppIcon name="lock" size={18} />
         <span>
-          Saving answers to your account is not connected yet. Your answers stay in this browser tab
-          and are not sent to Ceempod.
+          Your answers are saved to your account as you go. Only you can see them for now.
         </span>
       </p>
 
-      {restored && step === 0 && (
-        <p className={styles.restored}>
-          We kept your earlier answers in this tab.{' '}
-          <button type="button" className={styles.linkButton} onClick={startOver}>
-            Start over
-          </button>
-        </p>
-      )}
-
-      {errorList.length > 0 && (
+      {(errorList.length > 0 || message || conductError) && (
         <div id="onboarding-errors" className={styles.errors} role="alert" tabIndex={-1}>
           <h2 className={styles.errorsTitle}>
-            Check {errorList.length === 1 ? 'this answer' : 'these answers'}
+            {conductError
+              ? 'One more thing'
+              : errorList.length
+                ? 'Check these answers'
+                : 'Not saved'}
           </h2>
           <ul>
-            {errorList.map(([field, message]) => (
+            {conductError && <li>Please tick the box to continue.</li>}
+            {errorList.map(([field, text]) => (
               <li key={field}>
-                {FIELD_LABELS[field]}: {message}
+                {FIELD_LABELS[field]}: {text}
               </li>
             ))}
+            {message && !conductError && <li>{message}</li>}
           </ul>
         </div>
       )}
 
-      <div className={styles.body}>
-        {current.id === 'welcome' && (
-          <>
-            <p className={styles.lead}>
-              Ceempod is where people learn and build together. You join a small team, called a Pod,
-              and work on a real project with real feedback.
-            </p>
-            <ul className={styles.points}>
-              <li>
-                <AppIcon name="pods" size={20} />
-                <span>Learn by doing, in a Pod of people who share your goals.</span>
-              </li>
-              <li>
-                <AppIcon name="learn" size={20} />
+      <form action={step === 5 ? complete : save} onSubmit={beforeSubmit} noValidate>
+        <input type="hidden" name="step" value={step} />
+        <div className={styles.body}>
+          {step === 1 && (
+            <>
+              <TextField
+                label="Display name"
+                name="displayName"
+                hint="The name other members will see. A first name is fine."
+                required
+                maxLength={LIMITS.displayName}
+                autoComplete="given-name"
+                value={answers.displayName}
+                onChange={(e) => update({ displayName: e.target.value })}
+                error={errors.displayName}
+              />
+              <SelectField
+                label="Country (optional)"
+                name="country"
+                hint="Private. Only you can see this for now."
+                value={answers.country}
+                onChange={(e) => update({ country: e.target.value })}
+                error={errors.country}
+              >
+                <option value="">Not given</option>
+                {countries.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </SelectField>
+              <TextField
+                label="City (optional)"
+                name="city"
+                maxLength={LIMITS.city}
+                autoComplete="address-level2"
+                value={answers.city}
+                onChange={(e) => update({ city: e.target.value })}
+                error={errors.city}
+              />
+              <TextField
+                label="A line about you (optional)"
+                name="intro"
+                hint={`Up to ${LIMITS.intro} characters.`}
+                maxLength={LIMITS.intro}
+                value={answers.intro}
+                onChange={(e) => update({ intro: e.target.value })}
+                error={errors.intro}
+              />
+              {choices('intents', 'How do you want to take part? Choose any.', INTENT_OPTIONS)}
+            </>
+          )}
+
+          {step === 2 && (
+            <RadioGroup
+              legend="How much experience do you have? (optional)"
+              hint="It is not a grade, and it is never shown as proof of competence."
+              name="experience"
+              options={EXPERIENCE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+              value={answers.experience}
+              onChange={(v) => update({ experience: v })}
+              error={errors.experience}
+            />
+          )}
+
+          {step === 3 && (
+            <>
+              {choices(
+                'skills',
+                'Skills you have',
+                SKILL_OPTIONS,
+                'A skill is marked as demonstrated only after someone reviews your work.',
+              )}
+              {choices('learning', 'What you want to learn', LEARNING_OPTIONS)}
+              {choices('interests', 'Interests', INTEREST_OPTIONS)}
+            </>
+          )}
+
+          {step === 4 && (
+            <>
+              <SelectField
+                label="Time zone"
+                name="timeZone"
+                required
+                hint="Times on Ceempod are shown in this zone. Type to jump in the list."
+                value={zone}
+                onChange={(e) => update({ timeZone: e.target.value })}
+                error={errors.timeZone}
+              >
+                <optgroup label="Common">
+                  {zoneOptions
+                    .filter((z) => (FEATURED_TIME_ZONES as readonly string[]).includes(z.value))
+                    .map((z) => (
+                      <option key={z.value} value={z.value}>
+                        {z.label}
+                      </option>
+                    ))}
+                </optgroup>
+                <optgroup label="All time zones">
+                  {zoneOptions
+                    .filter((z) => !(FEATURED_TIME_ZONES as readonly string[]).includes(z.value))
+                    .map((z) => (
+                      <option key={z.value} value={z.value}>
+                        {z.label}
+                      </option>
+                    ))}
+                </optgroup>
+              </SelectField>
+              <RadioGroup
+                legend="Hours a week (optional)"
+                name="hours"
+                options={HOURS_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+                value={answers.hours}
+                onChange={(v) => update({ hours: v })}
+                error={errors.hours}
+              />
+              {choices('freeTimes', 'Usual free times', FREE_TIME_OPTIONS)}
+            </>
+          )}
+
+          {step === 5 && (
+            <>
+              <input type="hidden" name="timeZone" value={zone} />
+              <p className={styles.notice} data-draft-notice>
+                <AppIcon name="info" size={18} />
                 <span>
-                  Show what you can do with evidence from real work, not just certificates.
+                  Draft conduct code: the final wording will be published before the pilot.
                 </span>
-              </li>
-              <li>
-                <AppIcon name="lock" size={20} />
-                <span>Your profile is private until you choose to share it.</span>
-              </li>
-            </ul>
-            <p className={styles.hint}>
-              This takes about two minutes. You can change any answer later.
-            </p>
-          </>
-        )}
-
-        {current.id === 'about' && (
-          <>
-            <TextField
-              label="Your name"
-              hint="The name other members see. A first name is fine."
-              required
-              maxLength={MAX_NAME_LENGTH}
-              autoComplete="given-name"
-              value={answers.displayName}
-              onChange={(e) => update({ displayName: e.target.value })}
-              error={errors.displayName}
-            />
-            <RadioGroup
-              legend="Where are you right now?"
-              name="stage"
-              required
-              options={STAGE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
-              value={answers.stage}
-              onChange={(v) => update({ stage: v })}
-              error={errors.stage}
-            />
-            <RadioGroup
-              legend="How do you expect to take part?"
-              hint="This only describes how you take part. Everyone uses the same Ceempod, and you can change it any time."
-              name="participation"
-              required
-              options={PARTICIPATION_OPTIONS.map((o) => ({
-                value: o.value,
-                label: o.label,
-                hint: o.hint,
-              }))}
-              value={answers.participation}
-              onChange={(v) => update({ participation: v })}
-              error={errors.participation}
-            />
-          </>
-        )}
-
-        {current.id === 'interests' && (
-          <fieldset
-            className={styles.fieldset}
-            aria-describedby="interests-hint"
-            aria-invalid={errors.interests ? true : undefined}
-          >
-            <legend className={styles.legend}>
-              Which areas do you want to work in? <span className={styles.req}>(required)</span>
-            </legend>
-            <p id="interests-hint" className={styles.hint}>
-              Choose up to {MAX_INTERESTS}. They help match you with Pods and projects.{' '}
-              {answers.interests.length} chosen.
-            </p>
-            <div className={styles.choices}>
-              {INTEREST_OPTIONS.map((o) => {
-                const checked = answers.interests.includes(o.value);
-                return (
-                  <Checkbox
-                    key={o.value}
-                    label={o.label}
-                    checked={checked}
-                    disabled={!checked && answers.interests.length >= MAX_INTERESTS}
-                    onChange={() =>
-                      update({
-                        interests: checked
-                          ? answers.interests.filter((v) => v !== o.value)
-                          : [...answers.interests, o.value],
-                      })
-                    }
-                  />
-                );
-              })}
-            </div>
-            {errors.interests && (
-              <p className={styles.fieldError}>
-                <AppIcon name="alert" size={16} />
-                <span>{errors.interests}</span>
               </p>
-            )}
-          </fieldset>
-        )}
+              <ul className={styles.points}>
+                {CONDUCT_POINTS_DRAFT.map((p) => (
+                  <li key={p}>
+                    <AppIcon name="check" size={18} />
+                    <span>{p}</span>
+                  </li>
+                ))}
+              </ul>
+              <details>
+                <summary>Read the full conduct code</summary>
+                <p className={styles.hint}>
+                  The full conduct code is being written. Until it is published, the points above
+                  are the code you agree to. When it changes, you will be asked to read and accept
+                  it again.
+                </p>
+              </details>
+              <Checkbox
+                name="conduct"
+                value="accepted"
+                label="I have read the conduct code and I agree to follow it."
+                checked={conductTicked}
+                onChange={(e) => {
+                  setConductTicked(e.target.checked);
+                  if (e.target.checked) setConductError(false);
+                }}
+              />
+            </>
+          )}
+        </div>
 
-        {current.id === 'goals' && (
-          <>
-            <RadioGroup
-              legend="What is your main goal right now?"
-              name="goal"
-              required
-              options={GOAL_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
-              value={answers.goal}
-              onChange={(v) => update({ goal: v })}
-              error={errors.goal}
-            />
-            <RadioGroup
-              legend="How much time can you give each week?"
-              hint="A rough guess is fine. Pods plan work around it."
-              name="time"
-              required
-              options={TIME_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
-              value={answers.time}
-              onChange={(v) => update({ time: v })}
-              error={errors.time}
-            />
-          </>
-        )}
-
-        {current.id === 'review' && (
-          <>
-            <div className={styles.privacy}>
-              <AppIcon name="lock" size={20} />
-              <p>
-                <strong>Private by default.</strong> Nothing below is visible to anyone until you
-                choose to share it. You will decide who sees each part in Privacy settings.
-              </p>
-            </div>
-            <dl className={styles.summary}>
-              {summarise(answers).map((row) => (
-                <div key={row.label} className={styles.summaryRow}>
-                  <dt>{row.label}</dt>
-                  <dd>{row.value}</dd>
-                  <dd>
-                    <button
-                      type="button"
-                      className={styles.linkButton}
-                      onClick={() => goTo(row.step)}
-                    >
-                      Change<span className="cp-visually-hidden"> {row.label.toLowerCase()}</span>
-                    </button>
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </>
-        )}
-      </div>
-
-      <div className={styles.nav}>
-        {step > 0 && (
-          <Button variant="secondary" onClick={back}>
-            Back
+        <div className={styles.nav}>
+          {step > 1 && (
+            <Button type="button" variant="secondary" onClick={() => go((step - 1) as StepNumber)}>
+              Back
+            </Button>
+          )}
+          {step >= 2 && step <= 4 && (
+            <Button type="button" variant="ghost" onClick={() => go(5)}>
+              Skip optional steps
+            </Button>
+          )}
+          <Button type="submit" disabled={saving || completing}>
+            {step === 5
+              ? completing
+                ? 'Finishing…'
+                : 'Finish'
+              : saving
+                ? 'Saving…'
+                : 'Save and continue'}
           </Button>
-        )}
-        <Button onClick={next}>
-          {last ? 'Finish setup' : step === 0 ? 'Get started' : 'Continue'}
-        </Button>
-      </div>
+        </div>
+      </form>
     </section>
   );
 }

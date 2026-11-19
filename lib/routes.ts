@@ -28,7 +28,7 @@ export const ROUTES = {
   forgotPassword: { href: '/forgot-password', title: 'Reset your password', area: 'auth', status: 'live', purpose: 'Get a link to choose a new password.' },
   mfaStepUp: { href: '/auth/mfa', title: 'Confirm it’s you', area: 'auth', status: 'live', purpose: 'Enter the code from your authenticator app to continue (MFA step-up, spec v3).' },
   resetPassword: { href: '/reset-password', title: 'Choose a new password', area: 'auth', status: 'live', purpose: 'Set a new password from a reset link.' },
-  onboarding: { href: '/onboarding', title: 'Onboarding', area: 'onboarding', status: 'interface', plannedBatch: 'Batch C2 (saving answers to the profile)', purpose: 'A five-step onboarding after you sign up. Your profile stays private by default.' },
+  onboarding: { href: '/onboarding', title: 'Onboarding', area: 'onboarding', status: 'live', purpose: 'A five-step onboarding after you sign up, saved to your account as you go. Your answers stay private.' },
 
   // The five destinations (handoff §1, §7)
   appHome: { href: '/home', title: 'Home', area: 'member', status: 'interface', plannedBatch: 'Data after batch C1 and the B1 database', purpose: 'Your next step, Pod updates and anything waiting for you.' },

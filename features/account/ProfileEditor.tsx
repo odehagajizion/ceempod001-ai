@@ -5,7 +5,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
 import { Checkbox, RadioGroup, TextField, TextareaField } from '@/components/ui/Field';
 import { labelOf } from '@/lib/pods';
-import { parseDraft } from '@/lib/onboarding';
+import { parseDraft } from '@/lib/legacy-setup';
 import {
   EMPTY_PROFILE,
   PROFILE_AREA_OPTIONS,

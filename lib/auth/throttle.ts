@@ -41,6 +41,11 @@ export const PILOT_LIMITS = {
    * per-account sign-in limit; the Auth service's own MFA limits still apply behind it.
    */
   mfaPerAccount: { max: 10, windowMs: 15 * MINUTE },
+  /**
+   * Onboarding writes for one account (C2): every save counts. Five steps, saved again after going back,
+   * fit easily; scripted floods do not. Per instance until the shared-limiter decision.
+   */
+  onboardingPerAccount: { max: 60, windowMs: 15 * MINUTE },
 } satisfies Record<string, Limit>;
 
 export type LimitName = keyof typeof PILOT_LIMITS;
@@ -112,7 +117,10 @@ export class Throttle {
    * not). Every reservation must be settled exactly once. Null subjects (no trusted address) are skipped,
    * as in blocked() and record().
    */
-  reserve(entries: readonly (readonly [LimitName, string | null])[], now = Date.now()): Reservation | null {
+  reserve(
+    entries: readonly (readonly [LimitName, string | null])[],
+    now = Date.now(),
+  ): Reservation | null {
     if (entries.some(([name, subject]) => this.blocked(name, subject, now))) return null;
     const reservation: Reservation = [];
     for (const [name, subject] of entries) {
@@ -158,7 +166,8 @@ export const accountKey = (email: string) => email.trim().toLowerCase();
  * One account from one visitor address. Without a trusted address (null) every visitor shares one key per
  * account, so the limit falls back to per-account.
  */
-export const accountClientKey = (account: string, client: string | null) => `${account}\n${client ?? '-'}`;
+export const accountClientKey = (account: string, client: string | null) =>
+  `${account}\n${client ?? '-'}`;
 
 /**
  * The visitor's address from the one header the host is trusted to set (config: AUTH_CLIENT_IP_HEADER).
@@ -166,7 +175,10 @@ export const accountClientKey = (account: string, client: string | null) => `${a
  * earlier entries are whatever the client sent and can be forged. Anything that is not an IP address is
  * ignored, and without a configured header there is no per-address limit (null).
  */
-export function clientAddress(headerName: string | null, get: (name: string) => string | null): string | null {
+export function clientAddress(
+  headerName: string | null,
+  get: (name: string) => string | null,
+): string | null {
   if (!headerName) return null;
   const last = (get(headerName) ?? '').split(',').pop()?.trim() ?? '';
   return isIP(last) ? last : null;
