@@ -121,6 +121,14 @@ export function describe(e: LogEntry): Described {
       return { ...base, what: 'Withdrew evidence', detail: d.skill ? `Skill: ${skill(d.skill)}` : '' };
     case 'evidence.deleted':
       return { ...base, what: 'Deleted a draft that had been submitted before', detail: d.skill ? `Skill: ${skill(d.skill)}` : '' };
+    case 'skill_level.raised': {
+      const lv = (x: unknown) => ({ exploring: 'Exploring', practising: 'Practising', demonstrated: 'Demonstrated' })[str(x, 20) as 'exploring'] ?? '';
+      return {
+        ...base,
+        what: 'Raised a skill level',
+        detail: d.skill && lv(d.from) && lv(d.to) ? `${skill(d.skill)}: ${lv(d.from)} to ${lv(d.to)}` : '',
+      };
+    }
     case 'conduct.accepted':
       return { ...base, what: 'Accepted the code of conduct', detail: d.version ? `Version: ${str(d.version, 32)}` : '' };
     case 'profile.updated': {

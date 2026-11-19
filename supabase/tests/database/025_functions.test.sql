@@ -39,7 +39,9 @@ insert into allow_list values
   ('public.add_correction(p_assignment uuid, p_body text)', 'authenticated'),
   ('public.get_evidence_reviews(p_evidence uuid)', 'authenticated'),
   ('public.reply_to_reviewer(p_assignment uuid, p_reply text)', 'authenticated'),
-  ('public.start_revision(p_evidence uuid)', 'authenticated');
+  ('public.start_revision(p_evidence uuid)', 'authenticated'),
+  -- D3: the member's own levels
+  ('public.get_my_levels()', 'authenticated');
 select diag(format('T6 allow-list: %s %s:EXECUTE', signature, grantee)) from allow_list order by 1;
 
 select diag(format('T6: extension-owned function excluded: %s.%s(%s) (extension %s)', n.nspname, p.proname,

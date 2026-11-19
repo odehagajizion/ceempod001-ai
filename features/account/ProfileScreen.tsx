@@ -37,7 +37,7 @@ type Choice = 'intents' | 'skills' | 'learning' | 'interests' | 'freeTimes';
 function ProfileRows({ view, ownerAudiences }: { view: ProfileView; ownerAudiences?: OwnProfile['visibility'] }) {
   // The owner sees every row (empty ones as "Not added"); others see only shared rows that have a value.
   const rows = PROFILE_ROWS.filter(
-    (r) => view.visible.includes(r.id) && (ownerAudiences || rowValue(r.id, view.values, optionLabel)),
+    (r) => view.visible.includes(r.id) && (ownerAudiences || rowValue(r.id, view, optionLabel)),
   );
   if (rows.length === 0)
     return (
@@ -48,7 +48,7 @@ function ProfileRows({ view, ownerAudiences }: { view: ProfileView; ownerAudienc
   return (
     <dl className={styles.previewList}>
       {rows.map((r) => {
-        const value = rowValue(r.id, view.values, optionLabel);
+        const value = rowValue(r.id, view, optionLabel);
         return (
           <div key={r.id} data-row={r.id}>
             <dt>

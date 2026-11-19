@@ -57,7 +57,7 @@ select throws_ok($$select public.get_member_profile('b1000000-0000-4000-8000-000
 -- ----------------------------------------------------------------------------------- A edits and shares
 select set_config('request.jwt.claims', '{"sub":"b1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1"}', true);
 select is((select public.get_member_profile('b1000000-0000-4000-8000-000000000001') -> 'visible'),
-  '["name","headline","about","links","location","participation","skills","availability"]'::jsonb,
+  '["name","headline","about","links","location","participation","skills","availability","levels","reviewed_evidence"]'::jsonb,
   'owner: A sees every row of their own profile');
 select is((select public.update_profile('{"summary":"I build accessible tools.\nTwo lines.","links":["https://example.com/ada"]}')),
   array['links', 'summary'], 'edit: About (with a line break) and Links saved; the changed fields are returned');

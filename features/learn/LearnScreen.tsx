@@ -7,6 +7,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState, StatusChip } from '@/components/ui/Display';
 import { SelectField, TextField, TextareaField } from '@/components/ui/Field';
 import {
+  LEVEL_LABEL,
   LEVELS,
   LIMITS,
   SKILLS,
@@ -17,6 +18,7 @@ import {
   type Evidence,
   type EvidenceErrors,
   type Goal,
+  type SkillLevel,
 } from '@/lib/learn';
 import { formatInZone } from '@/lib/onboarding';
 import { memberTag, type ReviewThread } from '@/lib/review';
@@ -275,6 +277,7 @@ export function LearnScreen({
   past,
   timeZone,
   threads = {},
+  levels = [],
 }: {
   active: Goal | null;
   evidence: Evidence[];
@@ -282,6 +285,8 @@ export function LearnScreen({
   timeZone?: string;
   /** D2: the member's review threads per evidence id (reviewer never named). */
   threads?: Record<string, ReviewThread[]>;
+  /** D3: the member's reviewed levels; empty when unavailable. */
+  levels?: SkillLevel[];
 }) {
   const [adding, setAdding] = useState(false);
   const [closeState, close, closing] = useActionState(closeGoalAction, IDLE);
@@ -372,9 +377,27 @@ export function LearnScreen({
           Skills and levels
         </h2>
         <p className={styles.muted}>
-          Levels are {LEVELS.join(', ')}. A level changes only after a review of your evidence that “meets”. Reviews
-          are not running yet.
+          Levels are {LEVELS.join(', ')}. A level rises one step when a review of your evidence “meets” the standard,
+          and never goes down. Self-declared skills on your profile are separate.
         </p>
+        {levels.length > 0 && (
+          <dl className={styles.previewList} data-levels>
+            {levels.map((l) => (
+              <div key={l.skill} data-skill={l.skill}>
+                <dt>{skillLabel(l.skill)}</dt>
+                <dd>
+                  {LEVEL_LABEL[l.level]}
+                  {l.basis.length > 0 && (
+                    <span className={styles.muted}>
+                      {' '}
+                      · Basis: reviewed evidence ({l.basis.map((b) => `“${b.title}”, ${formatInZone(b.at, timeZone, 'date')}`).join('; ')})
+                    </span>
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
       </section>
 
       {past.length > 0 && (

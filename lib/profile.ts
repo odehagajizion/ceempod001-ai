@@ -47,6 +47,9 @@ export const PROFILE_ROWS = [
   { id: 'participation', label: 'Experience and how you take part' },
   { id: 'skills', label: 'Skills, learning and interests' },
   { id: 'availability', label: 'Availability' },
+  // D3 (S-7): from reviews only, default Only me like every row.
+  { id: 'levels', label: 'Skill levels' },
+  { id: 'reviewed_evidence', label: 'Reviewed evidence' },
 ] as const;
 export type RowId = (typeof PROFILE_ROWS)[number]['id'];
 const ROW_IDS = new Set<string>(PROFILE_ROWS.map((r) => r.id));
@@ -201,10 +204,25 @@ const many = (v: unknown, allowed: Set<string>) =>
   Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && allowed.has(x)))] : [];
 
 /** What one viewer sees: only the rows the database returned (P-8). */
+/** D3 (R-14): a skill's reviewed level. */
+export interface LevelRow {
+  skill: string;
+  level: 'exploring' | 'practising' | 'demonstrated';
+}
+export interface ReviewedItem {
+  title: string;
+  skill: string;
+  links: string[];
+}
+export const LEVEL_LABELS = { exploring: 'Exploring', practising: 'Practising', demonstrated: 'Demonstrated' } as const;
+
 export interface ProfileView {
   displayLabel: string;
   visible: RowId[];
   values: ProfileForm;
+  /** D3: present only when the row is visible to this viewer. */
+  levels: LevelRow[];
+  reviewedEvidence: ReviewedItem[];
 }
 
 export interface VisibilityChange {
@@ -229,7 +247,23 @@ export function parseProfileView(raw: unknown): ProfileView {
   const participation = obj(o.participation);
   const skills = obj(o.skills);
   const availability = obj(o.availability);
+  const levels = (Array.isArray(o.levels) ? o.levels : []).map(obj).flatMap((l) =>
+    LISTS.skills.has(str(l.skill, 40)) && Object.prototype.hasOwnProperty.call(LEVEL_LABELS, str(l.level, 20))
+      ? [{ skill: str(l.skill, 40), level: str(l.level, 20) as LevelRow['level'] }]
+      : [],
+  );
+  const reviewedEvidence = (Array.isArray(o.reviewed_evidence) ? o.reviewed_evidence : []).map(obj).flatMap((r) =>
+    str(r.title, 100)
+      ? [{
+          title: str(r.title, 100),
+          skill: pick(r.skill, LISTS.skills),
+          links: Array.isArray(r.links) ? r.links.filter((l): l is string => typeof l === 'string' && validLink(l)).slice(0, 3) : [],
+        }]
+      : [],
+  );
   return {
+    levels,
+    reviewedEvidence,
     displayLabel: str(o.display_label, PROFILE_LIMITS.name) || 'A Ceempod member',
     visible,
     values: {
@@ -273,7 +307,12 @@ export function parseOwnProfile(raw: unknown): OwnProfile {
 }
 
 /** The plain-language value of one row, for the profile and the preview. Empty rows give ''. */
-export function rowValue(row: RowId, v: ProfileForm, labels: (list: readonly Option[], value: string) => string): string {
+export function rowValue(
+  row: RowId,
+  view: Pick<ProfileView, 'values' | 'levels' | 'reviewedEvidence'>,
+  labels: (list: readonly Option[], value: string) => string,
+): string {
+  const v = view.values;
   const join = (list: readonly Option[], values: string[]) => values.map((x) => labels(list, x)).join(', ');
   switch (row) {
     case 'name':
@@ -302,6 +341,13 @@ export function rowValue(row: RowId, v: ProfileForm, labels: (list: readonly Opt
       return [v.hours ? labels(HOURS_OPTIONS, v.hours) : '', join(FREE_TIME_OPTIONS, v.freeTimes)]
         .filter(Boolean)
         .join('; ');
+    case 'levels':
+      return view.levels
+        .filter((l) => l.level !== 'exploring')
+        .map((l) => `${labels(SKILL_OPTIONS, l.skill)}: ${LEVEL_LABELS[l.level]}`)
+        .join(', ');
+    case 'reviewed_evidence':
+      return view.reviewedEvidence.map((r) => r.title).join(', ');
   }
 }
 
