@@ -217,7 +217,7 @@ try {
     await page.click('[data-filter="roles"]');
     await page.waitForURL((u) => u.searchParams.get('filter') === 'roles');
     const none = ((await page.textContent('main')) ?? '').includes('Nothing matches this filter yet.');
-    return [who === 'You' && /: (Only me|My Pods|All members) to (Only me|My Pods|All members)$/.test(detail) && /WAT|GMT+1/.test(when) && axe.length === 0 && JSON.stringify(actors) === '["you"]' && none,
+    return [who === 'You' && /: (Only me|My Pods|All members) to (Only me|My Pods|All members)$/.test(detail) && /WAT|GMT\+1/.test(when) && axe.length === 0 && JSON.stringify(actors) === '["you"]' && none,
       `who "${who}"; detail "${detail}"; when "${when}"; axe serious: ${axe.length}; "Your changes" actors ${JSON.stringify(actors)}; "Role changes" empty: ${none}`];
   }, page);
 
