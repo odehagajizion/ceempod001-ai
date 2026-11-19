@@ -100,7 +100,7 @@ async function ensureOnboarded() {
     const b = await c.rpc('complete_onboarding', { p_conduct_version: 'draft-1', p_time_zone: 'Africa/Lagos' });
     if (a.error || b.error) throw new Error('fixture onboarding failed');
   }
-  await c.auth.signOut();
+  await c.auth.signOut({ scope: 'local' }); // this client only
 }
 
 
@@ -124,7 +124,7 @@ async function memberSubmits() {
   if (e.error) throw new Error('could not save evidence');
   const sub = await c.rpc('submit_evidence', { p_evidence: e.data });
   if (sub.error) throw new Error('could not submit evidence');
-  await c.auth.signOut();
+  await c.auth.signOut({ scope: 'local' }); // this client only
 }
 async function signIn(page, email) {
   await page.goto(SITE + '/sign-in', { waitUntil: 'networkidle' });
@@ -155,7 +155,7 @@ try {
     stage = 'open case';
     await reviewer.click('[data-review-list] a');
     await reviewer.waitForURL((u) => u.pathname.startsWith('/review/'));
-    const lead = ((await reviewer.textContent('header')) ?? '').trim();
+    const lead = ((await reviewer.textContent('main header')) ?? '').trim();
     return [link && axe.length === 0 && lead.includes('For Ife') && lead.includes('Interview users well'),
       `account menu link: ${link}; axe serious: ${axe.length}; "${lead.replace(/\s+/g, ' ').slice(0, 120)}"`];
   }, reviewer);
@@ -177,7 +177,7 @@ try {
     await reviewer.click('dialog[open] button:has-text("Send review")');
     await reviewer.waitForSelector('[data-sent-review]', { timeout: 20000 });
     stage = 'correction';
-    await reviewer.getByLabel('Add a correction').fill('I meant: one line on consent is enough.');
+    await reviewer.getByRole('textbox', { name: 'Add a correction' }).fill('I meant: one line on consent is enough.');
     await reviewer.click('button:has-text("Add correction")');
     await reviewer.waitForFunction(() => document.querySelector('[aria-label="Corrections"]')?.textContent?.includes('one line on consent'), null, { timeout: 20000 });
     return [warns && refused, `confirmation warns: ${warns}; incomplete refused: ${refused}; sent and corrected`];
