@@ -37,6 +37,7 @@
     "db:test:evidence": "node scripts/db/run-supabase.mjs test db supabase/tests/evidence",
     "db:test:concurrency": "node scripts/db/run-supabase.mjs test db supabase/tests/concurrency",
     "db:test:mfa-fixture": "node scripts/db/run-supabase.mjs test db supabase/tests/mfa-fixture",
+    "db:test:review-fixture": "node scripts/db/run-supabase.mjs test db supabase/tests/review-fixture",
     "db:export-env": "node scripts/db/export-local-env.mjs",
     "db:types": "node scripts/db/gen-types.mjs",
     "db:types:check": "node scripts/db/gen-types.mjs --check",
@@ -46,6 +47,7 @@
     "test:onboarding-real": "node tests/onboarding-real-supabase.mjs",
     "test:profile-real": "node tests/profile-real-supabase.mjs",
     "test:learn-real": "node tests/learn-real-supabase.mjs",
+    "test:review-real": "node tests/review-real-supabase.mjs",
     "db:migration:new": "node scripts/db/run-supabase.mjs migration new"
   },
   "dependencies": {

@@ -19,6 +19,8 @@ import {
   type Goal,
 } from '@/lib/learn';
 import { formatInZone } from '@/lib/onboarding';
+import { memberTag, type ReviewThread } from '@/lib/review';
+import { MemberReviewPanel } from '../review/MemberReviewPanel';
 import {
   closeGoalAction,
   createGoalAction,
@@ -176,7 +178,18 @@ function EvidenceForm({ goal, item, onDone }: { goal: Goal; item?: Evidence; onD
 }
 
 /** One evidence item with only the actions its state allows (G-6, G-7). */
-function EvidenceItem({ goal, item, timeZone }: { goal: Goal; item: Evidence; timeZone?: string }) {
+function EvidenceItem({
+  goal,
+  item,
+  timeZone,
+  threads = [],
+}: {
+  goal: Goal;
+  item: Evidence;
+  timeZone?: string;
+  threads?: ReviewThread[];
+}) {
+  const latest = threads[threads.length - 1];
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [state, step, pending] = useActionState(evidenceStepAction, IDLE);
@@ -186,7 +199,7 @@ function EvidenceItem({ goal, item, timeZone }: { goal: Goal; item: Evidence; ti
     <li className={styles.logRow} data-evidence={item.status}>
       <p className={styles.rowTitle}>
         {item.title}{' '}
-        <StatusChip tone={item.status === 'draft' ? 'neutral' : 'info'}>{evidenceState(item)}</StatusChip>
+        <StatusChip tone={item.status === 'draft' ? 'neutral' : 'info'}>{memberTag(latest) || evidenceState(item)}</StatusChip>
       </p>
       <p className={styles.muted}>
         {skillLabel(item.skill)}
@@ -235,6 +248,9 @@ function EvidenceItem({ goal, item, timeZone }: { goal: Goal; item: Evidence; ti
       {!can.edit && item.assigned && (
         <p className={styles.muted}>A reviewer has been assigned, so this can no longer change.</p>
       )}
+      {latest && (
+        <MemberReviewPanel evidenceId={item.id} latest={latest} goalActive={goal.status === 'active'} timeZone={timeZone} />
+      )}
       <ConfirmDialog
         open={confirmDelete}
         title="Delete this draft?"
@@ -258,11 +274,14 @@ export function LearnScreen({
   evidence,
   past,
   timeZone,
+  threads = {},
 }: {
   active: Goal | null;
   evidence: Evidence[];
   past: { goal: Goal; evidence: Evidence[] }[];
   timeZone?: string;
+  /** D2: the member's review threads per evidence id (reviewer never named). */
+  threads?: Record<string, ReviewThread[]>;
 }) {
   const [adding, setAdding] = useState(false);
   const [closeState, close, closing] = useActionState(closeGoalAction, IDLE);
@@ -322,7 +341,7 @@ export function LearnScreen({
                 <h3 className={styles.rowTitle}>Completed, review pending</h3>
                 <ol className={styles.log}>
                   {sent.map((e) => (
-                    <EvidenceItem key={e.id} goal={active} item={e} timeZone={timeZone} />
+                    <EvidenceItem key={e.id} goal={active} item={e} timeZone={timeZone} threads={threads[e.id]} />
                   ))}
                 </ol>
               </>
@@ -332,7 +351,7 @@ export function LearnScreen({
                 <h3 className={styles.rowTitle}>Drafts</h3>
                 <ol className={styles.log}>
                   {drafts.map((e) => (
-                    <EvidenceItem key={e.id} goal={active} item={e} timeZone={timeZone} />
+                    <EvidenceItem key={e.id} goal={active} item={e} timeZone={timeZone} threads={threads[e.id]} />
                   ))}
                 </ol>
               </>

@@ -25,7 +25,21 @@ insert into allow_list values
   ('public.save_evidence(p_evidence uuid, p_fields jsonb)', 'authenticated'),
   ('public.submit_evidence(p_evidence uuid)', 'authenticated'),
   ('public.withdraw_evidence(p_evidence uuid)', 'authenticated'),
-  ('public.delete_evidence_draft(p_evidence uuid)', 'authenticated');
+  ('public.delete_evidence_draft(p_evidence uuid)', 'authenticated'),
+  -- D2: review (each function checks who may act: Guild lead at aal2, the assigned reviewer, or the member)
+  ('public.get_assignment_queue()', 'authenticated'),
+  ('public.get_reviewer_options(p_evidence uuid)', 'authenticated'),
+  ('public.assign_review(p_evidence uuid, p_reviewer uuid, p_confirm_repeat boolean)', 'authenticated'),
+  ('public.get_my_assignments()', 'authenticated'),
+  ('public.get_review_case(p_assignment uuid)', 'authenticated'),
+  ('public.decline_review(p_assignment uuid)', 'authenticated'),
+  ('public.declare_conflict(p_assignment uuid)', 'authenticated'),
+  ('public.ask_for_more_information(p_assignment uuid, p_question text)', 'authenticated'),
+  ('public.send_review(p_assignment uuid, p_ratings text[], p_decision text, p_feedback text)', 'authenticated'),
+  ('public.add_correction(p_assignment uuid, p_body text)', 'authenticated'),
+  ('public.get_evidence_reviews(p_evidence uuid)', 'authenticated'),
+  ('public.reply_to_reviewer(p_assignment uuid, p_reply text)', 'authenticated'),
+  ('public.start_revision(p_evidence uuid)', 'authenticated');
 select diag(format('T6 allow-list: %s %s:EXECUTE', signature, grantee)) from allow_list order by 1;
 
 select diag(format('T6: extension-owned function excluded: %s.%s(%s) (extension %s)', n.nspname, p.proname,

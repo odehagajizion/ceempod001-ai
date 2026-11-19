@@ -15,7 +15,16 @@ const ICONS = { profile: 'user', settings: 'menu', privacy: 'lock', security: 's
  * Tab navigation. Closes on Escape (focus returns to the button), outside click, and choosing a link.
  * Placement of these entries is provisional (readiness plan GAP-09).
  */
-export function AccountMenu({ email, showGuild }: { email?: string; showGuild: boolean }) {
+export function AccountMenu({
+  email,
+  showGuild,
+  showReviews = false,
+}: {
+  email?: string;
+  showGuild: boolean;
+  /** Reviewer role holders (D2): their review queue. */
+  showReviews?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
@@ -56,6 +65,14 @@ export function AccountMenu({ email, showGuild }: { email?: string; showGuild: b
               </Link>
             </li>
           ))}
+          {showReviews && (
+            <li>
+              <Link href={ROUTES.reviewQueue.href} className={styles.accountLink} onClick={() => setOpen(false)}>
+                <AppIcon name="check" size={18} />
+                {ROUTES.reviewQueue.title}
+              </Link>
+            </li>
+          )}
           {showGuild && (
             <li>
               <Link href={ROUTES.guild.href} className={styles.accountLink} onClick={() => setOpen(false)}>

@@ -18,6 +18,7 @@ const ICONS = { appHome: 'home', learn: 'learn', discover: 'discover', pods: 'po
 export function AppShell({ viewer, children }: { viewer: Viewer; children: ReactNode }) {
   const items: NavItem[] = PRIMARY_NAV.map((key) => ({ href: ROUTES[key].href, label: ROUTES[key].title, icon: ICONS[key] }));
   const showGuild = viewer.roles.some((r) => (GUILD_ROLES as readonly string[]).includes(r));
+  const showReviews = viewer.roles.includes('reviewer');
 
   return (
     <div className={styles.shell}>
@@ -28,7 +29,7 @@ export function AppShell({ viewer, children }: { viewer: Viewer; children: React
           <Logo tone="light" />
         </Link>
         <p className={styles.notice}>Preview: your account works; Pods, projects and other saved data are not connected yet.</p>
-        <AccountMenu email={viewer.email} showGuild={showGuild} />
+        <AccountMenu email={viewer.email} showGuild={showGuild} showReviews={showReviews} />
       </header>
 
       <PrimaryNav items={items} />

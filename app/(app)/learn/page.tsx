@@ -3,6 +3,7 @@ import { FinishSetupFirst } from '@/features/account/ProfileStates';
 import { LearnScreen } from '@/features/learn/LearnScreen';
 import { ErrorState } from '@/components/ui/Display';
 import { loadLearn } from '@/lib/learn-data';
+import { loadThreads } from '@/lib/review-data';
 import { ROUTES } from '@/lib/routes';
 import { requireViewer } from '@/lib/viewer';
 import styles from '@/features/account/settings.module.css';
@@ -23,5 +24,16 @@ export default async function Page() {
         </ErrorState>
       </div>
     );
-  return <LearnScreen active={result.active} evidence={result.evidence} past={result.past} timeZone={viewer.timeZone} />;
+  // D2: review threads for the active goal's submitted evidence (the reviewer is never named).
+  const ids = result.evidence.filter((e) => e.status === 'completed').map((e) => e.id);
+  const threads = (ids.length ? await loadThreads(ids) : {}) ?? {};
+  return (
+    <LearnScreen
+      active={result.active}
+      evidence={result.evidence}
+      past={result.past}
+      timeZone={viewer.timeZone}
+      threads={threads}
+    />
+  );
 }
