@@ -58,7 +58,7 @@ select public.submit_evidence((select id from ids where label = 'e1r'));
 select pg_temp.review('e1r', 'meets');
 select set_config('request.jwt.claims', '{"sub":"b1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1"}', true);
 select is(pg_temp.level_of('research'), 'practising', 'S-2: a "meets" raises Exploring to Practising (D3 acceptance)');
-select is((select jsonb_array_length(l -> 'basis')) from jsonb_array_elements(public.get_my_levels()) l where l ->> 'skill' = 'research'), 1,
+select is((select jsonb_array_length(l -> 'basis') from jsonb_array_elements(public.get_my_levels()) l where l ->> 'skill' = 'research'), 1,
   'S-6: the raise shows its basis');
 
 -- A second revision in the same chain that meets does not raise again (S-3).
