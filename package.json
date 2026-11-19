@@ -49,6 +49,7 @@
     "test:profile-real": "node tests/profile-real-supabase.mjs",
     "test:learn-real": "node tests/learn-real-supabase.mjs",
     "test:review-real": "node tests/review-real-supabase.mjs",
+    "test:pods-real": "node tests/pods-real-supabase.mjs",
     "db:migration:new": "node scripts/db/run-supabase.mjs migration new"
   },
   "dependencies": {

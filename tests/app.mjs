@@ -798,113 +798,79 @@ await section('ui-1a responsive', async () => {
   }
 });
 
-// ---------- 7c. UI-1B: Discover, My Pods, Start a Pod, Pod workspace. Pods are not connected yet.
-await section('ui-1b discover', async () => {
+// ---------- 7c. E2a: Discover, My Pods, Start a Pod and a Pod page read and write through the database. This
+// suite's auth stand-in has no database, so each page must say plainly that it could not be loaded (or saved) and
+// never show invented Pods. Creating, joining, deciding, leaving and the members-only 404 run against the real
+// local stack (tests/pods-real-supabase.mjs; database rules in supabase/tests/database/120).
+await section('e2a discover and my pods without a data source', async () => {
   const page = await newPage(browser, VIEWPORTS.desktop);
+  const writes = trackWrites(page);
   await open(page, url('/discover'));
   check((await page.textContent('h1'))?.trim() === 'Discover', '/discover has its own page heading');
   const cur = await page.$eval('nav[aria-label="Main"] a[aria-current="page"]', (a) => a.textContent.trim());
   check(cur === 'Discover', 'Discover is the current destination', cur);
-  const empty = await page.textContent('main');
-  check(empty.includes('No open Pods can be shown yet') && !!(await page.$('[data-backend-notice]')), 'no listings: an honest "cannot be shown yet" state, no examples');
-  await page.fill('input[type="search"]', 'maps');
-  check(!!(await page.$('button:has-text("Clear 1 filter")')), 'typing a search counts as one active filter');
-  await page.getByLabel('Area').selectOption('design');
-  await page.getByRole('checkbox', { name: 'Only Pods with open places' }).check();
-  check(!!(await page.$('button:has-text("Clear 3 filters")')), 'area and open-places filters are counted too');
-  await page.click('button:has-text("Clear 3 filters")');
-  const reset = await page.evaluate(() => ({ q: document.querySelector('input[type="search"]').value, area: document.querySelector('select').value, open: document.querySelector('input[type="checkbox"]').checked }));
-  check(reset.q === '' && reset.area === '' && reset.open === false, 'Clear filters resets every filter', JSON.stringify(reset));
+  const main = await page.textContent('main');
+  check(main.includes('Pods could not be loaded') && main.includes('Nothing is lost') && !(await page.$('[data-pod-card]')), 'no data source: an honest "could not be loaded" state, no example Pods');
+  check(!/fits you|suggested for you/i.test(main), 'no suggestions or fit labels (R-19)');
+  await page.getByLabel('Focus skill').selectOption('design');
+  await page.getByRole('checkbox', { name: 'Include Pods with no open seats' }).check();
+  await Promise.all([page.waitForURL(/skill=design/), page.click('button:has-text("Show Pods")')]);
+  check(page.url().includes('full=1') && (await page.getByLabel('Focus skill').inputValue()) === 'design', 'filters are a plain GET form: the address keeps them and the form shows them', page.url());
+  await open(page, url('/discover?skill=not-a-skill&time=x'));
+  check((await page.getByLabel('Focus skill').inputValue()) === '', 'an unknown filter value is ignored');
   check((await page.$eval('main a[href="/pods/new"]', (a) => a.textContent.trim())) === 'Start a Pod', 'Discover offers to start a Pod');
   check((await page.$$eval('main ol li', (l) => l.length)) === 3, 'How Pods form: three steps');
+  await open(page, url('/pods'));
+  const mine = await page.textContent('main');
+  check((await page.textContent('h1'))?.trim() === 'My Pods' && mine.includes('Your Pods could not be loaded'), '/pods: heading and an honest "could not be loaded" state');
+  const links = await page.$$eval('main header a', (as) => as.map((a) => [a.textContent.trim(), a.getAttribute('href')]));
+  check(JSON.stringify(links) === JSON.stringify([['Find a Pod', '/discover'], ['Start a Pod', '/pods/new']]), 'My Pods offers Find a Pod and Start a Pod', JSON.stringify(links));
+  check(writes.length === 0, 'nothing is sent while browsing', writes.slice(0, 3).join(', '));
   await page.close();
 });
 
-await section('ui-1b my pods and workspace route', async () => {
-  const page = await newPage(browser, VIEWPORTS.desktop);
-  await open(page, url('/pods'));
-  check((await page.textContent('h1'))?.trim() === 'My Pods' && !!(await page.$('[data-backend-notice]')), '/pods: heading and honest notice');
-  const links = await page.$$eval('main header a', (as) => as.map((a) => [a.textContent.trim(), a.getAttribute('href')]));
-  check(JSON.stringify(links) === JSON.stringify([['Find a Pod', '/discover'], ['Start a Pod', '/pods/new']]), 'My Pods offers Find a Pod and Start a Pod', JSON.stringify(links));
-  const ws = await authedFetch('/pods/design-pod-1');
-  const html = await ws.text();
-  check(ws.status === 200 && html.includes('Pods are not connected yet, so this Pod cannot be shown') && html.includes('data-backend-notice') && !html.includes('could not be loaded'), 'a Pod workspace URL, signed in: an honest "not connected yet" state, not an error');
-  for (const bad of ['/pods/BAD_ID', '/pods/a%20b', '/pods/-lead']) {
+await section('e2a pod page routes', async () => {
+  for (const bad of ['/pods/BAD_ID', '/pods/a%20b', '/pods/-lead', '/pods/design-pod-1']) {
     const r = await authedFetch(bad);
     check(r.status === 404, `malformed Pod id is 404 (${bad})`, String(r.status));
   }
-  await open(page, url('/pods/new'));
-  const cur = await page.$eval('nav[aria-label="Main"] a[aria-current="page"]', (a) => a.textContent.trim());
-  check(cur === 'My Pods', 'Start a Pod sits under My Pods in the navigation', cur);
-  await page.close();
+  const r = await authedFetch('/pods/00000000-0000-4000-8000-000000000001');
+  const html = await r.text();
+  check(r.status === 200 && html.includes('This Pod could not be loaded') && !html.includes('data-pod-members'), 'a well-formed Pod id with no data source: an honest "could not be loaded" state, nothing shown');
 });
 
-await section('ui-1b start a pod (phone width)', async () => {
+await section('e2a start a pod (phone width)', async () => {
   const page = await newPage(browser, VIEWPORTS.mobile);
-  const writes = trackWrites(page);
-  const h1 = async () => (await page.textContent('h1'))?.trim();
-  const cont = () => page.click('button:has-text("Continue")');
   await open(page, url('/pods/new'));
-  check((await h1()) === 'What your Pod is for' && !!(await page.$('[data-backend-notice]')), 'Start a Pod: first step and the "cannot be saved yet" notice');
-  await cont();
-  check(await focusMovesTo(page, 'pod-errors'), 'missing answers: the error summary appears and receives focus');
+  check((await page.textContent('h1'))?.trim() === 'Start a Pod', 'Start a Pod has its own heading');
+  await page.click('button:has-text("Create Pod")');
+  await page.waitForSelector('[data-pod-result]');
+  const errs = await page.textContent('main');
+  check(errs.includes('Give the Pod a name.') && errs.includes('Choose 1 to 3 focus skills.') && errs.includes('Choose the weekly time.'), 'missing answers are named next to their fields');
   await page.getByLabel('Pod name').fill('Accessible maps');
   await page.getByLabel('What will the Pod work on?').fill('too short');
-  await page.getByRole('checkbox', { name: 'Software development' }).check();
-  await page.getByRole('checkbox', { name: 'Design and user experience' }).check();
-  await cont();
-  check((await page.textContent('#pod-errors'))?.includes('Purpose'), 'a purpose under 20 characters is rejected');
-  await page.getByLabel('What will the Pod work on?').fill('Build a city map app that works well with screen readers.');
-  await cont();
-  check((await h1()) === 'How your Pod works', 'valid purpose moves to the shape step');
-  await page.getByRole('radio', { name: '3 people' }).check();
+  for (const n of ['Writing', 'Design', 'Data']) await page.getByRole('checkbox', { name: n, exact: true }).check();
+  check(await page.getByRole('checkbox', { name: 'Research', exact: true }).isDisabled(), 'a fourth focus skill cannot be chosen');
   await page.getByRole('radio', { name: '3 to 6 hours a week' }).check();
-  await page.getByRole('radio', { name: /^A weekly check-in/ }).check();
-  await cont();
-  check((await h1()) === 'Who your Pod needs', 'moves to the roles step');
-  const coord = page.getByRole('checkbox', { name: 'Coordinator (always needed)' });
-  check((await coord.isChecked()) && (await coord.isDisabled()), 'the coordinator is always needed');
-  for (const n of ['Builder', 'Designer', 'Researcher']) await page.getByRole('checkbox', { name: new RegExp(`^${n}`) }).first().check();
-  await page.getByRole('checkbox', { name: 'Coordinator', exact: true }).check();
-  await cont();
-  check((await page.textContent('#pod-errors'))?.includes('A Pod of 3 can cover up to 3'), 'more responsibilities than people is rejected');
-  await page.getByRole('checkbox', { name: /^Researcher/ }).first().uncheck();
-  await cont();
-  check((await h1()) === 'Review your Pod', 'the last step is the review');
-  const rows = await page.$$eval('dl > div', (ds) => ds.map((d) => [d.querySelector('dt').textContent.trim(), d.querySelector('dd').textContent.trim()]));
-  const row = (k) => rows.find((r) => r[0] === k)?.[1];
-  check(row('Size') === '3 people' && row('Responsibilities needed') === 'Coordinator, Builder, Designer' && row('You will take on') === 'Coordinator', 'review shows the answers', JSON.stringify(rows));
-  await page.getByRole('button', { name: 'Change size' }).click();
-  check((await h1()) === 'How your Pod works' && (await page.getByRole('radio', { name: '3 people' }).isChecked()), 'Change returns to the right step with answers kept');
-  await cont(); await cont();
+  await page.getByRole('radio', { name: 'A weekly check-in' }).check();
   await page.click('button:has-text("Create Pod")');
-  check((await h1()) === 'Preview of your Pod', 'Create Pod shows the preview, not a fake success');
-  const pv = await page.evaluate(() => {
-    const s = document.querySelector('section[aria-label="Workspace preview"]');
-    return {
-      badge: s.textContent.includes('Preview: not saved'),
-      name: s.querySelector('h2')?.textContent.trim(),
-      members: s.querySelectorAll('section[aria-labelledby="ws-members"] li').length,
-      open: [...s.querySelectorAll('section[aria-labelledby="ws-roles"] li')].filter((l) => l.textContent.includes('Open')).length,
-      facts: [...s.querySelectorAll('dl div')].map((d) => d.textContent.trim()),
-      project: s.textContent.includes('No project chosen yet'),
-    };
-  });
-  check(pv.badge && pv.name === 'Accessible maps' && pv.members === 1 && pv.open === 2 && pv.facts[0] === 'Members1 of 3' && pv.project, 'preview: only what was entered (one member, two open responsibilities, no project)', JSON.stringify(pv));
+  await page.waitForFunction(() => document.querySelector('main')?.textContent.includes('in at least 20 characters'));
+  check((await page.getByLabel('Pod name').inputValue()) === 'Accessible maps', 'a short purpose is rejected and the answers are kept');
+  await page.getByLabel('What will the Pod work on?').fill('Build a city map app that works well with screen readers.');
+  await page.click('button:has-text("Create Pod")');
+  await page.waitForFunction(() => document.querySelector('[data-pod-result]')?.textContent.includes('Nothing was lost'));
+  check(new URL(page.url()).pathname === '/pods/new', 'with no data source the Pod is not created and the page says so (no fake success)');
   const sw = await page.evaluate(() => document.documentElement.scrollWidth);
-  check(sw <= 390, 'preview has no horizontal overflow at 390px', `scrollWidth ${sw}`);
+  check(sw <= 390, 'no horizontal overflow at 390px', `scrollWidth ${sw}`);
   const ax = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
-  check(ax.violations.length === 0, 'axe: Pod preview has no violations', ax.violations.map((x) => `${x.id} (${x.impact})`).join(', '));
-  await page.click('button:has-text("Edit details")');
-  check((await h1()) === 'What your Pod is for' && (await page.getByLabel('Pod name').inputValue()) === 'Accessible maps', 'Edit details returns to the start with everything kept');
-  check(writes.length === 0, 'nothing is sent: no non-GET requests while starting a Pod', writes.slice(0, 3).join(', '));
+  check(ax.violations.length === 0, 'axe: Start a Pod has no violations', ax.violations.map((x) => `${x.id} (${x.impact})`).join(', '));
   await page.close();
 });
 
 await section('ui-1b responsive', async () => {
   for (const w of [320, 390, 768, 1024, 1440]) {
     const page = await newPage(browser, { width: w, height: 900 });
-    for (const p of ['/discover', '/pods', '/pods/new', '/pods/design-pod-1', '/pods/plan', '/pods/design-pod-1/project', '/ventures/apply', '/ventures/applications', '/guild', '/design/guild', '/profile', '/settings', '/settings/privacy', '/settings/notifications', '/inbox', '/help']) {
+    for (const p of ['/discover', '/pods', '/pods/new', '/pods/00000000-0000-4000-8000-000000000001', '/pods/plan', '/pods/design-pod-1/project', '/ventures/apply', '/ventures/applications', '/guild', '/design/guild', '/profile', '/settings', '/settings/privacy', '/settings/notifications', '/inbox', '/help']) {
       await open(page, url(p));
       const sw = await page.evaluate(() => document.documentElement.scrollWidth);
       check(sw <= w, `no horizontal overflow on ${p} at ${w}px`, `scrollWidth ${sw}`);

@@ -48,7 +48,17 @@ insert into allow_list values
   ('public.assign_appeal(p_appeal uuid, p_decider uuid)', 'authenticated'),
   ('public.get_my_appeal_cases()', 'authenticated'),
   ('public.get_appeal_case(p_appeal uuid)', 'authenticated'),
-  ('public.decide_appeal(p_appeal uuid, p_outcome text, p_reasoning text)', 'authenticated');
+  ('public.decide_appeal(p_appeal uuid, p_outcome text, p_reasoning text)', 'authenticated'),
+  -- E2a: Pods and membership (members only; the database checks Founder, seats, limits and membership)
+  ('public.create_pod(p_name text, p_purpose text, p_focus_skills text[], p_seats integer, p_weekly_time text, p_rhythm text, p_label text)', 'authenticated'),
+  ('public.list_open_pods(p_skill text, p_weekly_time text, p_open_only boolean)', 'authenticated'),
+  ('public.get_pod(p_pod uuid)', 'authenticated'),
+  ('public.get_my_pods()', 'authenticated'),
+  ('public.request_to_join(p_pod uuid, p_note text, p_label text)', 'authenticated'),
+  ('public.withdraw_request(p_request uuid)', 'authenticated'),
+  ('public.decide_request(p_request uuid, p_accept boolean, p_reason text)', 'authenticated'),
+  ('public.leave_pod(p_pod uuid)', 'authenticated'),
+  ('public.close_pod(p_pod uuid)', 'authenticated');
 select diag(format('T6 allow-list: %s %s:EXECUTE', signature, grantee)) from allow_list order by 1;
 
 select diag(format('T6: extension-owned function excluded: %s.%s(%s) (extension %s)', n.nspname, p.proname,

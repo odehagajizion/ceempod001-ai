@@ -1,0 +1,100 @@
+// E2a Pods model (lib/pod.ts): the form rules match the database, and the functions' JSON is read defensively
+// (no fit labels, names as the database gives them). Pure: no network, no database.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  FOCUS_SKILLS,
+  LABELS,
+  LIMITS,
+  RHYTHM,
+  WEEKLY_TIME,
+  parseCard,
+  parseCards,
+  parseDetail,
+  parseMyPods,
+  validatePod,
+  type PodForm,
+} from '../../lib/pod.ts';
+
+const MIGRATION = readFileSync(
+  join(import.meta.dirname, '..', '..', 'supabase', 'migrations', '20261129120000_e2a_pods.sql'),
+  'utf8',
+);
+const ID = '0b6f8c1e-3c1a-4d7e-9f00-1234567890ab';
+const ID2 = '1c7f9d2f-4d2b-4e8f-8a11-234567890abc';
+const good: PodForm = {
+  name: 'Accessible maps',
+  purpose: 'Build a city map app that works with screen readers.',
+  focusSkills: ['design', 'research'],
+  seats: 4,
+  weeklyTime: '3-6',
+  rhythm: 'weekly',
+  label: 'builder',
+};
+
+test('E-2: weekly time, rhythm and labels match the database lists; eight focus skills', () => {
+  const list = (o: readonly { value: string }[]) => o.map((x) => `'${x.value}'`).join(', ');
+  assert.ok(MIGRATION.includes(`when 'weekly_time' then array[${list(WEEKLY_TIME)}]`));
+  assert.ok(MIGRATION.includes(`when 'rhythm' then array[${list(RHYTHM)}]`));
+  assert.ok(MIGRATION.includes(`label text not null check (label in (${list(LABELS)}))`));
+  assert.equal(FOCUS_SKILLS.length, 8);
+  assert.ok(MIGRATION.includes('seats smallint not null check (seats between 3 and 6)'));
+  assert.ok(MIGRATION.includes('char_length(purpose) >= 20'));
+});
+
+test('E-2: a complete form passes; each rule is named', () => {
+  assert.deepEqual(validatePod(good), {});
+  const e = validatePod({ name: ' ', purpose: 'short', focusSkills: [], seats: 7, weeklyTime: 'x', rhythm: '', label: 'lead' });
+  assert.deepEqual(Object.keys(e).sort(), ['focusSkills', 'label', 'name', 'purpose', 'rhythm', 'seats', 'weeklyTime']);
+  assert.ok(validatePod({ ...good, name: 'x'.repeat(LIMITS.name + 1) }).name);
+  assert.ok(validatePod({ ...good, name: 'two\nlines' }).name);
+  assert.ok(validatePod({ ...good, purpose: 'x'.repeat(LIMITS.purpose + 1) }).purpose);
+  assert.ok(validatePod({ ...good, purpose: `Has a control character\u0007 in the middle.` }).purpose);
+  assert.ok(validatePod({ ...good, focusSkills: ['design', 'data', 'writing', 'research'] }).focusSkills);
+  assert.ok(validatePod({ ...good, focusSkills: ['astrology'] }).focusSkills);
+  assert.ok(validatePod({ ...good, seats: 2 }).seats);
+  assert.ok(validatePod({ ...good, seats: 3.5 }).seats);
+});
+
+test('E-3, E-7: a card is read field by field; anything extra (such as fit labels) is dropped', () => {
+  const c = parseCard({
+    pod_id: ID, name: 'Maps', purpose: 'Build maps.', focus_skills: ['design', 'astrology', 3], seats: 4, open_seats: -1,
+    weekly_time: '3-6', rhythm: 'weekly', founder: '', fit: 'Fits you', members: ['x'],
+  });
+  assert.deepEqual(c, {
+    podId: ID, name: 'Maps', purpose: 'Build maps.', focusSkills: ['design'], seats: 4, openSeats: 0,
+    weeklyTime: '3-6', rhythm: 'weekly', founder: 'A Ceempod member',
+  });
+  assert.equal(parseCard({ pod_id: 'not-an-id' }), null);
+  assert.deepEqual(parseCards([{ pod_id: ID }, null, 'x', { pod_id: 'bad' }]).map((p) => p.podId), [ID]);
+  assert.deepEqual(parseCards({ not: 'a list' }), []);
+});
+
+test('E-6: My Pods reads the role, pending counts and the member\'s own requests', () => {
+  const m = parseMyPods({
+    pods: [{ pod_id: ID, name: 'Maps', role: 'founder', label: 'builder', pending_requests: 2 }, { pod_id: ID2, role: 'admin' }],
+    requests: [{ request_id: ID2, pod_id: ID, pod_name: 'Maps', label: 'learner', requested_at: '2026-11-19T10:00:00Z' }, { request_id: 'x' }],
+  });
+  assert.deepEqual(m.pods.map((p) => [p.role, p.pendingRequests]), [['founder', 2], ['member', 0]]);
+  assert.deepEqual(m.requests, [{ requestId: ID2, podId: ID, podName: 'Maps', label: 'learner', requestedAt: '2026-11-19T10:00:00Z' }]);
+  assert.deepEqual(parseMyPods(null), { pods: [], requests: [] });
+});
+
+test('E-3, E-4: a Pod page reads members and (for the Founder) requests; a missing name stays private', () => {
+  const d = parseDetail({
+    pod_id: ID, name: 'Maps', status: 'open', founder_is_me: true,
+    members: [{ name: 'Ada', role: 'founder', label: 'builder', is_me: true }, { role: 'owner', label: 'learner' }],
+    requests: [{ request_id: ID2, note: 'Hello', label: 'learner', requested_at: 't' }, { request_id: 'bad' }],
+  });
+  assert.ok(d);
+  assert.equal(d.founderIsMe, true);
+  assert.deepEqual(d.members, [
+    { name: 'Ada', role: 'founder', label: 'builder', isMe: true },
+    { name: 'A Ceempod member', role: 'member', label: 'learner', isMe: false },
+  ]);
+  assert.deepEqual(d.requests, [{ requestId: ID2, name: 'A Ceempod member', note: 'Hello', label: 'learner', requestedAt: 't' }]);
+  assert.equal(parseDetail({ pod_id: ID, founder_is_me: 'true' })?.founderIsMe, false);
+  assert.equal(parseDetail({}), null);
+});
