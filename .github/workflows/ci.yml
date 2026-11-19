@@ -158,6 +158,17 @@ jobs:
           path: test-results/pods-real-supabase.json
           if-no-files-found: warn
           retention-days: 30
+      - name: E2b workspace browser checks (real local API and Auth; fixture accounts use a Pod workspace, which is closed at the end, in this disposable stack)
+        if: always()
+        run: npm run test:workspace-real
+      - name: Keep the workspace check results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: workspace-real-supabase-results
+          path: test-results/workspace-real-supabase.json
+          if-no-files-found: warn
+          retention-days: 30
       - name: Keep the MFA check results
         if: always()
         uses: actions/upload-artifact@v4

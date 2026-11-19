@@ -377,3 +377,23 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Pod workspace tabs and filters (E2b): links with a 44 px target; the current one is marked. */
+.tabLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--cp-space-3);
+  border-bottom: 3px solid transparent;
+  color: var(--cp-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.tabLink[aria-current] {
+  border-bottom-color: var(--cp-primary);
+  color: var(--cp-primary);
+}
+.tabLink:focus-visible {
+  outline: 3px solid var(--cp-focus);
+  outline-offset: 2px;
+}

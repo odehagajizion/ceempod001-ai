@@ -123,7 +123,17 @@ select is(
                    'public.withdraw_request(p_request uuid)',
                    'public.decide_request(p_request uuid, p_accept boolean, p_reason text)',
                    'public.leave_pod(p_pod uuid)',
-                   'public.close_pod(p_pod uuid)'))),
+                   'public.close_pod(p_pod uuid)',
+                   'public.get_workspace(p_pod uuid, p_archived boolean)',
+                   'public.get_check_ins(p_pod uuid, p_before date)',
+                   'public.save_overview(p_pod uuid, p_problem text, p_focus text, p_success text, p_how_we_work text)',
+                   'public.add_task(p_pod uuid, p_title text, p_description text, p_assignee uuid, p_due date)',
+                   'public.update_task(p_task uuid, p_title text, p_description text, p_assignee uuid, p_due date)',
+                   'public.move_task(p_task uuid, p_status text)',
+                   'public.assign_task_to_me(p_task uuid)',
+                   'public.archive_task(p_task uuid)',
+                   'public.delete_task(p_task uuid)',
+                   'public.save_check_in(p_pod uuid, p_moved text, p_blocked text, p_next text)'))),
   '', 'T9 1(d) 3a: no existing product function in public, private or audit is executable by PUBLIC, anon or authenticated');
 
 -- 1(e) unchangeable entries and remaining privileges: other owners' defaults in the managed schemas.

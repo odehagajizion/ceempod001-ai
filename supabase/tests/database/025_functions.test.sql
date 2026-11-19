@@ -58,7 +58,18 @@ insert into allow_list values
   ('public.withdraw_request(p_request uuid)', 'authenticated'),
   ('public.decide_request(p_request uuid, p_accept boolean, p_reason text)', 'authenticated'),
   ('public.leave_pod(p_pod uuid)', 'authenticated'),
-  ('public.close_pod(p_pod uuid)', 'authenticated');
+  ('public.close_pod(p_pod uuid)', 'authenticated'),
+  -- E2b: the Pod workspace (members only; the database checks membership, Founder and creator)
+  ('public.get_workspace(p_pod uuid, p_archived boolean)', 'authenticated'),
+  ('public.get_check_ins(p_pod uuid, p_before date)', 'authenticated'),
+  ('public.save_overview(p_pod uuid, p_problem text, p_focus text, p_success text, p_how_we_work text)', 'authenticated'),
+  ('public.add_task(p_pod uuid, p_title text, p_description text, p_assignee uuid, p_due date)', 'authenticated'),
+  ('public.update_task(p_task uuid, p_title text, p_description text, p_assignee uuid, p_due date)', 'authenticated'),
+  ('public.move_task(p_task uuid, p_status text)', 'authenticated'),
+  ('public.assign_task_to_me(p_task uuid)', 'authenticated'),
+  ('public.archive_task(p_task uuid)', 'authenticated'),
+  ('public.delete_task(p_task uuid)', 'authenticated'),
+  ('public.save_check_in(p_pod uuid, p_moved text, p_blocked text, p_next text)', 'authenticated');
 select diag(format('T6 allow-list: %s %s:EXECUTE', signature, grantee)) from allow_list order by 1;
 
 select diag(format('T6: extension-owned function excluded: %s.%s(%s) (extension %s)', n.nspname, p.proname,

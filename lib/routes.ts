@@ -35,7 +35,6 @@ export const ROUTES = {
   learn: { href: '/learn', title: 'Learn', area: 'member', status: 'live', purpose: 'One learning goal at a time, with evidence of your work saved to your account.' },
   discover: { href: '/discover', title: 'Discover', area: 'member', status: 'live', purpose: 'Find an open Pod and ask to join; ventures and pathways come later.' },
   pods: { href: '/pods', title: 'My Pods', area: 'member', status: 'live', purpose: 'Your Pods and your requests to join. Each Pod page is for its members only.' },
-  projectPlan: { href: '/pods/plan', title: 'Plan a project', area: 'member', status: 'interface', plannedBatch: 'Sharing with a Pod after batch C1 and the B1 database', purpose: 'Objectives, milestones and a work board with evidence for a Pod project.' },
   podNew: { href: '/pods/new', title: 'Start a Pod', area: 'member', status: 'live', purpose: 'Start a Pod: its purpose, focus skills, seats and how it works. You become its Founder.' },
   inbox: { href: '/inbox', title: 'Inbox', area: 'member', status: 'interface', plannedBatch: 'Batch F1–F4 (messaging, report, block)', purpose: 'Pod, direct and support conversations, with report and block.' },
 

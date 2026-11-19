@@ -51,6 +51,11 @@ export const PILOT_LIMITS = {
    * counts. Per instance until the shared-limiter decision.
    */
   profilePerAccount: { max: 60, windowMs: 15 * MINUTE },
+  /**
+   * Pod workspace writes for one account (E2b W-11): tasks, moves, check-ins and the overview. Every write
+   * counts. Per instance until the shared-limiter decision.
+   */
+  podWorkPerAccount: { max: 20, windowMs: MINUTE },
 } satisfies Record<string, Limit>;
 
 export type LimitName = keyof typeof PILOT_LIMITS;
