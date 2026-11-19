@@ -193,8 +193,10 @@ if (TARGET === 'next') {
     const interfaces = [...src.matchAll(/href: '([^']+)'[^}]*status: 'interface'/g)].map((m) => m[1]);
     // UI-1A moved /home, /sign-in, /sign-up and /onboarding from placeholder to interface (screen built, backend not connected).
     // C1 made sign-in and sign-up live; the other interface routes still have no data source.
-    placeholders.length + interfaces.length >= 14 && interfaces.length >= 4
-      ? pass('route registry lists the planned areas', `${placeholders.length} placeholder, ${interfaces.length} interface routes`)
+    const lives = [...src.matchAll(/href: '([^']+)'[^}]*status: 'live'/g)].map((m) => m[1]);
+    // E2a onwards: built batches move routes to live, so the registry check counts every registered route.
+    placeholders.length + interfaces.length + lives.length >= 14 && interfaces.length >= 4
+      ? pass('route registry lists the planned areas', `${placeholders.length} placeholder, ${interfaces.length} interface, ${lives.length} live routes`)
       : fail('route registry', `placeholder: ${placeholders.join(', ')}; interface: ${interfaces.join(', ')}`);
     const problems = [];
     for (const p of placeholders) {

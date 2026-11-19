@@ -152,7 +152,8 @@ try {
     await card.getByLabel('A short note to the Founder').fill('I test maps with a screen reader every day.');
     await card.getByRole('radio', { name: /^Learner/ }).check();
     await card.getByRole('button', { name: 'Send request' }).click();
-    await waitText(joiner, 'Request sent. The Founder decides who joins.');
+    // The page refreshes after the request: the card itself then says so (the form is gone).
+    await joiner.waitForFunction((n) => [...document.querySelectorAll('[data-pod-card]')].some((c) => c.textContent.includes(n) && c.textContent.includes('You asked to join. The Founder decides.')), POD, { timeout: 20000 });
     const axe = await axeSerious(joiner);
     await joiner.goto(SITE + '/pods', { waitUntil: 'networkidle' });
     const listed = (await mainText(joiner)).includes(POD) && !!(await joiner.$('[data-my-requests]'));
@@ -165,7 +166,8 @@ try {
     await founder.goto(SITE + podPath, { waitUntil: 'networkidle' });
     const note = (await mainText(founder)).includes('I test maps with a screen reader every day.');
     await founder.locator('[data-decide]').getByRole('button', { name: 'Accept' }).click();
-    await waitText(founder, 'Accepted. They are now a member.');
+    // The page refreshes after the decision: the request leaves the list.
+    await founder.waitForFunction(() => !document.querySelector('[data-decide]'), null, { timeout: 20000 });
     await founder.goto(SITE + podPath, { waitUntil: 'networkidle' });
     const members = await founder.locator('[data-pod-members] li').count();
     return [note && members === 2, `note shown: ${note}; members now: ${members}`];

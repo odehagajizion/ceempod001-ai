@@ -4,6 +4,7 @@ import { useActionState, useRef, useState } from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { keepFields } from './keep-fields';
 import { Checkbox, RadioGroup, SelectField, TextField, TextareaField } from '@/components/ui/Field';
 import { FOCUS_SKILLS, LABELS, LIMITS, RHYTHM, WEEKLY_TIME, type PodForm } from '@/lib/pod';
 import {
@@ -47,7 +48,7 @@ export function CreatePodForm() {
   const toggle = (v: string, on: boolean) =>
     set({ focusSkills: on ? [...f.focusSkills, v] : f.focusSkills.filter((s) => s !== v) });
   return (
-    <form action={act} className={styles.form} aria-label="Start a Pod" data-create-pod noValidate>
+    <form action={act} onSubmit={keepFields(act)} className={styles.form} aria-label="Start a Pod" data-create-pod noValidate>
       <PodOutcome state={state} />
       <TextField label="Pod name" name="name" required maxLength={LIMITS.name} value={f.name} onChange={(e) => set({ name: e.target.value })} error={errors.name} />
       <TextareaField
@@ -108,7 +109,7 @@ export function AskToJoin({ podId, podName }: { podId: string; podName: string }
       </Button>
     );
   return (
-    <form action={act} className={styles.form} aria-label={`Ask to join ${podName}`} data-ask-to-join>
+    <form action={act} onSubmit={keepFields(act)} className={styles.form} aria-label={`Ask to join ${podName}`} data-ask-to-join>
       <input type="hidden" name="pod" value={podId} />
       <PodOutcome state={state} />
       <RadioGroup legend="Join as" name="label" required options={LABEL_OPTIONS} defaultValue="builder" />
