@@ -147,6 +147,17 @@ jobs:
           path: test-results/review-real-supabase.json
           if-no-files-found: warn
           retention-days: 30
+      - name: E2a Pods browser checks (real local API and Auth; fixture accounts start, join, leave and close a Pod in this disposable stack)
+        if: always()
+        run: npm run test:pods-real
+      - name: Keep the Pods check results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pods-real-supabase-results
+          path: test-results/pods-real-supabase.json
+          if-no-files-found: warn
+          retention-days: 30
       - name: Keep the MFA check results
         if: always()
         uses: actions/upload-artifact@v4

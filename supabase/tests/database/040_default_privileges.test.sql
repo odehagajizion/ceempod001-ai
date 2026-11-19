@@ -114,7 +114,16 @@ select is(
                    'public.assign_appeal(p_appeal uuid, p_decider uuid)',
                    'public.get_my_appeal_cases()',
                    'public.get_appeal_case(p_appeal uuid)',
-                   'public.decide_appeal(p_appeal uuid, p_outcome text, p_reasoning text)'))),
+                   'public.decide_appeal(p_appeal uuid, p_outcome text, p_reasoning text)',
+                   'public.create_pod(p_name text, p_purpose text, p_focus_skills text[], p_seats integer, p_weekly_time text, p_rhythm text, p_label text)',
+                   'public.list_open_pods(p_skill text, p_weekly_time text, p_open_only boolean)',
+                   'public.get_pod(p_pod uuid)',
+                   'public.get_my_pods()',
+                   'public.request_to_join(p_pod uuid, p_note text, p_label text)',
+                   'public.withdraw_request(p_request uuid)',
+                   'public.decide_request(p_request uuid, p_accept boolean, p_reason text)',
+                   'public.leave_pod(p_pod uuid)',
+                   'public.close_pod(p_pod uuid)'))),
   '', 'T9 1(d) 3a: no existing product function in public, private or audit is executable by PUBLIC, anon or authenticated');
 
 -- 1(e) unchangeable entries and remaining privileges: other owners' defaults in the managed schemas.

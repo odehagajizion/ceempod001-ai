@@ -218,7 +218,7 @@ export const parseQueue = (raw: unknown): QueueItem[] =>
 export interface ReviewerOption {
   reviewerId: string;
   name: string;
-  conflict: '' | 'self' | 'declared_link';
+  conflict: '' | 'self' | 'declared_link' | 'same_pod';
   repeat: boolean;
 }
 export const parseOptions = (raw: unknown): ReviewerOption[] =>
@@ -227,14 +227,20 @@ export const parseOptions = (raw: unknown): ReviewerOption[] =>
       ? [{
           reviewerId: o.reviewer_id,
           name: str(o.name, 50) || 'A reviewer',
-          conflict: o.conflict === 'self' || o.conflict === 'declared_link' ? o.conflict : '',
+          conflict: o.conflict === 'self' || o.conflict === 'declared_link' || o.conflict === 'same_pod' ? o.conflict : '',
           repeat: o.repeat === true,
         }]
       : [],
   );
 
 export const conflictLabel = (c: ReviewerOption['conflict']) =>
-  c === 'self' ? 'Cannot review their own evidence' : c === 'declared_link' ? 'Declared a conflict with this member' : '';
+  c === 'self'
+    ? 'Cannot review their own evidence'
+    : c === 'declared_link'
+      ? 'Declared a conflict with this member'
+      : c === 'same_pod'
+        ? 'In a Pod with this member'
+        : '';
 
 /* --------------------------------------------------------------------------------------- appeals (D4) */
 
@@ -328,7 +334,7 @@ export const parseAppealQueue = (raw: unknown): AppealQueueItem[] =>
   );
 
 export const deciderConflictLabel = (c: string) =>
-  c === 'original_reviewer' ? 'Wrote the original review' : c === 'self' ? 'Is the member' : c === 'declared_link' ? 'Declared a conflict with this member' : c === 'not_reviewer' ? 'Not a reviewer' : '';
+  c === 'original_reviewer' ? 'Wrote the original review' : c === 'self' ? 'Is the member' : c === 'declared_link' ? 'Declared a conflict with this member' : c === 'same_pod' ? 'In a Pod with this member' : c === 'not_reviewer' ? 'Not a reviewer' : '';
 
 export interface AppealCaseRow {
   appealId: string;

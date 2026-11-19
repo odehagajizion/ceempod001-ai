@@ -270,3 +270,92 @@ describe('D1 goals and evidence through the real local API', () => {
     ).toBeNull();
   });
 });
+
+// E2a (spec v1 §4): the same two accounts start, join and leave a Pod through the real API. The Pod is closed at
+// the end, so nothing is left open in this disposable stack.
+describe('E2a Pods through the real local API', () => {
+  test('E-A1 create, request, Founder decides, members-only reads, leave, close; no direct access', async () => {
+    const h = await onboarded(HALIMA, 'Halima');
+    const o = await onboarded(OUTSIDER, 'Out Sider');
+    const pod = await h.c.rpc('create_pod', {
+      p_name: 'Review practice',
+      p_purpose: 'Practise giving clear, kind feedback on evidence.',
+      p_focus_skills: ['writing', 'research'],
+      p_seats: 3,
+      p_weekly_time: 'lt3',
+      p_rhythm: 'async',
+      p_label: 'builder',
+    });
+    expect(pod.error).toBeNull();
+
+    const cards = await o.c.rpc('list_open_pods', {
+      p_skill: 'writing',
+      p_weekly_time: null,
+      p_open_only: true,
+    });
+    expect(cards.error).toBeNull();
+    const card = cards.data.find((c) => c.pod_id === pod.data);
+    expect(card).toMatchObject({ open_seats: 2, founder: 'A Ceempod member' });
+    expect(Object.keys(card).sort()).toEqual([
+      'focus_skills',
+      'founder',
+      'name',
+      'open_seats',
+      'pod_id',
+      'purpose',
+      'rhythm',
+      'seats',
+      'weekly_time',
+    ]);
+
+    const hidden = await o.c.rpc('get_pod', { p_pod: pod.data });
+    expect(hidden.error?.code).toBe('P0002');
+    for (const t of ['pods', 'pod_members', 'join_requests']) {
+      const r = await o.c.from(t).select('*');
+      expect(r.error).not.toBeNull();
+    }
+
+    const req = await o.c.rpc('request_to_join', {
+      p_pod: pod.data,
+      p_note: 'I review a lot.',
+      p_label: 'learner',
+    });
+    expect(req.error).toBeNull();
+    expect(
+      (await o.c.rpc('decide_request', { p_request: req.data, p_accept: true, p_reason: null }))
+        .error?.code,
+    ).toBe('42501');
+    const asFounder = await h.c.rpc('get_pod', { p_pod: pod.data });
+    expect(asFounder.data.requests.map((r) => r.note)).toEqual(['I review a lot.']);
+    expect(
+      (await h.c.rpc('decide_request', { p_request: req.data, p_accept: true, p_reason: null }))
+        .error,
+    ).toBeNull();
+
+    const inside = await o.c.rpc('get_pod', { p_pod: pod.data });
+    expect(inside.error).toBeNull();
+    expect(inside.data.members.map((m) => [m.role, m.label, m.is_me])).toEqual([
+      ['founder', 'builder', false],
+      ['member', 'learner', true],
+    ]);
+    expect(inside.data.requests).toEqual([]);
+    const log = await o.c
+      .from('access_log_entries')
+      .select('action, actor, details')
+      .eq('action', 'pod.join_decided');
+    expect(log.data).toEqual([
+      { action: 'pod.join_decided', actor: 'member', details: { outcome: 'accepted' } },
+    ]);
+
+    expect((await h.c.rpc('leave_pod', { p_pod: pod.data })).error?.code).toBe('55000');
+    expect((await o.c.rpc('leave_pod', { p_pod: pod.data })).error).toBeNull();
+    expect((await o.c.rpc('get_pod', { p_pod: pod.data })).error?.code).toBe('P0002');
+    expect((await h.c.rpc('close_pod', { p_pod: pod.data })).error).toBeNull();
+    const after = await o.c.rpc('list_open_pods', {
+      p_skill: null,
+      p_weekly_time: null,
+      p_open_only: false,
+    });
+    expect(after.data.some((c) => c.pod_id === pod.data)).toBe(false);
+  });
+});

@@ -1,12 +1,85 @@
 import type { Metadata } from 'next';
-import { MyPodsScreen } from '@/features/pods/PodScreens';
-import { getMyPods } from '@/lib/pods';
+import Link from 'next/link';
+import { ButtonLink } from '@/components/ui/Button';
+import { EmptyState, ErrorState, StatusChip } from '@/components/ui/Display';
+import { WithdrawRequest } from '@/features/pods/PodLive';
+import { formatInZone } from '@/lib/onboarding';
+import { labelName, skillName } from '@/lib/pod';
+import { loadMyPods } from '@/lib/pod-data';
 import { ROUTES } from '@/lib/routes';
-import { getViewer } from '@/lib/viewer';
+import { requireViewer } from '@/lib/viewer';
+import styles from '@/features/account/settings.module.css';
 
 export const metadata: Metadata = { title: ROUTES.pods.title };
 
-/** My Pods (UI-1B). Shows only the viewer's real Pods; signed-out and not-connected states otherwise. */
+/** My Pods (E2a E-6): the member's Pods and pending requests. First use: how to find a Pod (no suggestions, R-19). */
 export default async function Page() {
-  return <MyPodsScreen result={await getMyPods(await getViewer())} />;
+  const viewer = await requireViewer('/pods');
+  const result = await loadMyPods();
+  return (
+    <div className={styles.page}>
+      <header className={styles.head}>
+        <h1 className={styles.title}>My Pods</h1>
+        <p className={styles.lead}>Your Pods and your requests to join.</p>
+        <div className={styles.saveRow}>
+          <ButtonLink href="/discover">Find a Pod</ButtonLink>
+          <ButtonLink href="/pods/new" variant="secondary">
+            Start a Pod
+          </ButtonLink>
+        </div>
+      </header>
+      {result.kind !== 'ready' && (
+        <ErrorState title="Your Pods could not be loaded">
+          <p>Nothing is lost. Try again shortly.</p>
+        </ErrorState>
+      )}
+      {result.kind === 'ready' && result.data.pods.length === 0 && (
+        <EmptyState icon="pods" title="Find your first Pod">
+          <p>
+            A Pod is a small team of 3 to 6 people. Browse Pods in Discover and ask to join one with a short note; its
+            Founder decides who joins. Or start your own.
+          </p>
+        </EmptyState>
+      )}
+      {result.kind === 'ready' && result.data.pods.length > 0 && (
+        <ul className={styles.log} data-my-pods>
+          {result.data.pods.map((p) => (
+            <li key={p.podId} className={styles.logRow}>
+              <p className={styles.rowTitle}>
+                <Link href={`/pods/${p.podId}`}>{p.name}</Link>{' '}
+                <StatusChip tone="neutral">{p.role === 'founder' ? 'Founder' : labelName(p.label) || 'Member'}</StatusChip>
+                {p.pendingRequests > 0 && (
+                  <>
+                    {' '}
+                    <StatusChip tone="info">
+                      {p.pendingRequests === 1 ? '1 request to decide' : `${p.pendingRequests} requests to decide`}
+                    </StatusChip>
+                  </>
+                )}
+              </p>
+              <p className={styles.muted}>{p.focusSkills.map(skillName).join(', ')}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {result.kind === 'ready' && result.data.requests.length > 0 && (
+        <section className={styles.panel} aria-labelledby="req-title">
+          <h2 id="req-title" className={styles.panelTitle}>
+            Your requests to join
+          </h2>
+          <ul className={styles.log} data-my-requests>
+            {result.data.requests.map((r) => (
+              <li key={r.requestId} className={styles.logRow}>
+                <p className={styles.rowTitle}>{r.podName}</p>
+                <p className={styles.muted}>
+                  As {labelName(r.label)} · sent {formatInZone(r.requestedAt, viewer.timeZone)} · the Founder decides
+                </p>
+                <WithdrawRequest requestId={r.requestId} podName={r.podName} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
 }

@@ -1,0 +1,157 @@
+// Explicit .ts extensions: the unit tests run this module directly with Node's type stripping.
+import { SKILL_OPTIONS, type Option } from './onboarding.ts';
+
+/**
+ * Pods and membership (batch E2a; E2a spec v1, approved 19 Nov 2026: E-1 to E-10; R-19, R-20, R-23). Pure.
+ *
+ * The database is the authority (migration 20261129120000): who may create, join, decide, leave or close; seats and
+ * pilot limits; members-only Pod pages ("not found" for anyone else); names shown only as each member allows.
+ * This module shapes the screens, checks forms before sending, and reads the functions' JSON defensively.
+ */
+
+export const FOCUS_SKILLS = SKILL_OPTIONS;
+const SKILLS = new Set(FOCUS_SKILLS.map((s) => s.value));
+export const WEEKLY_TIME: readonly Option[] = [
+  { value: 'lt3', label: 'Under 3 hours a week' },
+  { value: '3-6', label: '3 to 6 hours a week' },
+  { value: '6-10', label: '6 to 10 hours a week' },
+  { value: 'gt10', label: 'Over 10 hours a week' },
+];
+export const RHYTHM: readonly Option[] = [
+  { value: 'async', label: 'Mostly in our own time' },
+  { value: 'weekly', label: 'A weekly check-in' },
+  { value: 'live', label: 'Working together live' },
+];
+export const LABELS: readonly Option[] = [
+  { value: 'learner', label: 'Learner' },
+  { value: 'builder', label: 'Builder' },
+];
+export const LIMITS = { name: 60, purposeMin: 20, purpose: 400, skills: 3, seatsMin: 3, seatsMax: 6, note: 500 } as const;
+const label = (o: readonly Option[], v: string) => o.find((x) => x.value === v)?.label ?? '';
+export const skillName = (v: string) => label(FOCUS_SKILLS, v);
+export const weeklyTimeName = (v: string) => label(WEEKLY_TIME, v);
+export const rhythmName = (v: string) => label(RHYTHM, v);
+export const labelName = (v: string) => label(LABELS, v);
+
+const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+
+export interface PodForm {
+  name: string;
+  purpose: string;
+  focusSkills: string[];
+  seats: number;
+  weeklyTime: string;
+  rhythm: string;
+  label: string;
+}
+export type PodErrors = Partial<Record<keyof PodForm, string>>;
+
+/** E-2: the same rules the database checks. */
+export function validatePod(f: PodForm): PodErrors {
+  const e: PodErrors = {};
+  const name = f.name.trim();
+  if (!name) e.name = 'Give the Pod a name.';
+  else if (name.length > LIMITS.name) e.name = `Use ${LIMITS.name} characters or fewer.`;
+  else if (CONTROL.test(name) || /[\n\t]/.test(name)) e.name = 'Use one line without special characters.';
+  const purpose = f.purpose.trim();
+  if (purpose.length < LIMITS.purposeMin) e.purpose = `Say what the Pod will work on, in at least ${LIMITS.purposeMin} characters.`;
+  else if (purpose.length > LIMITS.purpose) e.purpose = `Use ${LIMITS.purpose} characters or fewer.`;
+  else if (CONTROL.test(purpose)) e.purpose = 'Remove the special characters.';
+  if (f.focusSkills.length < 1 || f.focusSkills.length > LIMITS.skills || !f.focusSkills.every((s) => SKILLS.has(s)))
+    e.focusSkills = `Choose 1 to ${LIMITS.skills} focus skills.`;
+  if (!Number.isInteger(f.seats) || f.seats < LIMITS.seatsMin || f.seats > LIMITS.seatsMax)
+    e.seats = `Choose ${LIMITS.seatsMin} to ${LIMITS.seatsMax} seats, including you.`;
+  if (!WEEKLY_TIME.some((o) => o.value === f.weeklyTime)) e.weeklyTime = 'Choose the weekly time.';
+  if (!RHYTHM.some((o) => o.value === f.rhythm)) e.rhythm = 'Choose how the Pod works.';
+  if (!LABELS.some((o) => o.value === f.label)) e.label = 'Choose Learner or Builder.';
+  return e;
+}
+
+/* ----------------------------------------------------------------------------------------- reading */
+
+const obj = (v: unknown): Record<string, unknown> =>
+  v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+const str = (v: unknown, max = 400) => (typeof v === 'string' ? v.slice(0, max) : '');
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export interface PodCard {
+  podId: string;
+  name: string;
+  purpose: string;
+  focusSkills: string[];
+  seats: number;
+  openSeats: number;
+  weeklyTime: string;
+  rhythm: string;
+  founder: string;
+}
+export function parseCard(raw: unknown): PodCard | null {
+  const c = obj(raw);
+  if (!UUID.test(str(c.pod_id, 64))) return null;
+  return {
+    podId: str(c.pod_id, 64),
+    name: str(c.name, LIMITS.name),
+    purpose: str(c.purpose, LIMITS.purpose),
+    focusSkills: Array.isArray(c.focus_skills) ? c.focus_skills.filter((s): s is string => typeof s === 'string' && SKILLS.has(s)) : [],
+    seats: num(c.seats),
+    openSeats: Math.max(0, num(c.open_seats)),
+    weeklyTime: str(c.weekly_time, 10),
+    rhythm: str(c.rhythm, 10),
+    founder: str(c.founder, 50) || 'A Ceempod member',
+  };
+}
+export const parseCards = (raw: unknown) => (Array.isArray(raw) ? raw : []).map(parseCard).filter((c): c is PodCard => !!c);
+
+export interface MyPod extends PodCard {
+  role: 'founder' | 'member';
+  label: string;
+  pendingRequests: number;
+}
+export interface MyRequest {
+  requestId: string;
+  podId: string;
+  podName: string;
+  label: string;
+  requestedAt: string;
+}
+export function parseMyPods(raw: unknown): { pods: MyPod[]; requests: MyRequest[] } {
+  const o = obj(raw);
+  const pods = (Array.isArray(o.pods) ? o.pods : []).flatMap((p) => {
+    const card = parseCard(p);
+    const x = obj(p);
+    return card ? [{ ...card, role: x.role === 'founder' ? ('founder' as const) : ('member' as const), label: str(x.label, 10), pendingRequests: num(x.pending_requests) }] : [];
+  });
+  const requests = (Array.isArray(o.requests) ? o.requests : []).map(obj).flatMap((r) =>
+    UUID.test(str(r.request_id, 64)) ? [{ requestId: str(r.request_id, 64), podId: str(r.pod_id, 64), podName: str(r.pod_name, LIMITS.name), label: str(r.label, 10), requestedAt: str(r.requested_at, 64) }] : [],
+  );
+  return { pods, requests };
+}
+
+export interface PodDetail extends PodCard {
+  status: 'open' | 'closed';
+  founderIsMe: boolean;
+  members: { name: string; role: string; label: string; isMe: boolean }[];
+  requests: { requestId: string; name: string; note: string; label: string; requestedAt: string }[];
+}
+export function parseDetail(raw: unknown): PodDetail | null {
+  const card = parseCard(raw);
+  if (!card) return null;
+  const o = obj(raw);
+  return {
+    ...card,
+    status: o.status === 'closed' ? 'closed' : 'open',
+    founderIsMe: o.founder_is_me === true,
+    members: (Array.isArray(o.members) ? o.members : []).map(obj).map((m) => ({
+      name: str(m.name, 50) || 'A Ceempod member',
+      role: m.role === 'founder' ? 'founder' : 'member',
+      label: str(m.label, 10),
+      isMe: m.is_me === true,
+    })),
+    requests: (Array.isArray(o.requests) ? o.requests : []).map(obj).flatMap((r) =>
+      UUID.test(str(r.request_id, 64))
+        ? [{ requestId: str(r.request_id, 64), name: str(r.name, 50) || 'A Ceempod member', note: str(r.note, LIMITS.note), label: str(r.label, 10), requestedAt: str(r.requested_at, 64) }]
+        : [],
+    ),
+  };
+}
