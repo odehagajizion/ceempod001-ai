@@ -182,3 +182,91 @@ describe('C3 profile and privacy through the real local API', () => {
     expect(next.data.map((e) => e.id)).toEqual(log.data.slice(2, 4).map((e) => e.id));
   });
 });
+
+// D1 learning goals and evidence (spec v1 §4), with the same two fixtures (this file runs in order).
+describe('D1 goals and evidence through the real local API', () => {
+  test('L-A1 one active goal; draft, submit, edit, withdraw; isolation; closing frees the slot', async () => {
+    const h = await onboarded(HALIMA, 'Halima');
+    const o = await onboarded(OUTSIDER, 'Out Sider');
+    const goal = await h.c.rpc('create_goal', {
+      p_title: 'Review with a rubric',
+      p_focus_skill: 'research',
+      p_why: null,
+    });
+    expect(goal.error).toBeNull();
+    const second = await h.c.rpc('create_goal', {
+      p_title: 'Another',
+      p_focus_skill: 'design',
+      p_why: null,
+    });
+    expect(second.error?.code).toBe('23505');
+
+    const draft = await h.c.rpc('save_evidence', {
+      p_evidence: null,
+      p_fields: { title: 'Rubric notes' },
+    });
+    expect(draft.error).toBeNull();
+    const early = await h.c.rpc('submit_evidence', { p_evidence: draft.data });
+    expect(early.error?.code).toBe('23514');
+    expect(
+      (
+        await h.c.rpc('save_evidence', {
+          p_evidence: draft.data,
+          p_fields: {
+            links: ['https://example.com/rubric'],
+            summary: 'I tried the rubric on two pieces of work.',
+          },
+        })
+      ).error,
+    ).toBeNull();
+    expect((await h.c.rpc('submit_evidence', { p_evidence: draft.data })).error).toBeNull();
+    const row = await h.c
+      .from('evidence')
+      .select('status, skill, assigned_at')
+      .eq('id', draft.data)
+      .single();
+    expect(row.data).toEqual({ status: 'completed', skill: 'research', assigned_at: null });
+
+    const theirs = await o.c.from('evidence').select('id').eq('id', draft.data);
+    expect(theirs.data).toEqual([]);
+    const theirGoals = await o.c.from('learning_goals').select('id').eq('id', goal.data);
+    expect(theirGoals.data).toEqual([]);
+    const direct = await h.c.from('evidence').update({ title: 'direct' }).eq('id', draft.data);
+    expect(direct.error).not.toBeNull();
+
+    expect(
+      (
+        await h.c.rpc('save_evidence', {
+          p_evidence: draft.data,
+          p_fields: { title: 'Rubric notes v2' },
+        })
+      ).error,
+    ).toBeNull();
+    expect((await h.c.rpc('withdraw_evidence', { p_evidence: draft.data })).error).toBeNull();
+    expect((await h.c.rpc('delete_evidence_draft', { p_evidence: draft.data })).error).toBeNull();
+
+    expect(
+      (await h.c.rpc('close_goal', { p_goal: goal.data, p_outcome: 'set_aside' })).error,
+    ).toBeNull();
+    const next = await h.c.rpc('create_goal', {
+      p_title: 'Give clearer feedback',
+      p_focus_skill: 'writing',
+      p_why: null,
+    });
+    expect(next.error).toBeNull();
+    const log = await h.c
+      .from('access_log_entries')
+      .select('action, details')
+      .in('action', ['goal.created', 'goal.closed', 'evidence.edited']);
+    expect(
+      log.data.some((e) => e.action === 'goal.closed' && e.details.outcome === 'set_aside'),
+    ).toBe(true);
+    expect(log.data.find((e) => e.action === 'evidence.edited')?.details).toEqual({
+      fields: ['title'],
+      skill: 'research',
+    });
+    expect(
+      (await h.c.rpc('close_goal', { p_goal: next.data, p_outcome: 'finished' })).error,
+    ).toBeNull();
+  });
+});

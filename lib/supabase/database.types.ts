@@ -51,6 +51,52 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"evidence": {
+                  Row: {
+                    "assigned_at": string | null,"created_at": string,"ever_submitted": boolean,"goal_id": string,"id": string,"links": (string)[],"member_id": string,"skill": string,"status": string,"submitted_at": string | null,"summary": string | null,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assigned_at"?: string | null,"created_at"?: string,"ever_submitted"?: boolean,"goal_id": string,"id"?: string,"links"?: (string)[],"member_id": string,"skill": string,"status"?: string,"submitted_at"?: string | null,"summary"?: string | null,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "assigned_at"?: string | null,"created_at"?: string,"ever_submitted"?: boolean,"goal_id"?: string,"id"?: string,"links"?: (string)[],"member_id"?: string,"skill"?: string,"status"?: string,"submitted_at"?: string | null,"summary"?: string | null,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "evidence_goal_id_fkey"
+      columns: ["goal_id"]
+isOneToOne: false
+      referencedRelation: "learning_goals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "evidence_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"learning_goals": {
+                  Row: {
+                    "closed_at": string | null,"created_at": string,"focus_skill": string,"id": string,"member_id": string,"status": string,"title": string,"why": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "closed_at"?: string | null,"created_at"?: string,"focus_skill": string,"id"?: string,"member_id": string,"status"?: string,"title": string,"why"?: string | null
+                  }
+                  Update: {
+                    "closed_at"?: string | null,"created_at"?: string,"focus_skill"?: string,"id"?: string,"member_id"?: string,"status"?: string,"title"?: string,"why"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "learning_goals_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"members": {
                   Row: {
                     "created_at": string,"id": string,"locale": string | null,"onboarding_completed_at": string | null,"time_zone": string | null
@@ -177,8 +223,17 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "complete_onboarding":
+            "close_goal":
+{ Args: { "p_goal": string,"p_outcome": string }; Returns: undefined
+                           },
+"complete_onboarding":
 { Args: { "p_conduct_version": string,"p_time_zone"?: string }; Returns: string
+                           },
+"create_goal":
+{ Args: { "p_focus_skill": string,"p_title": string,"p_why"?: string }; Returns: string
+                           },
+"delete_evidence_draft":
+{ Args: { "p_evidence": string }; Returns: undefined
                            },
 "get_member_profile":
 { Args: { "p_member": string,"p_preview_as"?: string }; Returns: Json
@@ -189,14 +244,23 @@ isOneToOne: false
 "revoke_role":
 { Args: { "p_assignment": string,"p_reason": string }; Returns: undefined
                            },
+"save_evidence":
+{ Args: { "p_evidence": string,"p_fields": Json }; Returns: string
+                           },
 "save_onboarding_step":
 { Args: { "p_answers": Json,"p_step": number }; Returns: undefined
                            },
 "set_profile_visibility":
 { Args: { "p_audience": string,"p_field": string }; Returns: undefined
                            },
+"submit_evidence":
+{ Args: { "p_evidence": string }; Returns: undefined
+                           },
 "update_profile":
 { Args: { "p_changes": Json }; Returns: (string)[]
+                           },
+"withdraw_evidence":
+{ Args: { "p_evidence": string }; Returns: undefined
                            }
           }
           Enums: {

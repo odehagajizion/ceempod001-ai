@@ -32,7 +32,7 @@ export const ROUTES = {
 
   // The five destinations (handoff §1, §7)
   appHome: { href: '/home', title: 'Home', area: 'member', status: 'interface', plannedBatch: 'Data after batch C1 and the B1 database', purpose: 'Your next step, Pod updates and anything waiting for you.' },
-  learn: { href: '/learn', title: 'Learn', area: 'member', status: 'placeholder', plannedBatch: 'Batch D1–D4 (goals, evidence, review, appeals)', purpose: 'One learning goal, activities, evidence, review and appeal, with full history.' },
+  learn: { href: '/learn', title: 'Learn', area: 'member', status: 'live', purpose: 'One learning goal at a time, with evidence of your work saved to your account.' },
   discover: { href: '/discover', title: 'Discover', area: 'member', status: 'interface', plannedBatch: 'Listings after batch C1, the B1 database and the Pod Engine (E2–E3); ventures in E1', purpose: 'Find open Pods to join; later, beginner tasks and ventures.' },
   pods: { href: '/pods', title: 'My Pods', area: 'member', status: 'interface', plannedBatch: 'Data after batch C1 and the B1 database; suggestions with the Pod Engine (E2–E3)', purpose: 'Your Pods and their workspaces; before you join one, explained Pod suggestions.' },
   projectPlan: { href: '/pods/plan', title: 'Plan a project', area: 'member', status: 'interface', plannedBatch: 'Sharing with a Pod after batch C1 and the B1 database', purpose: 'Objectives, milestones and a work board with evidence for a Pod project.' },

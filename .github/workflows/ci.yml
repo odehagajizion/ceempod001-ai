@@ -125,6 +125,17 @@ jobs:
           path: test-results/profile-real-supabase.json
           if-no-files-found: warn
           retention-days: 30
+      - name: D1 Learn browser checks (real local API and Auth; uses a fixture account in this disposable stack)
+        if: always()
+        run: npm run test:learn-real
+      - name: Keep the Learn check results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: learn-real-supabase-results
+          path: test-results/learn-real-supabase.json
+          if-no-files-found: warn
+          retention-days: 30
       - name: Keep the MFA check results
         if: always()
         uses: actions/upload-artifact@v4

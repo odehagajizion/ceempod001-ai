@@ -228,7 +228,8 @@ if (TARGET === 'next') {
       ? fail('landing page links to placeholder routes (links must stay as approved in Phase 0)')
       : pass('landing page links unchanged: no links to unfinished routes');
   });
-  await section('axe placeholder', () => axeRun('/learn', VIEWPORTS.desktop, '/learn @1440'));
+  await section('axe placeholder', () => axeRun('/community', VIEWPORTS.desktop, '/community @1440'));
+  await section('axe learn (D1)', () => axeRun('/learn', VIEWPORTS.desktop, '/learn @1440'));
   await section('axe placeholder mobile', () => axeRun('/community', VIEWPORTS.mobile, '/community @390'));
   await section('axe interface', () => axeRun('/home', VIEWPORTS.desktop, '/home @1440'));
   await section('axe interface mobile', () => axeRun('/sign-in', VIEWPORTS.mobile, '/sign-in @390'));
