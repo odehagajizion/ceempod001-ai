@@ -31,12 +31,16 @@ const B2_TABLES = [
   '/declared_links',
   '/members',
   '/onboarding_answers',
+  '/profile_visibility',
   '/profiles',
   '/role_assignments',
   '/rpc/complete_onboarding',
+  '/rpc/get_member_profile',
   '/rpc/grant_role',
   '/rpc/revoke_role',
   '/rpc/save_onboarding_step',
+  '/rpc/set_profile_visibility',
+  '/rpc/update_profile',
 ];
 const clients = [
   ['V1 anonymous client', async () => ({}), []],

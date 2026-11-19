@@ -40,8 +40,8 @@ export const ROUTES = {
   inbox: { href: '/inbox', title: 'Inbox', area: 'member', status: 'interface', plannedBatch: 'Batch F1–F4 (messaging, report, block)', purpose: 'Pod, direct and support conversations, with report and block.' },
 
   // Account menu (provisional placement, readiness plan GAP-09)
-  profile: { href: '/profile', title: 'Profile', area: 'account', status: 'interface', plannedBatch: 'Batch C3 (profile and privacy)', purpose: 'Your profile and portfolio. Every field is private until you choose to share it.' },
-  privacy: { href: '/settings/privacy', title: 'Privacy settings', area: 'account', status: 'interface', plannedBatch: 'Batch C3 (profile and privacy)', purpose: 'Choose who can see each part of your profile. Every change is confirmed and recorded.' },
+  profile: { href: '/profile', title: 'Profile', area: 'account', status: 'live', purpose: 'Your profile, saved to your account. Every part is private until you choose to share it.' },
+  privacy: { href: '/settings/privacy', title: 'Privacy settings', area: 'account', status: 'live', purpose: 'Choose who can see each part of your profile. Sharing more asks first; every change is recorded.' },
   security: { href: '/settings/security', title: 'Security', area: 'account', status: 'live', purpose: 'Add or remove the authenticator app that protects Guild access (MFA, spec v3).' },
   accessLog: { href: '/settings/access-log', title: 'Access log', area: 'account', status: 'interface', plannedBatch: 'Batch C4 (access log)', purpose: 'See who viewed or changed information about you, and why.' },
   settings: { href: '/settings', title: 'Settings', area: 'account', status: 'interface', plannedBatch: 'Saving after batch C1', purpose: 'Profile, privacy, notifications and access log in one place.' },

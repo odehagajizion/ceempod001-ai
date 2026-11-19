@@ -3,9 +3,7 @@
 import { useState } from 'react';
 import { PolicyPlaceholder } from '@/components/patterns/PolicyPlaceholder';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { Button, ButtonLink } from '@/components/ui/Button';
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { StatusChip } from '@/components/ui/Display';
+import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Field';
 import {
   DEFAULT_PREFERENCES,
@@ -13,92 +11,8 @@ import {
   setPreference,
   type Preferences,
 } from '@/lib/communication';
-import {
-  EMPTY_PROFILE,
-  PRIVATE_VISIBILITY,
-  PROFILE_FIELDS,
-  audienceLabel,
-  setVisibility,
-} from '@/lib/profile';
-import { useProfileDraft, usePreferencesDraft } from './drafts';
-import { AudiencesNote, VisibilityControl } from './VisibilityControl';
+import { usePreferencesDraft } from './drafts';
 import styles from './settings.module.css';
-
-/** Privacy settings (/settings/privacy): who can see each part of the profile, shared with /profile. */
-export function PrivacySettings() {
-  const [profile, save] = useProfileDraft(EMPTY_PROFILE);
-  const [confirmAll, setConfirmAll] = useState(false);
-  const shared = PROFILE_FIELDS.filter((f) => profile.visibility[f.id] !== 'private');
-  return (
-    <div className={styles.page}>
-      <header className={styles.head}>
-        <h1 className={styles.title}>Privacy settings</h1>
-        <p className={styles.lead}>
-          Choose who can see each part of your profile. Every change asks you to confirm first.
-        </p>
-        <p className={styles.notice} data-backend-notice>
-          <AppIcon name="info" size={18} />
-          <span>
-            Profiles cannot be shared yet. These settings are kept in this browser tab only. When
-            accounts open, each change will also be recorded in your access log.
-          </span>
-        </p>
-      </header>
-      <AudiencesNote />
-      <section className={styles.panel} aria-labelledby="privacy-fields">
-        <h2 id="privacy-fields" className={styles.panelTitle}>
-          Your profile
-        </h2>
-        <p className={styles.muted}>
-          {shared.length === 0
-            ? 'Everything is private: only you can see your profile.'
-            : `${shared.length} of ${PROFILE_FIELDS.length} parts are shared.`}
-        </p>
-        <ul className={styles.privacyList}>
-          {PROFILE_FIELDS.map((f) => (
-            <li key={f.id} className={styles.privacyRow}>
-              <div>
-                <p className={styles.rowTitle}>{f.label}</p>
-                <StatusChip
-                  tone={profile.visibility[f.id] === 'private' ? 'neutral' : 'info'}
-                  icon={profile.visibility[f.id] === 'private' ? 'lock' : null}
-                >
-                  {audienceLabel(profile.visibility[f.id])}
-                </StatusChip>
-              </div>
-              <VisibilityControl
-                field={f.label}
-                value={profile.visibility[f.id]}
-                onConfirm={(a) => save(setVisibility(profile, f.id, a))}
-              />
-            </li>
-          ))}
-        </ul>
-        {shared.length > 0 && (
-          <Button variant="secondary" onClick={() => setConfirmAll(true)}>
-            Make everything private
-          </Button>
-        )}
-        <ButtonLink href="/profile" variant="ghost">
-          Edit your profile
-        </ButtonLink>
-      </section>
-      <ConfirmDialog
-        open={confirmAll}
-        title="Make everything private?"
-        confirmLabel="Make everything private"
-        onCancel={() => setConfirmAll(false)}
-        onConfirm={() => {
-          save({ ...profile, visibility: PRIVATE_VISIBILITY });
-          setConfirmAll(false);
-        }}
-      >
-        Only you will be able to see any part of your profile. You can share parts again at any
-        time.
-      </ConfirmDialog>
-    </div>
-  );
-}
 
 /** Notification preferences (/settings/notifications): in-app only; email waits for GAP-26. */
 export function NotificationSettings() {

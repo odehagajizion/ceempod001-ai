@@ -46,6 +46,11 @@ export const PILOT_LIMITS = {
    * fit easily; scripted floods do not. Per instance until the shared-limiter decision.
    */
   onboardingPerAccount: { max: 60, windowMs: 15 * MINUTE },
+  /**
+   * Profile and privacy writes for one account (C3): saves, visibility changes and time zone. Every write
+   * counts. Per instance until the shared-limiter decision.
+   */
+  profilePerAccount: { max: 60, windowMs: 15 * MINUTE },
 } satisfies Record<string, Limit>;
 
 export type LimitName = keyof typeof PILOT_LIMITS;

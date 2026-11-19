@@ -44,6 +44,7 @@
     "test:c1-real": "node tests/c1-real-supabase.mjs",
     "test:mfa-real": "node tests/mfa-real-supabase.mjs",
     "test:onboarding-real": "node tests/onboarding-real-supabase.mjs",
+    "test:profile-real": "node tests/profile-real-supabase.mjs",
     "db:migration:new": "node scripts/db/run-supabase.mjs migration new"
   },
   "dependencies": {
