@@ -85,16 +85,36 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
-                },"profiles": {
+                },"profile_visibility": {
                   Row: {
-                    "created_at": string,"display_name": string | null,"member_id": string,"updated_at": string
+                    "audience": string,"field": string,"member_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"display_name"?: string | null,"member_id": string,"updated_at"?: string
+                    "audience": string,"field": string,"member_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"display_name"?: string | null,"member_id"?: string,"updated_at"?: string
+                    "audience"?: string,"field"?: string,"member_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "profile_visibility_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"profiles": {
+                  Row: {
+                    "created_at": string,"display_name": string | null,"links": (string)[],"member_id": string,"summary": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"display_name"?: string | null,"links"?: (string)[],"member_id": string,"summary"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"display_name"?: string | null,"links"?: (string)[],"member_id"?: string,"summary"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -160,6 +180,9 @@ isOneToOne: false
             "complete_onboarding":
 { Args: { "p_conduct_version": string,"p_time_zone"?: string }; Returns: string
                            },
+"get_member_profile":
+{ Args: { "p_member": string,"p_preview_as"?: string }; Returns: Json
+                           },
 "grant_role":
 { Args: { "p_member": string,"p_reason": string,"p_role": string }; Returns: string
                            },
@@ -168,6 +191,12 @@ isOneToOne: false
                            },
 "save_onboarding_step":
 { Args: { "p_answers": Json,"p_step": number }; Returns: undefined
+                           },
+"set_profile_visibility":
+{ Args: { "p_audience": string,"p_field": string }; Returns: undefined
+                           },
+"update_profile":
+{ Args: { "p_changes": Json }; Returns: (string)[]
                            }
           }
           Enums: {
