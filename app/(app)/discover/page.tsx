@@ -92,10 +92,18 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
       </section>
 
       <section className={styles.panel} aria-labelledby="later-title">
-        <h2 id="later-title" className={styles.panelTitle}>
-          Ventures and pathways
+        <h2 id="venture-title" className={styles.panelTitle}>
+          Have a venture idea?
         </h2>
-        <p className={styles.muted}>Coming later.</p>
+        <p className={styles.muted}>
+          Propose it to the Guild. If it is accepted, you can build it with a Pod and get mentoring and reviews.
+        </p>
+        <div className={styles.saveRow}>
+          <ButtonLink href="/ventures/apply">Apply with a venture</ButtonLink>
+          <ButtonLink href="/ventures/applications" variant="secondary">
+            My applications
+          </ButtonLink>
+        </div>
       </section>
     </div>
   );

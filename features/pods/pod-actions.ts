@@ -39,12 +39,14 @@ const text = (form: FormData, k: string, max = 1000) => {
   return typeof v === 'string' ? v.slice(0, max) : '';
 };
 
-async function client(userId: string | undefined) {
+/** The member's database client, or the fixed message to show instead (rate-limited, or no data source). */
+async function client(userId: string | undefined): Promise<NonNullable<Awaited<ReturnType<typeof createAuthClient>>> | PodState> {
   const key = `pods:${userId ?? ''}`;
-  if (authThrottle.blocked('profilePerAccount', key)) return null;
+  if (authThrottle.blocked('profilePerAccount', key)) return fail(M.limited);
   authThrottle.record('profilePerAccount', key);
-  return createAuthClient();
+  return (await createAuthClient()) ?? fail(M.unavailable);
 }
+const isState = (x: unknown): x is PodState => !!x && typeof x === 'object' && 'status' in x;
 
 function failure(error: { code?: string; message?: string }): PodState {
   if (error.code === 'P0002') redirect('/pods');
@@ -78,7 +80,7 @@ export async function createPodAction(_: PodState, form: FormData): Promise<PodS
   const errors = validatePod(f);
   if (Object.keys(errors).length) return fail(M.invalid, errors);
   const supabase = await client(viewer.userId);
-  if (!supabase) return fail(M.limited);
+  if (isState(supabase)) return supabase;
   const { data, error } = await supabase.rpc('create_pod' as never, {
     p_name: f.name.trim(),
     p_purpose: f.purpose.trim(),
@@ -102,7 +104,7 @@ export async function requestJoinAction(_: PodState, form: FormData): Promise<Po
   const note = text(form, 'note', LIMITS.note * 2).trim();
   if (!pod || (label !== 'learner' && label !== 'builder') || note.length > LIMITS.note) return fail(M.invalid);
   const supabase = await client(viewer.userId);
-  if (!supabase) return fail(M.limited);
+  if (isState(supabase)) return supabase;
   const { error } = await supabase.rpc('request_to_join' as never, { p_pod: pod, p_note: note || null, p_label: label } as never);
   if (error?.code === '55000' && error.message?.includes('already')) return fail('You are already in this Pod.');
   return error ? failure(error) : done('Request sent. The Founder decides who joins.', '/discover', '/pods');
@@ -113,7 +115,7 @@ export async function withdrawRequestAction(_: PodState, form: FormData): Promis
   const request = id(form, 'request');
   if (!request) return fail(M.invalid);
   const supabase = await client(viewer.userId);
-  if (!supabase) return fail(M.limited);
+  if (isState(supabase)) return supabase;
   const { error } = await supabase.rpc('withdraw_request' as never, { p_request: request } as never);
   return error ? failure(error) : done('Request withdrawn.', '/pods', '/discover');
 }
@@ -125,7 +127,7 @@ export async function decideRequestAction(_: PodState, form: FormData): Promise<
   const accept = form.get('decision') === 'accept';
   if (!request || !pod) return fail(M.invalid);
   const supabase = await client(viewer.userId);
-  if (!supabase) return fail(M.limited);
+  if (isState(supabase)) return supabase;
   const { error } = await supabase.rpc('decide_request' as never, { p_request: request, p_accept: accept, p_reason: null } as never);
   return error ? failure(error) : done(accept ? 'Accepted. They are now a member.' : 'Declined.', `/pods/${pod}`, '/pods');
 }
@@ -135,7 +137,7 @@ export async function leavePodAction(_: PodState, form: FormData): Promise<PodSt
   const pod = id(form, 'pod');
   if (!pod) return fail(M.invalid);
   const supabase = await client(viewer.userId);
-  if (!supabase) return fail(M.limited);
+  if (isState(supabase)) return supabase;
   const kind = form.get('kind') === 'close' ? 'close_pod' : 'leave_pod';
   const { error } = await supabase.rpc(kind as never, { p_pod: pod } as never);
   if (error) return failure(error);

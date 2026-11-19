@@ -2,7 +2,7 @@
 
 import { useActionState, useRef, useState } from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { Button } from '@/components/ui/Button';
+import { Button, ButtonLink } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Checkbox, RadioGroup, SelectField, TextField, TextareaField } from '@/components/ui/Field';
 import { FOCUS_SKILLS, LABELS, LIMITS, RHYTHM, WEEKLY_TIME, type PodForm } from '@/lib/pod';
@@ -222,7 +222,9 @@ export function PodFilters({ skill, weeklyTime, openOnly }: { skill: string; wee
         <Button type="submit" variant="secondary">
           Show Pods
         </Button>
-        <a href="/discover">Clear filters</a>
+        <ButtonLink href="/discover" variant="ghost">
+          Clear filters
+        </ButtonLink>
       </div>
     </form>
   );

@@ -75,13 +75,17 @@ begin
     if pg_trigger_depth() > 1 then return old; end if;
     raise exception '% rows are never deleted', tg_table_name using errcode = '42501';
   end if;
-  if tg_table_name = 'join_requests' and old.status = 'pending'
-     and (to_jsonb(new) - 'status' - 'decided_by' - 'decided_at' - 'decline_reason')
-       = (to_jsonb(old) - 'status' - 'decided_by' - 'decided_at' - 'decline_reason') then
-    return new;
-  end if;
-  if tg_table_name = 'pod_members' and old.left_at is null and (to_jsonb(new) - 'left_at') = (to_jsonb(old) - 'left_at') then
-    return new;
+  -- One branch per table: PL/pgSQL evaluates a whole condition, so a field of the other table is never named.
+  if tg_table_name = 'join_requests' then
+    if to_jsonb(old) ->> 'status' = 'pending'
+       and (to_jsonb(new) - 'status' - 'decided_by' - 'decided_at' - 'decline_reason')
+         = (to_jsonb(old) - 'status' - 'decided_by' - 'decided_at' - 'decline_reason') then
+      return new;
+    end if;
+  elsif tg_table_name = 'pod_members' then
+    if to_jsonb(old) ->> 'left_at' is null and (to_jsonb(new) - 'left_at') = (to_jsonb(old) - 'left_at') then
+      return new;
+    end if;
   end if;
   raise exception '% rows do not change like that', tg_table_name using errcode = '42501';
 end $$;
