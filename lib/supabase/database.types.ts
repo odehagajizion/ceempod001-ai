@@ -5,7 +5,27 @@ export type Database = {
   
   "public": {
           Tables: {
-            "declared_links": {
+            "conduct_acceptances": {
+                  Row: {
+                    "accepted_at": string,"id": string,"member_id": string,"version": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted_at"?: string,"id"?: string,"member_id": string,"version": string
+                  }
+                  Update: {
+                    "accepted_at"?: string,"id"?: string,"member_id"?: string,"version"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "conduct_acceptances_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"declared_links": {
                   Row: {
                     "declared_at": string,"ended_at": string | null,"id": string,"kind": string,"member_id": string,"other_member_id": string
                   }
@@ -44,6 +64,26 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"onboarding_answers": {
+                  Row: {
+                    "city": string | null,"country": string | null,"experience": string | null,"free_times": (string)[],"hours": string | null,"intents": (string)[],"interests": (string)[],"intro": string | null,"last_saved_step": number,"learning": (string)[],"member_id": string,"skills": (string)[],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "city"?: string | null,"country"?: string | null,"experience"?: string | null,"free_times"?: (string)[],"hours"?: string | null,"intents"?: (string)[],"interests"?: (string)[],"intro"?: string | null,"last_saved_step": number,"learning"?: (string)[],"member_id": string,"skills"?: (string)[],"updated_at"?: string
+                  }
+                  Update: {
+                    "city"?: string | null,"country"?: string | null,"experience"?: string | null,"free_times"?: (string)[],"hours"?: string | null,"intents"?: (string)[],"interests"?: (string)[],"intro"?: string | null,"last_saved_step"?: number,"learning"?: (string)[],"member_id"?: string,"skills"?: (string)[],"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "onboarding_answers_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: true
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"profiles": {
                   Row: {
@@ -117,11 +157,17 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "grant_role":
+            "complete_onboarding":
+{ Args: { "p_conduct_version": string,"p_time_zone"?: string }; Returns: string
+                           },
+"grant_role":
 { Args: { "p_member": string,"p_reason": string,"p_role": string }; Returns: string
                            },
 "revoke_role":
 { Args: { "p_assignment": string,"p_reason": string }; Returns: undefined
+                           },
+"save_onboarding_step":
+{ Args: { "p_answers": Json,"p_step": number }; Returns: undefined
                            }
           }
           Enums: {
