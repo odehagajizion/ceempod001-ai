@@ -43,7 +43,7 @@ export const ROUTES = {
   profile: { href: '/profile', title: 'Profile', area: 'account', status: 'live', purpose: 'Your profile, saved to your account. Every part is private until you choose to share it.' },
   privacy: { href: '/settings/privacy', title: 'Privacy settings', area: 'account', status: 'live', purpose: 'Choose who can see each part of your profile. Sharing more asks first; every change is recorded.' },
   security: { href: '/settings/security', title: 'Security', area: 'account', status: 'live', purpose: 'Add or remove the authenticator app that protects Guild access (MFA, spec v3).' },
-  accessLog: { href: '/settings/access-log', title: 'Access log', area: 'account', status: 'interface', plannedBatch: 'Batch C4 (access log)', purpose: 'See who viewed or changed information about you, and why.' },
+  accessLog: { href: '/settings/access-log', title: 'Access log', area: 'account', status: 'live', purpose: 'See who viewed or changed information about you, what they could see, and why.' },
   settings: { href: '/settings', title: 'Settings', area: 'account', status: 'interface', plannedBatch: 'Saving after batch C1', purpose: 'Profile, privacy, notifications and access log in one place.' },
   notificationSettings: { href: '/settings/notifications', title: 'Notification settings', area: 'account', status: 'interface', plannedBatch: 'In-app after batch C1; email waits for GAP-26', purpose: 'Choose what Ceempod tells you about.' },
   help: { href: '/help', title: 'Help and support', area: 'account', status: 'interface', plannedBatch: 'Support conversations wait for GAP-15', purpose: 'How Ceempod works and how to get help.' },

@@ -109,15 +109,6 @@ export interface Conversation {
   unread: number;
 }
 
-export interface AccessLogEntry {
-  id: string;
-  at: string;
-  /** Who: "You", "A Guild reviewer", and so on, as the data layer describes them. */
-  actor: string;
-  action: string;
-  reason: string;
-}
-
 export interface Notice {
   id: string;
   at: string;
@@ -134,7 +125,6 @@ const own =
 /** The viewer's own records only. No data source yet: never returns records. */
 export const getNotifications = own<Notification[]>();
 export const getConversations = own<Conversation[]>();
-export const getAccessLog = own<AccessLogEntry[]>();
 export const getNotices = own<Notice[]>();
 
 export function unreadCount(items: readonly Pick<Notification, 'read'>[]): number {

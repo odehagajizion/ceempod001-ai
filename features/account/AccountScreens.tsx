@@ -7,7 +7,6 @@ import { EmptyState } from '@/components/ui/Display';
 import { Tabs } from '@/components/ui/Tabs';
 import {
   CONVERSATION_KINDS,
-  type AccessLogEntry,
   type Conversation,
   type Notice,
   type Notification,
@@ -104,53 +103,6 @@ export function SettingsHub() {
 }
 
 /* ---------------------------------------------------------------- access log */
-
-export function AccessLogScreen({ result }: { result: Loaded<AccessLogEntry[]> }) {
-  return (
-    <div className={styles.page}>
-      <header className={styles.head}>
-        <h1 className={styles.title}>Access log</h1>
-        <p className={styles.lead}>See who viewed or changed information about you, and why.</p>
-        <StatusNotice result={result}>
-          Sign in to see your access log. Nothing on this page is sample data.
-        </StatusNotice>
-      </header>
-      {result.kind === 'ready' &&
-        (result.data.length === 0 ? (
-          <EmptyState icon="list" title="No access recorded">
-            <p>Changes you make and access by others will appear here.</p>
-          </EmptyState>
-        ) : (
-          <ol className={styles.log}>
-            {result.data.map((e) => (
-              <li key={e.id} className={styles.logRow}>
-                <p className={styles.rowTitle}>
-                  {e.actor} {e.action}
-                </p>
-                <p className={styles.muted}>Reason: {e.reason}</p>
-                <time className={styles.muted} dateTime={e.at}>
-                  {fmtDate(e.at)}
-                </time>
-              </li>
-            ))}
-          </ol>
-        ))}
-      <section className={styles.panel} aria-labelledby="log-what">
-        <h2 id="log-what" className={styles.panelTitle}>
-          What appears here
-        </h2>
-        <ul className={styles.bullets}>
-          <li>Each change you make to who can see your profile.</li>
-          <li>
-            Each time someone else views or changes information about you, with the reason they
-            gave.
-          </li>
-        </ul>
-        <p className={styles.muted}>You see your own log only.</p>
-      </section>
-    </div>
-  );
-}
 
 /* ---------------------------------------------------------------- notices */
 

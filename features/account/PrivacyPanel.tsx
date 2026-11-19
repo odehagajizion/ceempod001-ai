@@ -150,7 +150,9 @@ export function PrivacyPanel({ own, zones }: { own: OwnProfile; zones: Option[] 
             ))}
           </ul>
         )}
-        <p className={styles.muted}>Your full access log will be on its own page soon.</p>
+        <ButtonLink href="/settings/access-log" variant="ghost">
+          See your full access log
+        </ButtonLink>
       </section>
 
       <section className={styles.panel} aria-labelledby="privacy-zone">

@@ -86,6 +86,19 @@ async function waitForApp() {
   throw new Error('the app did not start');
 }
 
+/** Adds visibility changes through the API (no app throttle), so the access log has more than one page. */
+async function addLogEntries(pairs) {
+  const c = createClient(AUTH, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  const s = await c.auth.signInWithPassword({ email: EMAIL, password: LOCAL_ONLY_FIXTURE_PASSWORD });
+  if (s.error) throw new Error('fixture sign-in failed');
+  for (let i = 0; i < pairs; i++) {
+    const a = await c.rpc('set_profile_visibility', { p_field: 'availability', p_audience: 'my_pods' });
+    const b = await c.rpc('set_profile_visibility', { p_field: 'availability', p_audience: 'only_me' });
+    if (a.error || b.error) throw new Error('could not add log entries');
+  }
+  await c.auth.signOut();
+}
+
 /** Finishes the fixture's onboarding through the C2 functions when needed (real session, public key). */
 async function ensureOnboarded() {
   const c = createClient(AUTH, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -185,6 +198,43 @@ try {
     const allPrivate = ((await page.textContent('main')) ?? '').includes('Everything is private');
     return [history && allPrivate && saved.includes('Every part of your profile is now visible to: Only me'),
       `history lists the change: ${history}; all private: ${allPrivate}; "${saved}"`];
+  }, page);
+
+  // PR-6 (C4): the access log lists the member's own changes with details, in their time zone; filters work.
+  await check('PR-6', 'Access log: own changes with details, in the member zone; filters narrow the list', async () => {
+    stage = 'open log';
+    await page.goto(SITE + '/settings/access-log', { waitUntil: 'networkidle' });
+    const first = page.locator('[data-access-log] li').first();
+    const who = ((await first.locator('[data-who]').textContent()) ?? '').trim();
+    const detail = ((await first.locator('[data-detail]').textContent().catch(() => '')) ?? '').trim();
+    const when = ((await first.locator('[data-when]').textContent()) ?? '').trim();
+    const axe = await axeSerious(page);
+    stage = 'filter: your changes';
+    await page.click('[data-filter="mine"]');
+    await page.waitForURL((u) => u.searchParams.get('filter') === 'mine');
+    const actors = await page.$eval('[data-access-log] li', (ls) => [...new Set(ls.map((l) => l.getAttribute('data-actor')))]);
+    stage = 'filter: role changes';
+    await page.click('[data-filter="roles"]');
+    await page.waitForURL((u) => u.searchParams.get('filter') === 'roles');
+    const none = ((await page.textContent('main')) ?? '').includes('Nothing matches this filter yet.');
+    return [who === 'You' && /: (Only me|My Pods|All members) to (Only me|My Pods|All members)$/.test(detail) && /WAT|GMT+1/.test(when) && axe.length === 0 && JSON.stringify(actors) === '["you"]' && none,
+      `who "${who}"; detail "${detail}"; when "${when}"; axe serious: ${axe.length}; "Your changes" actors ${JSON.stringify(actors)}; "Role changes" empty: ${none}`];
+  }, page);
+
+  // PR-7 (C4): more than 50 entries page with "Show older", without gaps or repeats.
+  await check('PR-7', 'Access log paging: Show older continues with no overlap', async () => {
+    stage = 'add entries';
+    await addLogEntries(26);
+    await page.goto(SITE + '/settings/access-log', { waitUntil: 'networkidle' });
+    const one = await page.$eval('[data-access-log] li', (ls) => ls.map((l) => l.id));
+    stage = 'show older';
+    await page.click('a:has-text("Show older")');
+    await page.waitForURL((u) => u.searchParams.has('before'));
+    const two = await page.$eval('[data-access-log] li', (ls) => ls.map((l) => l.id));
+    const overlap = two.filter((id) => one.includes(id)).length;
+    const back = !!(await page.$('a:has-text("Back to the newest")'));
+    return [one.length === 50 && two.length > 0 && overlap === 0 && back,
+      `page 1: ${one.length}; page 2: ${two.length}; overlap: ${overlap}; back link: ${back}`];
   }, page);
 } finally {
   await browser?.close();
