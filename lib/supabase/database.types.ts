@@ -244,14 +244,23 @@ isOneToOne: false
 "close_goal":
 { Args: { "p_goal": string,"p_outcome": string }; Returns: undefined
                            },
+"close_pod":
+{ Args: { "p_pod": string }; Returns: undefined
+                           },
 "complete_onboarding":
 { Args: { "p_conduct_version": string,"p_time_zone"?: string }; Returns: string
                            },
 "create_goal":
 { Args: { "p_focus_skill": string,"p_title": string,"p_why"?: string }; Returns: string
                            },
+"create_pod":
+{ Args: { "p_focus_skills": (string)[],"p_label"?: string,"p_name": string,"p_purpose": string,"p_rhythm": string,"p_seats": number,"p_weekly_time": string }; Returns: string
+                           },
 "decide_appeal":
 { Args: { "p_appeal": string,"p_outcome": string,"p_reasoning": string }; Returns: undefined
+                           },
+"decide_request":
+{ Args: { "p_accept": boolean,"p_reason"?: string,"p_request": string }; Returns: undefined
                            },
 "declare_conflict":
 { Args: { "p_assignment": string }; Returns: undefined
@@ -289,6 +298,12 @@ isOneToOne: false
 "get_my_levels":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"get_my_pods":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_pod":
+{ Args: { "p_pod": string }; Returns: Json
+                           },
 "get_review_case":
 { Args: { "p_assignment": string }; Returns: Json
                            },
@@ -298,8 +313,17 @@ isOneToOne: false
 "grant_role":
 { Args: { "p_member": string,"p_reason": string,"p_role": string }; Returns: string
                            },
+"leave_pod":
+{ Args: { "p_pod": string }; Returns: undefined
+                           },
+"list_open_pods":
+{ Args: { "p_open_only"?: boolean,"p_skill"?: string,"p_weekly_time"?: string }; Returns: Json
+                           },
 "reply_to_reviewer":
 { Args: { "p_assignment": string,"p_reply": string }; Returns: undefined
+                           },
+"request_to_join":
+{ Args: { "p_label": string,"p_note": string,"p_pod": string }; Returns: string
                            },
 "revoke_role":
 { Args: { "p_assignment": string,"p_reason": string }; Returns: undefined
@@ -327,6 +351,9 @@ isOneToOne: false
                            },
 "withdraw_evidence":
 { Args: { "p_evidence": string }; Returns: undefined
+                           },
+"withdraw_request":
+{ Args: { "p_request": string }; Returns: undefined
                            }
           }
           Enums: {

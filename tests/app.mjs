@@ -858,8 +858,13 @@ await section('e2a start a pod (phone width)', async () => {
   check((await page.getByLabel('Pod name').inputValue()) === 'Accessible maps', 'a short purpose is rejected and the answers are kept');
   await page.getByLabel('What will the Pod work on?').fill('Build a city map app that works well with screen readers.');
   await page.click('button:has-text("Create Pod")');
-  await page.waitForFunction(() => document.querySelector('[data-pod-result]')?.textContent.includes('Nothing was lost'));
-  check(new URL(page.url()).pathname === '/pods/new', 'with no data source the Pod is not created and the page says so (no fake success)');
+  // The answer replaces the "check it" message; with no data source it must be an error, never a fake success.
+  await page
+    .waitForFunction(() => { const t = document.querySelector('[data-pod-result]')?.textContent ?? ''; return t && !t.includes('Check it and try again'); }, null, { timeout: 15000 })
+    .catch(() => {});
+  const res = await page.evaluate(() => { const r = document.querySelector('[data-pod-result]'); return { role: r?.getAttribute('role') ?? '', text: r?.textContent?.trim() ?? '' }; });
+  check(new URL(page.url()).pathname === '/pods/new' && res.role === 'alert' && /could not be saved|Too many changes/.test(res.text) && !res.text.includes('Check it'),
+    'with no data source the Pod is not created and the page says so (no fake success)', `${new URL(page.url()).pathname}: ${res.role} "${res.text}"`);
   const sw = await page.evaluate(() => document.documentElement.scrollWidth);
   check(sw <= 390, 'no horizontal overflow at 390px', `scrollWidth ${sw}`);
   const ax = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();

@@ -91,7 +91,7 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
         </ButtonLink>
       </section>
 
-      <section className={styles.panel} aria-labelledby="later-title">
+      <section className={styles.panel} aria-labelledby="venture-title">
         <h2 id="venture-title" className={styles.panelTitle}>
           Have a venture idea?
         </h2>
