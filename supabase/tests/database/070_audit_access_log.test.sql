@@ -135,8 +135,9 @@ select is((select count(*)::int from public.access_log_entries where action in (
 reset role;
 select is((select string_agg(column_name::text, ',' order by ordinal_position) from information_schema.columns
            where table_schema = 'public' and table_name = 'access_log_entries'),
-  'id,occurred_at,action,actor,reason,target_type,corrects_event_id',
-  'access log: no actor id, actor roles or metadata are exposed');
+  'id,occurred_at,action,actor,reason,target_type,corrects_event_id,details',
+  -- C4 adds details: only allowlisted facts per action, never raw metadata (proven in 097_access_log).
+  'access log: no actor id, actor roles or raw metadata are exposed (details are allowlisted, C4)');
 select pg_temp.claims('amara', 'aal1');
 set local role authenticated;
 select is((select count(*)::int from public.access_log_entries), 0, 'access log: amara sees nothing about others');
