@@ -164,10 +164,15 @@ try {
     await page.waitForSelector('[role="alert"]', { timeout: 20000 });
     const refused = ((await page.textContent('[role="alert"]')) ?? '').includes('That code didn’t work');
     stage = 'right code by keyboard';
+    // A fresh 30-second step: the Auth service may refuse a second verification in the step of a failed one.
+    await nextStep();
     await page.fill('#step-up-code', '');
     await page.focus('#step-up-code');
     await page.keyboard.type(totp(secret));
-    await Promise.all([page.waitForURL((u) => u.pathname === '/guild', { timeout: 20000 }), page.keyboard.press('Enter')]);
+    const posted = page.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname === '/auth/mfa', { timeout: 10000 }).then(() => 'yes', () => 'no');
+    await page.keyboard.press('Enter');
+    stage = `right code submitted to the server: ${await posted}`;
+    await page.waitForURL((u) => u.pathname === '/guild', { timeout: 20000 });
     const aal2 = await aalIn(fresh);
     return [aal1 === 'aal1' && redirected && axe.length === 0 && refused && path(page) === '/guild' && aal2 === 'aal2',
       `start ${aal1}; redirected to step-up: ${redirected}; axe serious: ${axe.length}; wrong code refused: ${refused}; landed ${path(page)} at ${aal2}`];
@@ -179,9 +184,10 @@ try {
     await page.goto(SITE + '/settings/security', { waitUntil: 'networkidle' });
     stage = 'open remove dialog';
     await page.click('button:has-text("Remove")');
-    const dialogText = (await page.textContent('[role="dialog"]')) ?? '';
+    await page.waitForSelector('dialog[open]', { timeout: 10000 });
+    const dialogText = (await page.textContent('dialog[open]')) ?? '';
     const warnsGuild = dialogText.includes('Your Guild access stops immediately');
-    await Promise.all([page.waitForURL((u) => u.searchParams.get('removed') === '1', { timeout: 20000 }), page.click('[role="dialog"] button:has-text("Remove app")')]);
+    await Promise.all([page.waitForURL((u) => u.searchParams.get('removed') === '1', { timeout: 20000 }), page.click('dialog[open] button:has-text("Remove app")')]);
     const aal = await aalIn(fresh);
     await page.goto(SITE + '/guild', { waitUntil: 'networkidle' });
     const heading = (await page.textContent('h1')) ?? '';
