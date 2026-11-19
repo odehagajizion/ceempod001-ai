@@ -141,7 +141,14 @@ try {
     await waitText(page, 'Draft, not sent');
     await page.click('[data-evidence="draft"] button:has-text("Edit")');
     await page.click('form[aria-label="Edit Interview guide"] button:has-text("Submit for review")');
-    const refused = ((await page.textContent('form[aria-label="Edit Interview guide"]')) ?? '').includes('Add at least one link');
+    // Wait for the server's answer before reading it.
+    const refused = await page
+      .waitForFunction(
+        () => document.querySelector('form[aria-label="Edit Interview guide"]')?.textContent?.includes('Add at least one link'),
+        null,
+        { timeout: 15000 },
+      )
+      .then(() => true, () => false);
     await page.getByLabel('Link 1').fill('https://example.com/interview-guide');
     await page.getByLabel('What you did and what you learned').fill('I wrote an interview guide and tried it with a friend.');
     await page.click('form[aria-label="Edit Interview guide"] button:has-text("Submit for review")');
