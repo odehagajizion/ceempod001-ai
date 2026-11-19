@@ -136,6 +136,17 @@ jobs:
           path: test-results/learn-real-supabase.json
           if-no-files-found: warn
           retention-days: 30
+      - name: D2 review browser checks (real local API and Auth; commits a reviewer role and an assignment in this disposable stack)
+        if: always()
+        run: npm run test:review-real
+      - name: Keep the review check results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-real-supabase-results
+          path: test-results/review-real-supabase.json
+          if-no-files-found: warn
+          retention-days: 30
       - name: Keep the MFA check results
         if: always()
         uses: actions/upload-artifact@v4

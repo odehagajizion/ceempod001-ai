@@ -94,7 +94,20 @@ select is(
                    'public.save_evidence(p_evidence uuid, p_fields jsonb)',
                    'public.submit_evidence(p_evidence uuid)',
                    'public.withdraw_evidence(p_evidence uuid)',
-                   'public.delete_evidence_draft(p_evidence uuid)'))),
+                   'public.delete_evidence_draft(p_evidence uuid)',
+                   'public.get_assignment_queue()',
+                   'public.get_reviewer_options(p_evidence uuid)',
+                   'public.assign_review(p_evidence uuid, p_reviewer uuid, p_confirm_repeat boolean)',
+                   'public.get_my_assignments()',
+                   'public.get_review_case(p_assignment uuid)',
+                   'public.decline_review(p_assignment uuid)',
+                   'public.declare_conflict(p_assignment uuid)',
+                   'public.ask_for_more_information(p_assignment uuid, p_question text)',
+                   'public.send_review(p_assignment uuid, p_ratings text[], p_decision text, p_feedback text)',
+                   'public.add_correction(p_assignment uuid, p_body text)',
+                   'public.get_evidence_reviews(p_evidence uuid)',
+                   'public.reply_to_reviewer(p_assignment uuid, p_reply text)',
+                   'public.start_revision(p_evidence uuid)'))),
   '', 'T9 1(d) 3a: no existing product function in public, private or audit is executable by PUBLIC, anon or authenticated');
 
 -- 1(e) unchangeable entries and remaining privileges: other owners' defaults in the managed schemas.

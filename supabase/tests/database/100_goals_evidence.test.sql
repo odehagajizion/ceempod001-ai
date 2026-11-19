@@ -85,7 +85,7 @@ select throws_ok(format($$select public.withdraw_evidence('%s')$$, (select id fr
 
 -- ------------------------------------------------------------------------------------ assignment lock
 reset role;
-update public.evidence set assigned_at = now() where id = (select id from ids where label = 'ev1');  -- what D2 will do
+select private.set_evidence_assignment((select id from ids where label = 'ev1'), now());  -- the D2 assignment path (only it may set assigned_at)
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"b1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1"}', true);
 select throws_ok(format($$select public.save_evidence('%s', '{"title":"Changed after assignment"}')$$, (select id from ids where label = 'ev1')), '42501', null,

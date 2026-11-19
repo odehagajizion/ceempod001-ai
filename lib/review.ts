@@ -1,0 +1,226 @@
+// Explicit .ts extensions: the unit tests run this module directly with Node's type stripping.
+import { validLink } from './profile.ts';
+
+/**
+ * Evidence review (batch D2; D2 spec v1, approved 19 Nov 2026: V-1 to V-13; R-16). Pure.
+ *
+ * The database is the authority (migration 20261126120000): who may assign, review or reply; the conflict check;
+ * the repeat warning; that a review needs four ratings, a decision and feedback; that sent reviews never change.
+ * This module shapes the screens and reads the functions' JSON defensively. The member never learns who reviewed.
+ */
+
+/** V-4: four general criteria for all evidence (there are no activities yet). */
+export const CRITERIA = [
+  'The work does what the goal needed.',
+  'It shows the skill named.',
+  'It is the member’s own work, with any help credited.',
+  'The write-up says what to change next.',
+] as const;
+
+export const RATINGS = [
+  { value: 'not_yet', label: 'Not yet' },
+  { value: 'meets', label: 'Meets' },
+  { value: 'strong', label: 'Strong' },
+] as const;
+export type Rating = (typeof RATINGS)[number]['value'];
+const RATING_SET = new Set<string>(RATINGS.map((r) => r.value));
+export const ratingLabel = (r: string) => RATINGS.find((x) => x.value === r)?.label ?? '';
+
+/** V-5: the two final decisions; "I need more information" is a question, not a decision. */
+export const DECISIONS = [
+  { value: 'meets', label: 'Meets the standard', hint: 'A level can rise once reviews count towards levels.' },
+  { value: 'not_yet', label: 'Not yet: revise and resubmit', hint: 'No penalty. The member can send a revised version.' },
+] as const;
+export type Decision = (typeof DECISIONS)[number]['value'];
+export const decisionLabel = (d: string) => DECISIONS.find((x) => x.value === d)?.label ?? '';
+
+export const FEEDBACK_MAX = 2000;
+
+export interface ReviewForm {
+  ratings: string[];
+  decision: string;
+  feedback: string;
+}
+export type ReviewErrors = Partial<Record<'ratings' | 'decision' | 'feedback', string>>;
+
+const CONTROL_TEXT = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+
+/** V-6: sending needs all four ratings, a decision and feedback (the database refuses anything less). */
+export function validateReview(r: ReviewForm): ReviewErrors {
+  const e: ReviewErrors = {};
+  if (r.ratings.length !== CRITERIA.length || !r.ratings.every((x) => RATING_SET.has(x)))
+    e.ratings = 'Rate all four criteria.';
+  if (!DECISIONS.some((d) => d.value === r.decision)) e.decision = 'Choose a decision.';
+  const f = r.feedback.trim();
+  if (!f) e.feedback = 'Write feedback the member can use.';
+  else if (f.length > FEEDBACK_MAX) e.feedback = `Use ${FEEDBACK_MAX} characters or fewer.`;
+  else if (CONTROL_TEXT.test(f)) e.feedback = 'Remove the special characters.';
+  return e;
+}
+
+export function textError(v: string, what: string): string | undefined {
+  const t = v.trim();
+  if (!t) return `Write ${what}.`;
+  if (t.length > FEEDBACK_MAX) return `Use ${FEEDBACK_MAX} characters or fewer.`;
+  if (CONTROL_TEXT.test(t)) return 'Remove the special characters.';
+  return undefined;
+}
+
+/* ----------------------------------------------------------------------------------- reading JSON */
+
+const str = (v: unknown, max = FEEDBACK_MAX) => (typeof v === 'string' ? v.slice(0, max) : '');
+const obj = (v: unknown): Record<string, unknown> =>
+  v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+
+export interface SentReview {
+  ratings: Rating[];
+  decision: Decision | '';
+  feedback: string;
+  sentAt: string;
+}
+export interface Question {
+  question: string;
+  askedAt: string;
+  reply: string;
+  repliedAt: string;
+}
+export interface ReviewThread {
+  assignmentId: string;
+  status: 'open' | 'sent';
+  assignedAt: string;
+  question: Question | null;
+  review: SentReview | null;
+  corrections: { body: string; addedAt: string }[];
+}
+
+function parseReview(v: unknown): SentReview | null {
+  const r = obj(v);
+  if (!r.decision) return null;
+  const ratings = [r.rating_1, r.rating_2, r.rating_3, r.rating_4].map((x) => (RATING_SET.has(str(x, 10)) ? str(x, 10) : '')) as Rating[];
+  return {
+    ratings,
+    decision: DECISIONS.some((d) => d.value === r.decision) ? (r.decision as Decision) : '',
+    feedback: str(r.feedback),
+    sentAt: str(r.sent_at, 64),
+  };
+}
+function parseQuestion(v: unknown): Question | null {
+  const q = obj(v);
+  if (!q.question) return null;
+  return { question: str(q.question), askedAt: str(q.asked_at, 64), reply: str(q.reply), repliedAt: str(q.replied_at, 64) };
+}
+const corrections = (v: unknown) =>
+  (Array.isArray(v) ? v : []).map(obj).map((c) => ({ body: str(c.body), addedAt: str(c.added_at, 64) })).filter((c) => c.body);
+
+export function parseThreads(raw: unknown): ReviewThread[] {
+  return (Array.isArray(raw) ? raw : []).map(obj).flatMap((t) => {
+    const status = t.status === 'open' || t.status === 'sent' ? t.status : null;
+    if (!status || typeof t.assignment_id !== 'string') return [];
+    return [{
+      assignmentId: t.assignment_id,
+      status,
+      assignedAt: str(t.assigned_at, 64),
+      question: parseQuestion(t.question),
+      review: parseReview(t.review),
+      corrections: corrections(t.corrections),
+    }];
+  });
+}
+
+/** V-9: the member's tag for one piece of evidence, from its latest review thread. */
+export function memberTag(latest: ReviewThread | undefined): string {
+  if (!latest) return '';
+  if (latest.review?.decision === 'meets') return 'Reviewed: Meets';
+  if (latest.review?.decision === 'not_yet') return 'Reviewed: Not yet';
+  if (latest.question && !latest.question.reply) return 'Question from your reviewer';
+  return 'Awaiting review';
+}
+
+export interface ReviewCase {
+  assignmentId: string;
+  status: 'open' | 'sent';
+  memberName: string;
+  goalTitle: string;
+  skill: string;
+  title: string;
+  links: string[];
+  summary: string;
+  submittedAt: string;
+  question: Question | null;
+  review: SentReview | null;
+  corrections: { body: string; addedAt: string }[];
+}
+
+export function parseCase(raw: unknown): ReviewCase | null {
+  const c = obj(raw);
+  const status = c.status === 'open' || c.status === 'sent' ? c.status : null;
+  if (!status || typeof c.assignment_id !== 'string') return null;
+  return {
+    assignmentId: c.assignment_id,
+    status,
+    memberName: str(c.member_name, 50) || 'A Ceempod member',
+    goalTitle: str(c.goal_title, 100),
+    skill: str(c.skill, 40),
+    title: str(c.title, 100),
+    links: Array.isArray(c.links) ? c.links.filter((l): l is string => typeof l === 'string' && validLink(l)).slice(0, 3) : [],
+    summary: str(c.summary),
+    submittedAt: str(c.submitted_at, 64),
+    question: parseQuestion(c.question),
+    review: parseReview(c.review),
+    corrections: corrections(c.corrections),
+  };
+}
+
+export interface AssignmentRow {
+  assignmentId: string;
+  status: 'open' | 'sent';
+  assignedAt: string;
+  skill: string;
+  title: string;
+  waitingForReply: boolean;
+}
+export function parseAssignments(raw: unknown): AssignmentRow[] {
+  return (Array.isArray(raw) ? raw : []).map(obj).flatMap((a) => {
+    const status = a.status === 'open' || a.status === 'sent' ? a.status : null;
+    if (!status || typeof a.assignment_id !== 'string') return [];
+    return [{
+      assignmentId: a.assignment_id,
+      status,
+      assignedAt: str(a.assigned_at, 64),
+      skill: str(a.skill, 40),
+      title: str(a.title, 100),
+      waitingForReply: a.waiting_for_reply === true,
+    }];
+  });
+}
+
+export interface QueueItem {
+  evidenceId: string;
+  skill: string;
+  submittedAt: string;
+}
+export const parseQueue = (raw: unknown): QueueItem[] =>
+  (Array.isArray(raw) ? raw : []).map(obj).flatMap((q) =>
+    typeof q.evidence_id === 'string' ? [{ evidenceId: q.evidence_id, skill: str(q.skill, 40), submittedAt: str(q.submitted_at, 64) }] : [],
+  );
+
+export interface ReviewerOption {
+  reviewerId: string;
+  name: string;
+  conflict: '' | 'self' | 'declared_link';
+  repeat: boolean;
+}
+export const parseOptions = (raw: unknown): ReviewerOption[] =>
+  (Array.isArray(raw) ? raw : []).map(obj).flatMap((o) =>
+    typeof o.reviewer_id === 'string'
+      ? [{
+          reviewerId: o.reviewer_id,
+          name: str(o.name, 50) || 'A reviewer',
+          conflict: o.conflict === 'self' || o.conflict === 'declared_link' ? o.conflict : '',
+          repeat: o.repeat === true,
+        }]
+      : [],
+  );
+
+export const conflictLabel = (c: ReviewerOption['conflict']) =>
+  c === 'self' ? 'Cannot review their own evidence' : c === 'declared_link' ? 'Declared a conflict with this member' : '';

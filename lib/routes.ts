@@ -50,6 +50,8 @@ export const ROUTES = {
   notices: { href: '/notices', title: 'Notices', area: 'account', status: 'interface', plannedBatch: 'Batch G1–G4 (governance)', purpose: 'Removal notices, protective actions and appeal outcomes that concern you, with appeal routes.' },
 
   // Role-gated (shown only to people who hold the role; roles arrive in batch B2)
+  reviewQueue: { href: '/review', title: 'Reviews', area: 'reviewer', status: 'live', purpose: 'Evidence assigned to you for review (D2). Reviewer role only.' },
+  guildAssign: { href: '/guild/assign', title: 'Assign reviewers', area: 'guild', status: 'live', purpose: 'Assign completed evidence to a reviewer, with a conflict check (D2). Guild lead only.' },
   guild: { href: '/guild', title: 'Guild Command Centre', area: 'guild', status: 'interface', plannedBatch: 'Roles in batch B2; data after C1 and the B1 database; measures in H1–H3 (GAP-07)', purpose: 'Venture application review for Guild roles; measures, people and other operations later, within defined permissions.' },
   ventureApply: { href: '/ventures/apply', title: 'Apply with a venture', area: 'member', status: 'interface', plannedBatch: 'Sending after batch C1 and the B1 database', purpose: 'Propose a venture for Guild review.' },
   ventureApplications: { href: '/ventures/applications', title: 'My applications', area: 'member', status: 'interface', plannedBatch: 'Data after batch C1 and the B1 database', purpose: 'Your venture applications, their status and the Guild’s feedback.' },

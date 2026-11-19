@@ -53,14 +53,14 @@ isOneToOne: false
                   ]
                 },"evidence": {
                   Row: {
-                    "assigned_at": string | null,"created_at": string,"ever_submitted": boolean,"goal_id": string,"id": string,"links": (string)[],"member_id": string,"skill": string,"status": string,"submitted_at": string | null,"summary": string | null,"title": string,"updated_at": string
+                    "assigned_at": string | null,"created_at": string,"ever_submitted": boolean,"goal_id": string,"id": string,"links": (string)[],"member_id": string,"revision_of": string | null,"skill": string,"status": string,"submitted_at": string | null,"summary": string | null,"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "assigned_at"?: string | null,"created_at"?: string,"ever_submitted"?: boolean,"goal_id": string,"id"?: string,"links"?: (string)[],"member_id": string,"skill": string,"status"?: string,"submitted_at"?: string | null,"summary"?: string | null,"title": string,"updated_at"?: string
+                    "assigned_at"?: string | null,"created_at"?: string,"ever_submitted"?: boolean,"goal_id": string,"id"?: string,"links"?: (string)[],"member_id": string,"revision_of"?: string | null,"skill": string,"status"?: string,"submitted_at"?: string | null,"summary"?: string | null,"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "assigned_at"?: string | null,"created_at"?: string,"ever_submitted"?: boolean,"goal_id"?: string,"id"?: string,"links"?: (string)[],"member_id"?: string,"skill"?: string,"status"?: string,"submitted_at"?: string | null,"summary"?: string | null,"title"?: string,"updated_at"?: string
+                    "assigned_at"?: string | null,"created_at"?: string,"ever_submitted"?: boolean,"goal_id"?: string,"id"?: string,"links"?: (string)[],"member_id"?: string,"revision_of"?: string | null,"skill"?: string,"status"?: string,"submitted_at"?: string | null,"summary"?: string | null,"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -74,6 +74,12 @@ isOneToOne: false
       columns: ["member_id"]
 isOneToOne: false
       referencedRelation: "members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "evidence_revision_of_fkey"
+      columns: ["revision_of"]
+isOneToOne: false
+      referencedRelation: "evidence"
       referencedColumns: ["id"]
     }
                   ]
@@ -223,7 +229,16 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "close_goal":
+            "add_correction":
+{ Args: { "p_assignment": string,"p_body": string }; Returns: undefined
+                           },
+"ask_for_more_information":
+{ Args: { "p_assignment": string,"p_question": string }; Returns: undefined
+                           },
+"assign_review":
+{ Args: { "p_confirm_repeat"?: boolean,"p_evidence": string,"p_reviewer": string }; Returns: string
+                           },
+"close_goal":
 { Args: { "p_goal": string,"p_outcome": string }; Returns: undefined
                            },
 "complete_onboarding":
@@ -232,14 +247,38 @@ isOneToOne: false
 "create_goal":
 { Args: { "p_focus_skill": string,"p_title": string,"p_why"?: string }; Returns: string
                            },
+"declare_conflict":
+{ Args: { "p_assignment": string }; Returns: undefined
+                           },
+"decline_review":
+{ Args: { "p_assignment": string }; Returns: undefined
+                           },
 "delete_evidence_draft":
 { Args: { "p_evidence": string }; Returns: undefined
+                           },
+"get_assignment_queue":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_evidence_reviews":
+{ Args: { "p_evidence": string }; Returns: Json
                            },
 "get_member_profile":
 { Args: { "p_member": string,"p_preview_as"?: string }; Returns: Json
                            },
+"get_my_assignments":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_review_case":
+{ Args: { "p_assignment": string }; Returns: Json
+                           },
+"get_reviewer_options":
+{ Args: { "p_evidence": string }; Returns: Json
+                           },
 "grant_role":
 { Args: { "p_member": string,"p_reason": string,"p_role": string }; Returns: string
+                           },
+"reply_to_reviewer":
+{ Args: { "p_assignment": string,"p_reply": string }; Returns: undefined
                            },
 "revoke_role":
 { Args: { "p_assignment": string,"p_reason": string }; Returns: undefined
@@ -250,8 +289,14 @@ isOneToOne: false
 "save_onboarding_step":
 { Args: { "p_answers": Json,"p_step": number }; Returns: undefined
                            },
+"send_review":
+{ Args: { "p_assignment": string,"p_decision": string,"p_feedback": string,"p_ratings": (string)[] }; Returns: undefined
+                           },
 "set_profile_visibility":
 { Args: { "p_audience": string,"p_field": string }; Returns: undefined
+                           },
+"start_revision":
+{ Args: { "p_evidence": string }; Returns: string
                            },
 "submit_evidence":
 { Args: { "p_evidence": string }; Returns: undefined
