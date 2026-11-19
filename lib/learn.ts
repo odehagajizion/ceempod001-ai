@@ -169,3 +169,28 @@ export function evidenceActions(e: Pick<Evidence, 'status' | 'assigned'>, goalAc
 
 export const goalOutcomeLabel = (s: GoalStatus) =>
   s === 'finished' ? 'Finished' : s === 'set_aside' ? 'Set aside' : 'Active';
+
+/* ------------------------------------------------------------------------------------- levels (D3) */
+
+export type Level = 'exploring' | 'practising' | 'demonstrated';
+export const LEVEL_LABEL: Record<Level, string> = { exploring: 'Exploring', practising: 'Practising', demonstrated: 'Demonstrated' };
+export interface SkillLevel {
+  skill: string;
+  level: Level;
+  /** S-6: each raise, with the evidence it came from. */
+  basis: { title: string; to: Level; at: string }[];
+}
+
+/** get_my_levels() JSON (S-1, S-6). Untrusted: unknown skills and levels are dropped. */
+export function parseLevels(raw: unknown): SkillLevel[] {
+  const isLevel = (v: unknown): v is Level => v === 'exploring' || v === 'practising' || v === 'demonstrated';
+  return (Array.isArray(raw) ? raw : []).flatMap((r) => {
+    const o = r && typeof r === 'object' ? (r as Record<string, unknown>) : {};
+    if (!SKILL_SET.has(str(o.skill, 40)) || !isLevel(o.level)) return [];
+    const basis = (Array.isArray(o.basis) ? o.basis : []).flatMap((b) => {
+      const x = b && typeof b === 'object' ? (b as Record<string, unknown>) : {};
+      return isLevel(x.to) ? [{ title: str(x.title, LIMITS.evidenceTitle), to: x.to, at: str(x.at, 64) }] : [];
+    });
+    return [{ skill: str(o.skill, 40), level: o.level, basis }];
+  });
+}

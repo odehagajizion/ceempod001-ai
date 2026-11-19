@@ -49,6 +49,7 @@ const B2_TABLES = [
   '/rpc/get_evidence_reviews',
   '/rpc/get_member_profile',
   '/rpc/get_my_assignments',
+  '/rpc/get_my_levels',
   '/rpc/get_review_case',
   '/rpc/get_reviewer_options',
   '/rpc/grant_role',

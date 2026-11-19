@@ -268,6 +268,9 @@ isOneToOne: false
 "get_my_assignments":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"get_my_levels":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "get_review_case":
 { Args: { "p_assignment": string }; Returns: Json
                            },

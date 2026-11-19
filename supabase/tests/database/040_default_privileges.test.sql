@@ -107,7 +107,8 @@ select is(
                    'public.add_correction(p_assignment uuid, p_body text)',
                    'public.get_evidence_reviews(p_evidence uuid)',
                    'public.reply_to_reviewer(p_assignment uuid, p_reply text)',
-                   'public.start_revision(p_evidence uuid)'))),
+                   'public.start_revision(p_evidence uuid)',
+                   'public.get_my_levels()'))),
   '', 'T9 1(d) 3a: no existing product function in public, private or audit is executable by PUBLIC, anon or authenticated');
 
 -- 1(e) unchangeable entries and remaining privileges: other owners' defaults in the managed schemas.

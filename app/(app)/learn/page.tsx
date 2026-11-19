@@ -2,7 +2,9 @@ import type { Metadata } from 'next';
 import { FinishSetupFirst } from '@/features/account/ProfileStates';
 import { LearnScreen } from '@/features/learn/LearnScreen';
 import { ErrorState } from '@/components/ui/Display';
+import { parseLevels } from '@/lib/learn';
 import { loadLearn } from '@/lib/learn-data';
+import { createAuthClient } from '@/lib/supabase/server';
 import { loadThreads } from '@/lib/review-data';
 import { ROUTES } from '@/lib/routes';
 import { requireViewer } from '@/lib/viewer';
@@ -27,6 +29,10 @@ export default async function Page() {
   // D2: review threads for the active goal's submitted evidence (the reviewer is never named).
   const ids = result.evidence.filter((e) => e.status === 'completed').map((e) => e.id);
   const threads = (ids.length ? await loadThreads(ids) : {}) ?? {};
+  // D3: the member's own reviewed levels (an error simply shows no levels; nothing is invented).
+  const supabase = await createAuthClient();
+  const lv = supabase ? await supabase.rpc('get_my_levels' as never) : null;
+  const levels = lv && !lv.error ? parseLevels(lv.data) : [];
   return (
     <LearnScreen
       active={result.active}
@@ -34,6 +40,7 @@ export default async function Page() {
       past={result.past}
       timeZone={viewer.timeZone}
       threads={threads}
+      levels={levels}
     />
   );
 }

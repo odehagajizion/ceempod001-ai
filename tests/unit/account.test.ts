@@ -58,8 +58,12 @@ const filled: ProfileForm = {
   freeTimes: ['weekends'],
 };
 
-test('P-1: the eight rows equal private.profile_fields() exactly, in order', () => {
-  const m = /array\[('name'[^\]]*)\]/.exec(MIGRATION);
+test('P-1 and D3 S-7: the rows equal the latest private.profile_fields() exactly, in order', () => {
+  const latest = readFileSync(
+    join(import.meta.dirname, '..', '..', 'supabase', 'migrations', '20261127120000_d3_skill_levels.sql'),
+    'utf8',
+  );
+  const m = /array\[('name'[^\]]*)\]/.exec(latest);
   assert.ok(m);
   const sql = [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
   assert.deepEqual(
@@ -156,8 +160,27 @@ test('P-8: a viewer sees only the rows the database returned; a private name is 
   });
   assert.deepEqual(v.visible, ['location']);
   assert.equal(v.displayLabel, 'A Ceempod member');
-  assert.equal(rowValue('location', v.values, optionLabel), 'Accra, Ghana');
+  assert.equal(rowValue('location', v, optionLabel), 'Accra, Ghana');
   assert.equal(parseProfileView(null).displayLabel, 'A Ceempod member');
+});
+
+test('D3: levels and reviewed evidence are read defensively and shown in plain words', () => {
+  const v = parseProfileView({
+    visible: ['levels', 'reviewed_evidence'],
+    levels: [
+      { skill: 'research', level: 'practising' },
+      { skill: 'design', level: 'exploring' },
+      { skill: 'cooking', level: 'demonstrated' },
+      { skill: 'data', level: 'expert' },
+    ],
+    reviewed_evidence: [
+      { title: 'Interview notes', skill: 'research', links: ['https://ok.com', 'javascript:x'] },
+      { title: '' },
+    ],
+  });
+  assert.equal(rowValue('levels', v, optionLabel), 'Research: Practising');
+  assert.equal(rowValue('reviewed_evidence', v, optionLabel), 'Interview notes');
+  assert.deepEqual(v.reviewedEvidence[0]?.links, ['https://ok.com']);
 });
 
 test('the owner view is read defensively: unknown audiences fall back to Only me', () => {

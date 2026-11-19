@@ -207,6 +207,19 @@ try {
     const named = /amara/i.test((await member.textContent('main')) ?? '');
     return [actors.includes('reviewer') && !named, `actors ${JSON.stringify(actors)}; reviewer named: ${named}`];
   }, member);
+
+  // RV-5 (D3): levels on Learn ("not yet" raised nothing), and the new "Skill levels" row asks before sharing.
+  await check('RV-5', 'D3: Learn shows Research at Exploring after "not yet"; sharing Skill levels asks first', async () => {
+    stage = 'levels on learn';
+    await member.goto(SITE + '/learn', { waitUntil: 'networkidle' });
+    const research = ((await member.textContent('[data-levels] [data-skill="research"]')) ?? '').trim();
+    stage = 'share levels';
+    await member.goto(SITE + '/settings/privacy', { waitUntil: 'networkidle' });
+    await member.getByLabel('Who can see your skill levels?').selectOption('all_members');
+    const asked = await member.waitForSelector('dialog[open]', { timeout: 5000 }).then(() => true, () => false);
+    if (asked) await member.click('dialog[open] button:has-text("Cancel")');
+    return [research.includes('Exploring') && asked, `research row "${research}"; widening asked first: ${asked}`];
+  }, member);
 } finally {
   await browser?.close();
   app.kill();
