@@ -143,4 +143,42 @@ describe('C3 profile and privacy through the real local API', () => {
     const own = await halima.c.from('profile_visibility').select('field');
     expect(own.data).toEqual([]);
   });
+
+  test('P-A6 access log (C4): own entries only, allowlisted details, keyset paging', async () => {
+    const log = await halima.c
+      .from('access_log_entries')
+      .select('id, occurred_at, action, actor, details')
+      .eq('action', 'profile.visibility_changed')
+      .order('occurred_at', { ascending: false })
+      .order('id', { ascending: false });
+    expect(log.error).toBeNull();
+    expect(log.data.length).toBeGreaterThanOrEqual(6);
+    for (const e of log.data) {
+      expect(e.actor).toBe('you');
+      expect(Object.keys(e.details).sort()).toEqual(['field', 'from', 'to']);
+    }
+    const theirs = await outsider.c
+      .from('access_log_entries')
+      .select('id')
+      .in(
+        'id',
+        log.data.map((e) => e.id),
+      );
+    expect(theirs.data).toEqual([]);
+    // Keyset paging: the page after the first two continues exactly where it stopped.
+    const first = log.data.slice(0, 2);
+    const last = first[1];
+    const next = await halima.c
+      .from('access_log_entries')
+      .select('id')
+      .eq('action', 'profile.visibility_changed')
+      .or(
+        `occurred_at.lt.${last.occurred_at},and(occurred_at.eq.${last.occurred_at},id.lt.${last.id})`,
+      )
+      .order('occurred_at', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(2);
+    expect(next.error).toBeNull();
+    expect(next.data.map((e) => e.id)).toEqual(log.data.slice(2, 4).map((e) => e.id));
+  });
 });

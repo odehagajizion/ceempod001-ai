@@ -162,14 +162,14 @@ isOneToOne: false
           Views: {
             "access_log_entries": {
                   Row: {
-                    "action": string,"actor": string | null,"corrects_event_id": string | null,"id": string,"occurred_at": string,"reason": string | null,"target_type": string | null
+                    "action": string,"actor": string | null,"corrects_event_id": string | null,"details": Json | null,"id": string,"occurred_at": string,"reason": string | null,"target_type": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                           "action"?: string | null,"actor"?: never,"corrects_event_id"?: string | null,"id"?: string | null,"occurred_at"?: string | null,"reason"?: string | null,"target_type"?: string | null
+                           "action"?: string | null,"actor"?: never,"corrects_event_id"?: string | null,"details"?: never,"id"?: string | null,"occurred_at"?: string | null,"reason"?: string | null,"target_type"?: string | null
                          }
                         Update: {
-                           "action"?: string | null,"actor"?: never,"corrects_event_id"?: string | null,"id"?: string | null,"occurred_at"?: string | null,"reason"?: string | null,"target_type"?: string | null
+                           "action"?: string | null,"actor"?: never,"corrects_event_id"?: string | null,"details"?: never,"id"?: string | null,"occurred_at"?: string | null,"reason"?: string | null,"target_type"?: string | null
                          }
                         Relationships: [
                     

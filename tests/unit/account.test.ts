@@ -22,7 +22,6 @@ import {
 } from '../../lib/profile.ts';
 import {
   DEFAULT_PREFERENCES,
-  getAccessLog,
   getConversations,
   getNotices,
   getNotifications,
@@ -187,7 +186,7 @@ test('notification preferences: notices about you can never be turned off', () =
 });
 
 test('loaders return only the viewer’s own records, and none without a data source', async () => {
-  for (const load of [getNotifications, getConversations, getAccessLog, getNotices]) {
+  for (const load of [getNotifications, getConversations, getNotices]) {
     assert.deepEqual(await load({ signedIn: false, roles: [] }), { kind: 'signed-out' });
     assert.deepEqual(await load({ signedIn: true, roles: [] }), { kind: 'not-connected' });
   }

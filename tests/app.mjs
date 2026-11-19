@@ -1148,10 +1148,13 @@ await section('ui-1e notifications, inbox, settings, help', async () => {
   await open(page, url('/settings'));
   const hub = await page.$$eval('main ul a', (as) => as.map((a) => a.getAttribute('href')));
   check(JSON.stringify(hub) === JSON.stringify(['/profile', '/settings/privacy', '/settings/notifications', '/settings/access-log', '/notices', '/help']), 'settings hub links every account page', hub.join(', '));
-  for (const [p, text] of [['/settings/access-log', 'You see your own log only'], ['/notices', 'always delivered']]) {
-    await open(page, url(p));
-    check((await page.textContent('main')).includes(text) && !!(await page.$('[data-backend-notice]')), `${p}: honest state and what will appear`);
-  }
+  // C4: the access log reads the database; this suite's stand-in has none, so it must say it could not be
+  // loaded (the log itself is checked against the real local stack: tests/profile-real-supabase.mjs, PR-6, PR-7).
+  await open(page, url('/settings/access-log'));
+  const log = await page.textContent('main');
+  check(log.includes('You see your own log only') && log.includes('Your access log could not be loaded') && log.includes('no export or copy'), '/settings/access-log with no data source: honest state, own log only, no export');
+  await open(page, url('/notices'));
+  check((await page.textContent('main')).includes('always delivered') && !!(await page.$('[data-backend-notice]')), '/notices: honest state and what will appear');
   await open(page, url('/help'));
   const faqs = await page.$$('details');
   check(faqs.length === 6, 'help has six questions', String(faqs.length));
