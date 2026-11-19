@@ -41,7 +41,14 @@ insert into allow_list values
   ('public.reply_to_reviewer(p_assignment uuid, p_reply text)', 'authenticated'),
   ('public.start_revision(p_evidence uuid)', 'authenticated'),
   -- D3: the member's own levels
-  ('public.get_my_levels()', 'authenticated');
+  ('public.get_my_levels()', 'authenticated'),
+  -- D4: appeals (member files; Guild lead at aal2 assigns an independent decider; the decider decides)
+  ('public.file_appeal(p_assignment uuid, p_reason text)', 'authenticated'),
+  ('public.get_appeal_queue()', 'authenticated'),
+  ('public.assign_appeal(p_appeal uuid, p_decider uuid)', 'authenticated'),
+  ('public.get_my_appeal_cases()', 'authenticated'),
+  ('public.get_appeal_case(p_appeal uuid)', 'authenticated'),
+  ('public.decide_appeal(p_appeal uuid, p_outcome text, p_reasoning text)', 'authenticated');
 select diag(format('T6 allow-list: %s %s:EXECUTE', signature, grantee)) from allow_list order by 1;
 
 select diag(format('T6: extension-owned function excluded: %s.%s(%s) (extension %s)', n.nspname, p.proname,

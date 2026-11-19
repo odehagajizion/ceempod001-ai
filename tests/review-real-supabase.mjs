@@ -220,6 +220,53 @@ try {
     if (asked) await member.click('dialog[open] button:has-text("Cancel")');
     return [research.includes('Exploring') && asked, `research row "${research}"; widening asked first: ${asked}`];
   }, member);
+
+  // RV-6 (D4): the member appeals the "Not yet" after confirming; it shows as under appeal.
+  await check('RV-6', 'D4: member appeals the decision after a confirmation', async () => {
+    stage = 'appeal';
+    await member.goto(SITE + '/learn', { waitUntil: 'networkidle' });
+    await member.getByLabel('Why should this be looked at again?').fill('I added a line on consent to the notes.');
+    await member.click('button:has-text("Appeal this decision")');
+    await member.waitForSelector('dialog[open]', { timeout: 5000 });
+    const warns = ((await member.textContent('dialog[open]')) ?? '').includes('No skill level is reduced');
+    await member.click('dialog[open] button:has-text("Send appeal")');
+    await member.waitForSelector('[data-appeal="filed"]', { timeout: 20000 });
+    return [warns, `confirmation explains the rules: ${warns}; appeal filed`];
+  }, member);
+
+  // RV-7 (D4): the independent decider (CI fixture assignment) upholds with reasoning.
+  const fx = spawnSync(process.execPath, [join(ROOT, 'scripts', 'db', 'run-supabase.mjs'), 'test', 'db', 'supabase/tests/appeal-fixture'], { cwd: ROOT, encoding: 'utf8' });
+  record('RV-FX2', 'CI fixture: reviewer role for tunde and the appeal assigned to him', fx.status === 0, `exit ${fx.status}`);
+  const decider = await (await browser.newContext()).newPage();
+  await check('RV-7', 'D4: the decider sees the original review and reason, and upholds after confirming', async () => {
+    stage = 'sign in as decider';
+    await signIn(decider, 'tunde.founder@example.test');
+    await decider.goto(SITE + '/review', { waitUntil: 'networkidle' });
+    await decider.click('[data-appeal-list] a');
+    await decider.waitForURL((u) => u.pathname.startsWith('/review/appeal/'));
+    const main = (await decider.textContent('main')) ?? '';
+    const sees = main.includes('I added a line on consent') && main.includes('Add how you asked for consent');
+    const axe = await axeSerious(decider);
+    stage = 'decide';
+    await decider.locator('input[name="outcome"][value="upheld"]').check();
+    await decider.getByLabel('Your reasoning').fill('The notes now cover consent.');
+    await decider.click('button:has-text("Send decision")');
+    await decider.waitForSelector('dialog[open]', { timeout: 5000 });
+    await decider.click('dialog[open] button:has-text("Send decision")');
+    await decider.waitForSelector('[data-appeal-decided]', { timeout: 20000 });
+    return [sees && axe.length === 0, `sees reason and original review: ${sees}; axe serious: ${axe.length}; decided`];
+  }, decider);
+
+  // RV-8 (D4): the member sees "Appeal upheld" (decider not named), the original review, and the level raised.
+  await check('RV-8', 'D4: member sees the upheld appeal, the original review, and Research at Practising', async () => {
+    await member.goto(SITE + '/learn', { waitUntil: 'networkidle' });
+    const main = (await member.textContent('main')) ?? '';
+    const upheld = main.includes('Appeal upheld');
+    const original = main.includes('Add how you asked for consent');
+    const named = /tunde/i.test(main);
+    const research = ((await member.textContent('[data-levels] [data-skill="research"]')) ?? '').includes('Practising');
+    return [upheld && original && !named && research, `upheld: ${upheld}; original review shown: ${original}; decider named: ${named}; Research at Practising: ${research}`];
+  }, member);
 } finally {
   await browser?.close();
   app.kill();

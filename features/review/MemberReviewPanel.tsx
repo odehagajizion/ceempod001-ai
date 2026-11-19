@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { TextareaField } from '@/components/ui/Field';
 import { FEEDBACK_MAX, type ReviewThread } from '@/lib/review';
 import { replyAction, startRevisionAction, type ReviewState } from './actions';
+import { MemberAppeal } from './AppealParts';
 import { Outcome, SentReviewView } from './ReviewCase';
 import styles from '../account/settings.module.css';
 
@@ -66,7 +67,8 @@ export function MemberReviewPanel({
               </Button>
             </form>
           )}
-          <p className={styles.muted}>Appeals open in a later update. No skill level is reduced by a review.</p>
+          <MemberAppeal latest={latest} timeZone={timeZone} />
+          <p className={styles.muted}>No skill level is ever reduced by a review or an appeal.</p>
         </>
       ) : (
         !latest.question && <p className={styles.muted}>A reviewer has this now.</p>

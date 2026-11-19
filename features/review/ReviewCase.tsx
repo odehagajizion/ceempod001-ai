@@ -112,6 +112,11 @@ export function ReviewCaseScreen({ data, timeZone }: { data: ReviewCase; timeZon
             Your review
           </h2>
           <SentReviewView review={data.review} corrections={data.corrections} timeZone={timeZone} />
+          {data.appealOutcome && (
+            <p className={styles.muted} data-appeal-outcome>
+              The member appealed. An independent reviewer decided: {data.appealOutcome === 'upheld' ? 'upheld' : 'not upheld'}.
+            </p>
+          )}
           <form action={correct} className={styles.form} aria-label="Add a correction">
             <input type="hidden" name="assignment" value={data.assignmentId} />
             <Outcome state={corrState} />

@@ -108,7 +108,13 @@ select is(
                    'public.get_evidence_reviews(p_evidence uuid)',
                    'public.reply_to_reviewer(p_assignment uuid, p_reply text)',
                    'public.start_revision(p_evidence uuid)',
-                   'public.get_my_levels()'))),
+                   'public.get_my_levels()',
+                   'public.file_appeal(p_assignment uuid, p_reason text)',
+                   'public.get_appeal_queue()',
+                   'public.assign_appeal(p_appeal uuid, p_decider uuid)',
+                   'public.get_my_appeal_cases()',
+                   'public.get_appeal_case(p_appeal uuid)',
+                   'public.decide_appeal(p_appeal uuid, p_outcome text, p_reasoning text)'))),
   '', 'T9 1(d) 3a: no existing product function in public, private or audit is executable by PUBLIC, anon or authenticated');
 
 -- 1(e) unchangeable entries and remaining privileges: other owners' defaults in the managed schemas.

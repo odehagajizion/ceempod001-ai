@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { EmptyState, ErrorState } from '@/components/ui/Display';
+import { AppealQueue } from '@/features/review/AppealParts';
 import { AssignScreen } from '@/features/review/AssignScreen';
-import { loadQueue, loadReviewerOptions } from '@/lib/review-data';
+import { loadAppealQueue, loadQueue, loadReviewerOptions } from '@/lib/review-data';
 import { ROUTES } from '@/lib/routes';
 import { requireViewer } from '@/lib/viewer';
 import styles from '@/features/account/settings.module.css';
@@ -38,5 +39,11 @@ export default async function Page() {
       return { item, options: options.kind === 'ready' ? options.data : [] };
     }),
   );
-  return <AssignScreen items={items} timeZone={viewer.timeZone} />;
+  const appeals = await loadAppealQueue();
+  return (
+    <>
+      <AssignScreen items={items} timeZone={viewer.timeZone} />
+      {appeals.kind === 'ready' && <AppealQueue items={appeals.data} timeZone={viewer.timeZone} />}
+    </>
+  );
 }

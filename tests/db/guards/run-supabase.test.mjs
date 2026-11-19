@@ -501,6 +501,7 @@ describe('the npm scripts use permitted arguments', () => {
         'db:test:post-api',
         'db:test:mfa-fixture',
         'db:test:review-fixture',
+        'db:test:appeal-fixture',
       ].sort(),
     );
     for (const [name, cmd] of calls) {

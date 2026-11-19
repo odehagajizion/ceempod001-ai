@@ -146,3 +146,51 @@ export async function startRevisionAction(_: ReviewState, form: FormData): Promi
   const { error } = await supabase.rpc('start_revision' as never, { p_evidence: evidence } as never);
   return error ? failure(error) : done('A revised draft was added to your evidence. Edit it, then submit it.', '/learn');
 }
+
+/* ---------------------------------------------------------------------------------------- appeals (D4) */
+
+/** A-1 to A-3: the member appeals a "Not yet" decision within 14 days, once, with a reason. */
+export async function fileAppealAction(_: ReviewState, form: FormData): Promise<ReviewState> {
+  const viewer = await requireViewer('/learn');
+  const assignment = id(form, 'assignment');
+  const reason = text(form, 'reason');
+  const e = textError(reason, 'why it should be looked at again');
+  if (!assignment) return fail(M.invalid);
+  if (e) return fail(M.invalid, { text: e });
+  const supabase = await client(viewer.userId);
+  if (!supabase) return fail(M.limited);
+  const { error } = await supabase.rpc('file_appeal' as never, { p_assignment: assignment, p_reason: reason.trim() } as never);
+  if (error?.code === '23505') return fail('This review has already been appealed.');
+  if (error?.code === '55000') return fail('The 14 days to appeal this review have passed.');
+  return error ? failure(error) : done('Appeal sent. An independent reviewer will decide. Your level will not go down.', '/learn');
+}
+
+/** A-4: the Guild lead (aal2) assigns an independent decider; conflicts are refused by the database. */
+export async function assignAppealAction(_: ReviewState, form: FormData): Promise<ReviewState> {
+  const viewer = await requireViewer('/guild/assign');
+  if (viewer.stepUpRequired) redirect('/auth/mfa?next=%2Fguild%2Fassign');
+  const appeal = id(form, 'appeal');
+  const decider = id(form, 'decider');
+  if (!appeal || !decider) return fail(M.invalid);
+  const supabase = await client(viewer.userId);
+  if (!supabase) return fail(M.limited);
+  const { error } = await supabase.rpc('assign_appeal' as never, { p_appeal: appeal, p_decider: decider } as never);
+  if (error?.code === 'CEC01') return fail('That person is not independent of this review and cannot decide it.');
+  return error ? failure(error) : done('Assigned. The decider can open the appeal now.', '/guild/assign');
+}
+
+/** A-5: the decider upholds or not, with reasoning; upheld raises the level one step (D3). */
+export async function decideAppealAction(_: ReviewState, form: FormData): Promise<ReviewState> {
+  const viewer = await requireViewer('/review');
+  const appeal = id(form, 'appeal');
+  const outcome = text(form, 'outcome');
+  const reasoning = text(form, 'reasoning');
+  if (!appeal) return fail(M.invalid);
+  if (outcome !== 'upheld' && outcome !== 'not_upheld') return fail(M.invalid, { decision: 'Choose an outcome.' });
+  const e = textError(reasoning, 'your reasoning');
+  if (e) return fail(M.invalid, { text: e });
+  const supabase = await client(viewer.userId);
+  if (!supabase) return fail(M.limited);
+  const { error } = await supabase.rpc('decide_appeal' as never, { p_appeal: appeal, p_outcome: outcome, p_reasoning: reasoning.trim() } as never);
+  return error ? failure(error) : done('Decision sent. The member sees it now.', '/review', `/review/appeal/${appeal}`);
+}

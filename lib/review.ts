@@ -91,6 +91,9 @@ export interface ReviewThread {
   question: Question | null;
   review: SentReview | null;
   corrections: { body: string; addedAt: string }[];
+  /** D4: the member's appeal of this review, and until when one can be filed. */
+  appeal: AppealState | null;
+  appealUntil: string;
 }
 
 function parseReview(v: unknown): SentReview | null {
@@ -123,6 +126,8 @@ export function parseThreads(raw: unknown): ReviewThread[] {
       question: parseQuestion(t.question),
       review: parseReview(t.review),
       corrections: corrections(t.corrections),
+      appeal: parseAppeal(t.appeal),
+      appealUntil: str(t.appeal_until, 64),
     }];
   });
 }
@@ -131,6 +136,9 @@ export function parseThreads(raw: unknown): ReviewThread[] {
 export function memberTag(latest: ReviewThread | undefined): string {
   if (!latest) return '';
   if (latest.review?.decision === 'meets') return 'Reviewed: Meets';
+  if (latest.appeal?.outcome === 'upheld') return 'Appeal upheld';
+  if (latest.appeal?.outcome === 'not_upheld') return 'Appeal not upheld';
+  if (latest.appeal) return 'Under appeal';
   if (latest.review?.decision === 'not_yet') return 'Reviewed: Not yet';
   if (latest.question && !latest.question.reply) return 'Question from your reviewer';
   return 'Awaiting review';
@@ -149,6 +157,8 @@ export interface ReviewCase {
   question: Question | null;
   review: SentReview | null;
   corrections: { body: string; addedAt: string }[];
+  /** D4 A-9: the original reviewer sees only the appeal's outcome. */
+  appealOutcome: string;
 }
 
 export function parseCase(raw: unknown): ReviewCase | null {
@@ -168,6 +178,7 @@ export function parseCase(raw: unknown): ReviewCase | null {
     question: parseQuestion(c.question),
     review: parseReview(c.review),
     corrections: corrections(c.corrections),
+    appealOutcome: c.appeal_outcome === 'upheld' || c.appeal_outcome === 'not_upheld' ? c.appeal_outcome : '',
   };
 }
 
@@ -224,3 +235,111 @@ export const parseOptions = (raw: unknown): ReviewerOption[] =>
 
 export const conflictLabel = (c: ReviewerOption['conflict']) =>
   c === 'self' ? 'Cannot review their own evidence' : c === 'declared_link' ? 'Declared a conflict with this member' : '';
+
+/* --------------------------------------------------------------------------------------- appeals (D4) */
+
+export type AppealOutcome = 'upheld' | 'not_upheld';
+export const appealOutcomeLabel = (o: string) =>
+  o === 'upheld' ? 'Appeal upheld: the evidence meets the standard' : o === 'not_upheld' ? 'Appeal not upheld: the review stands' : '';
+
+export interface AppealState {
+  status: 'filed' | 'assigned' | 'decided';
+  reason: string;
+  filedAt: string;
+  outcome: AppealOutcome | '';
+  reasoning: string;
+  decidedAt: string;
+}
+
+export function parseAppeal(v: unknown): AppealState | null {
+  const a = obj(v);
+  if (a.status !== 'filed' && a.status !== 'assigned' && a.status !== 'decided') return null;
+  return {
+    status: a.status,
+    reason: str(a.reason),
+    filedAt: str(a.filed_at, 64),
+    outcome: a.outcome === 'upheld' || a.outcome === 'not_upheld' ? a.outcome : '',
+    reasoning: str(a.reasoning),
+    decidedAt: str(a.decided_at, 64),
+  };
+}
+
+/** A-1, A-2: an appeal is offered for a "Not yet" review, once, until the window closes. */
+export function canAppeal(t: Pick<ReviewThread, 'review' | 'appeal' | 'appealUntil'>, now = Date.now()): boolean {
+  return t.review?.decision === 'not_yet' && !t.appeal && !!t.appealUntil && new Date(t.appealUntil).getTime() > now;
+}
+
+export interface AppealCase {
+  appealId: string;
+  status: 'assigned' | 'decided';
+  reason: string;
+  outcome: AppealOutcome | '';
+  reasoning: string;
+  memberName: string;
+  goalTitle: string;
+  skill: string;
+  title: string;
+  links: string[];
+  summary: string;
+  review: SentReview | null;
+  corrections: { body: string; addedAt: string }[];
+}
+
+export function parseAppealCase(raw: unknown): AppealCase | null {
+  const c = obj(raw);
+  if ((c.status !== 'assigned' && c.status !== 'decided') || typeof c.appeal_id !== 'string') return null;
+  return {
+    appealId: c.appeal_id,
+    status: c.status,
+    reason: str(c.reason),
+    outcome: c.outcome === 'upheld' || c.outcome === 'not_upheld' ? c.outcome : '',
+    reasoning: str(c.reasoning),
+    memberName: str(c.member_name, 50) || 'A Ceempod member',
+    goalTitle: str(c.goal_title, 100),
+    skill: str(c.skill, 40),
+    title: str(c.title, 100),
+    links: Array.isArray(c.links) ? c.links.filter((l): l is string => typeof l === 'string' && validLink(l)).slice(0, 3) : [],
+    summary: str(c.summary),
+    review: parseReview(c.review),
+    corrections: corrections(c.corrections),
+  };
+}
+
+export interface AppealQueueItem {
+  appealId: string;
+  filedAt: string;
+  skill: string;
+  options: { reviewerId: string; name: string; conflict: string }[];
+}
+export const parseAppealQueue = (raw: unknown): AppealQueueItem[] =>
+  (Array.isArray(raw) ? raw : []).map(obj).flatMap((q) =>
+    typeof q.appeal_id === 'string'
+      ? [{
+          appealId: q.appeal_id,
+          filedAt: str(q.filed_at, 64),
+          skill: str(q.skill, 40),
+          options: (Array.isArray(q.options) ? q.options : []).map(obj).flatMap((o) =>
+            typeof o.reviewer_id === 'string'
+              ? [{ reviewerId: o.reviewer_id, name: str(o.name, 50) || 'A reviewer', conflict: str(o.conflict, 40) }]
+              : [],
+          ),
+        }]
+      : [],
+  );
+
+export const deciderConflictLabel = (c: string) =>
+  c === 'original_reviewer' ? 'Wrote the original review' : c === 'self' ? 'Is the member' : c === 'declared_link' ? 'Declared a conflict with this member' : c === 'not_reviewer' ? 'Not a reviewer' : '';
+
+export interface AppealCaseRow {
+  appealId: string;
+  status: 'assigned' | 'decided';
+  assignedAt: string;
+  skill: string;
+  title: string;
+}
+export const parseAppealCases = (raw: unknown): AppealCaseRow[] =>
+  (Array.isArray(raw) ? raw : []).map(obj).flatMap((a) =>
+    typeof a.appeal_id === 'string' && (a.status === 'assigned' || a.status === 'decided')
+      ? [{ appealId: a.appeal_id, status: a.status, assignedAt: str(a.assigned_at, 64), skill: str(a.skill, 40), title: str(a.title, 100) }]
+      : [],
+  );
