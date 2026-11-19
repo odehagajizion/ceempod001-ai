@@ -112,7 +112,7 @@ export async function saveEvidenceAction(_: LearnState, form: FormData): Promise
   if (Object.keys(evidenceErrors).length) return fail(M.invalid, { evidenceErrors });
   const supabase = await client(viewer.userId);
   if (!supabase) return fail(M.limited);
-  const saved = await supabase.rpc('save_evidence', { p_evidence: id ?? undefined, p_fields: evidencePayload(v) });
+  const saved = await supabase.rpc('save_evidence', { p_evidence: id, p_fields: evidencePayload(v) });
   if (saved.error || typeof saved.data !== 'string') return failure(saved.error?.code);
   if (submit && form.get('status') !== 'completed') {
     const s = await supabase.rpc('submit_evidence', { p_evidence: saved.data });

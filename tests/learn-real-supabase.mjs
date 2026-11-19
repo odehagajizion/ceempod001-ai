@@ -96,7 +96,7 @@ async function ensureOnboarded() {
     const b = await c.rpc('complete_onboarding', { p_conduct_version: 'draft-1', p_time_zone: 'Africa/Lagos' });
     if (a.error || b.error) throw new Error('fixture onboarding failed');
   }
-  await c.auth.signOut();
+  await c.auth.signOut({ scope: 'local' }); // this client only: the browser session stays signed in
 }
 
 const result = async (page) =>
