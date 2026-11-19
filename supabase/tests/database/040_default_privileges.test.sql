@@ -72,7 +72,8 @@ from (values ('public'), ('private'), ('audit')) s(schema)
 cross join (values ('r', 'tables'), ('S', 'sequences'), ('f', 'functions')) t(objtype, label);
 
 -- 1(d) 3a: existing non-extension functions are not executable by PUBLIC, anon or authenticated, except
--- the functions on the T6 allow-list (025), and those for authenticated only (B3 role functions).
+-- the functions on the T6 allow-list (025), and those for authenticated only (B3 role functions; C2 onboarding
+-- functions, which act only for the signed-in member).
 select is(
   (select coalesce(string_agg(format('%s.%s %s', n.nspname, p.proname, case when a.grantee = 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end), ', '), '')
    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -82,7 +83,9 @@ select is(
      and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')
      and not (pg_get_userbyid(a.grantee) = 'authenticated'
               and format('%s.%s(%s)', n.nspname, p.proname, pg_get_function_identity_arguments(p.oid)) in
-                  ('public.grant_role(p_member uuid, p_role text, p_reason text)', 'public.revoke_role(p_assignment uuid, p_reason text)'))),
+                  ('public.grant_role(p_member uuid, p_role text, p_reason text)', 'public.revoke_role(p_assignment uuid, p_reason text)',
+                   'public.save_onboarding_step(p_step integer, p_answers jsonb)',
+                   'public.complete_onboarding(p_conduct_version text, p_time_zone text)'))),
   '', 'T9 1(d) 3a: no existing product function in public, private or audit is executable by PUBLIC, anon or authenticated');
 
 -- 1(e) unchangeable entries and remaining privileges: other owners' defaults in the managed schemas.

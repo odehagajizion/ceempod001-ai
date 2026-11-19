@@ -1,5 +1,5 @@
 // Explicit .ts extensions: the unit tests run this module directly with Node's type stripping.
-import { INTEREST_OPTIONS, PARTICIPATION_OPTIONS, type Option } from './onboarding.ts';
+import { INTEREST_OPTIONS, PARTICIPATION_OPTIONS, type Option } from './legacy-setup.ts';
 
 /**
  * Profile and privacy (UI-1E). Pure.

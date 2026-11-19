@@ -27,12 +27,16 @@ async function schemaRefusal(schema, headers) {
 /** What each client may see described: nothing for anonymous, the B2 tables (read only) when signed in. */
 const B2_TABLES = [
   '/access_log_entries',
+  '/conduct_acceptances',
   '/declared_links',
   '/members',
+  '/onboarding_answers',
   '/profiles',
   '/role_assignments',
+  '/rpc/complete_onboarding',
   '/rpc/grant_role',
   '/rpc/revoke_role',
+  '/rpc/save_onboarding_step',
 ];
 const clients = [
   ['V1 anonymous client', async () => ({}), []],

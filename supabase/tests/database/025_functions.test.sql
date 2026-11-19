@@ -11,7 +11,10 @@ select plan(5);
 create temp table allow_list (signature text, grantee text) on commit drop;
 insert into allow_list values
   ('public.grant_role(p_member uuid, p_role text, p_reason text)', 'authenticated'),
-  ('public.revoke_role(p_assignment uuid, p_reason text)', 'authenticated');
+  ('public.revoke_role(p_assignment uuid, p_reason text)', 'authenticated'),
+  -- C2: the member's own onboarding (the functions take the member from auth.uid(), never from input)
+  ('public.save_onboarding_step(p_step integer, p_answers jsonb)', 'authenticated'),
+  ('public.complete_onboarding(p_conduct_version text, p_time_zone text)', 'authenticated');
 select diag(format('T6 allow-list: %s %s:EXECUTE', signature, grantee)) from allow_list order by 1;
 
 select diag(format('T6: extension-owned function excluded: %s.%s(%s) (extension %s)', n.nspname, p.proname,

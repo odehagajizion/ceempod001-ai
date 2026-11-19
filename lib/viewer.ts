@@ -30,6 +30,10 @@ export interface Viewer {
   verifiedTotp?: boolean;
   /** Holds an active Guild assignment but this session has not passed MFA: Guild routes ask for step-up. */
   stepUpRequired?: boolean;
+  /** The member's own time zone (members.time_zone, C2); undefined when unknown or unreadable. */
+  timeZone?: string;
+  /** Onboarding finished (members.onboarding_completed_at, C2); undefined when unreadable. */
+  onboardingComplete?: boolean;
 }
 
 const SIGNED_OUT: Viewer = { signedIn: false, roles: [] };
@@ -42,7 +46,10 @@ export const getViewer = cache(async (): Promise<Viewer> => {
   const userId = data.user.id;
   // Factor state from the Auth service's answer to getUser (fresh on every request), never from the token.
   const verifiedTotp = hasVerifiedTotp(data.user.factors);
-  const access = await readRoles(supabase, userId, verifiedTotp);
+  const [access, member] = await Promise.all([
+    readRoles(supabase, userId, verifiedTotp),
+    readMember(supabase, userId),
+  ]);
   return {
     signedIn: true,
     roles: access.roles,
@@ -50,10 +57,28 @@ export const getViewer = cache(async (): Promise<Viewer> => {
     email: data.user.email ?? undefined,
     verifiedTotp,
     stepUpRequired: access.stepUpRequired,
+    ...member,
   };
 });
 
 type AuthClient = NonNullable<Awaited<ReturnType<typeof createAuthClient>>>;
+
+/** The member's own settings row (RLS: own row only). On any error, nothing: callers treat it as unknown. */
+async function readMember(
+  supabase: AuthClient,
+  userId: string,
+): Promise<Pick<Viewer, 'timeZone' | 'onboardingComplete'>> {
+  const { data, error } = await supabase
+    .from('members')
+    .select('time_zone, onboarding_completed_at')
+    .eq('id', userId)
+    .maybeSingle();
+  if (error || !data) return {};
+  return {
+    timeZone: typeof data.time_zone === 'string' && data.time_zone ? data.time_zone : undefined,
+    onboardingComplete: data.onboarding_completed_at !== null,
+  };
+}
 
 /** The viewer's roles; on any error, none (fail closed: the interface offers less, never more). */
 async function readRoles(
@@ -63,11 +88,7 @@ async function readRoles(
 ): Promise<{ roles: Role[]; stepUpRequired: boolean }> {
   const none = { roles: [], stepUpRequired: false };
   const [rows, claims] = await Promise.all([
-    supabase
-      .from('role_assignments')
-      .select('role')
-      .eq('member_id', userId)
-      .is('revoked_at', null),
+    supabase.from('role_assignments').select('role').eq('member_id', userId).is('revoked_at', null),
     supabase.auth.getClaims(),
   ]);
   if (rows.error || !rows.data || claims.error || !claims.data) return none;

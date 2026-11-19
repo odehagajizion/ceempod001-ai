@@ -103,6 +103,17 @@ jobs:
       - name: C1 real-Supabase checklist (V1-V16)
         if: always()
         run: npm run test:c1-real
+      - name: C2 onboarding browser checks (real local API and Auth; completes a fixture account in this disposable stack)
+        if: always()
+        run: npm run test:onboarding-real
+      - name: Keep the onboarding check results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: onboarding-real-supabase-results
+          path: test-results/onboarding-real-supabase.json
+          if-no-files-found: warn
+          retention-days: 30
       - name: Keep the MFA check results
         if: always()
         uses: actions/upload-artifact@v4

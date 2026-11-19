@@ -1,7 +1,7 @@
 import type { Role } from './routes';
 import type { Viewer } from './viewer';
 // Explicit .ts extension: the unit tests run this module directly with Node's type stripping.
-import { INTEREST_OPTIONS, type Option } from './onboarding.ts';
+import { INTEREST_OPTIONS, type Option } from './legacy-setup.ts';
 import type { Loaded } from './pods.ts';
 
 /**
