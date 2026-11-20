@@ -250,6 +250,9 @@ isOneToOne: false
 "assign_task_to_me":
 { Args: { "p_task": string }; Returns: undefined
                            },
+"block_member":
+{ Args: { "p_member": string }; Returns: undefined
+                           },
 "close_goal":
 { Args: { "p_goal": string,"p_outcome": string }; Returns: undefined
                            },
@@ -298,16 +301,28 @@ isOneToOne: false
 "get_check_ins":
 { Args: { "p_before": string,"p_pod": string }; Returns: Json
                            },
+"get_conversation":
+{ Args: { "p_before"?: number,"p_conversation": string }; Returns: Json
+                           },
 "get_evidence_reviews":
 { Args: { "p_evidence": string }; Returns: Json
                            },
+"get_inbox":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "get_member_profile":
 { Args: { "p_member": string,"p_preview_as"?: string }; Returns: Json
+                           },
+"get_messageable_members":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_my_appeal_cases":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_my_assignments":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_my_blocks":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_my_levels":
@@ -337,6 +352,9 @@ isOneToOne: false
 "list_open_pods":
 { Args: { "p_open_only"?: boolean,"p_skill"?: string,"p_weekly_time"?: string }; Returns: Json
                            },
+"mark_read":
+{ Args: { "p_conversation": string,"p_seq": number }; Returns: undefined
+                           },
 "move_task":
 { Args: { "p_status": string,"p_task": string }; Returns: undefined
                            },
@@ -361,17 +379,26 @@ isOneToOne: false
 "save_overview":
 { Args: { "p_focus": string,"p_how_we_work": string,"p_pod": string,"p_problem": string,"p_success": string }; Returns: undefined
                            },
+"send_message":
+{ Args: { "p_body": string,"p_conversation": string }; Returns: number
+                           },
 "send_review":
 { Args: { "p_assignment": string,"p_decision": string,"p_feedback": string,"p_ratings": (string)[] }; Returns: undefined
                            },
 "set_profile_visibility":
 { Args: { "p_audience": string,"p_field": string }; Returns: undefined
                            },
+"start_direct":
+{ Args: { "p_member": string }; Returns: string
+                           },
 "start_revision":
 { Args: { "p_evidence": string }; Returns: string
                            },
 "submit_evidence":
 { Args: { "p_evidence": string }; Returns: undefined
+                           },
+"unblock_member":
+{ Args: { "p_member": string }; Returns: undefined
                            },
 "update_profile":
 { Args: { "p_changes": Json }; Returns: (string)[]
