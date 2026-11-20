@@ -523,3 +523,94 @@ describe('Fa messaging through the real local API', () => {
     expect((await h.c.rpc('close_pod', { p_pod: pod.data })).error).toBeNull();
   });
 });
+
+// Fb (F spec v1 §4): reporting through the real API. A participant reports the other's message once; nobody
+// without a Guild safety role can see the queue; nobody reads reports directly. The Pod is closed at the end.
+describe('Fb reports through the real local API', () => {
+  test('E-A4 report once, never your own; queue and cases refused without the Guild roles; no direct access', async () => {
+    const h = await onboarded(HALIMA, 'Halima');
+    const o = await onboarded(OUTSIDER, 'Out Sider');
+    const pod = await h.c.rpc('create_pod', {
+      p_name: 'Report practice API',
+      p_purpose: 'Practise how reports work, through the API.',
+      p_focus_skills: ['writing'],
+      p_seats: 3,
+      p_weekly_time: 'lt3',
+      p_rhythm: 'async',
+      p_label: 'builder',
+    });
+    expect(pod.error).toBeNull();
+    const conv = (await h.c.rpc('get_inbox')).data.find((c) => c.title === 'Report practice API');
+    expect(
+      (
+        await h.c.rpc('send_message', {
+          p_conversation: conv.conversation_id,
+          p_body: 'A rude remark',
+        })
+      ).error,
+    ).toBeNull();
+    const msg = (
+      await h.c.rpc('get_conversation', { p_conversation: conv.conversation_id, p_before: null })
+    ).data.messages[0];
+
+    // Not a participant yet: the message cannot be reported (not found).
+    expect(
+      (
+        await o.c.rpc('report_message', {
+          p_message: msg.message_id,
+          p_category: 'conduct',
+          p_note: null,
+        })
+      ).error?.code,
+    ).toBe('P0002');
+    const req = await o.c.rpc('request_to_join', {
+      p_pod: pod.data,
+      p_note: null,
+      p_label: 'learner',
+    });
+    expect(
+      (await h.c.rpc('decide_request', { p_request: req.data, p_accept: true, p_reason: null }))
+        .error,
+    ).toBeNull();
+    expect(
+      (
+        await h.c.rpc('report_message', {
+          p_message: msg.message_id,
+          p_category: 'conduct',
+          p_note: null,
+        })
+      ).error?.code,
+    ).toBe('22023');
+    const filed = await o.c.rpc('report_message', {
+      p_message: msg.message_id,
+      p_category: 'harassment',
+      p_note: 'Not the first time.',
+    });
+    expect(filed.error).toBeNull();
+    expect(
+      (
+        await o.c.rpc('report_message', {
+          p_message: msg.message_id,
+          p_category: 'conduct',
+          p_note: null,
+        })
+      ).error?.code,
+    ).toBe('23505');
+    const mine = await o.c.rpc('get_my_reports');
+    expect(mine.data.map((r) => [r.category, r.status])).toEqual([['harassment', 'received']]);
+
+    // No Guild role: the queue and the cases are refused; the reported member has no notice while it is open.
+    expect((await o.c.rpc('get_report_queue')).error?.code).toBe('42501');
+    expect((await h.c.rpc('get_my_safety_cases')).error?.code).toBe('42501');
+    expect((await h.c.rpc('get_assigned_report', { p_report: filed.data })).error?.code).toBe(
+      '42501',
+    );
+    expect((await h.c.rpc('get_my_notices')).data).toEqual([]);
+    for (const t of ['reports', 'report_notes', 'member_notices']) {
+      expect((await o.c.from(t).select('*')).error).not.toBeNull();
+    }
+
+    expect((await o.c.rpc('leave_pod', { p_pod: pod.data })).error).toBeNull();
+    expect((await h.c.rpc('close_pod', { p_pod: pod.data })).error).toBeNull();
+  });
+});

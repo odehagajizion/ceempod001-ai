@@ -142,7 +142,17 @@ select is(
                    'public.mark_read(p_conversation uuid, p_seq bigint)',
                    'public.block_member(p_member uuid)',
                    'public.unblock_member(p_member uuid)',
-                   'public.get_my_blocks()'))),
+                   'public.get_my_blocks()',
+                   'public.report_message(p_message uuid, p_category text, p_note text)',
+                   'public.add_report_note(p_report uuid, p_note text)',
+                   'public.get_my_reports()',
+                   'public.get_my_notices()',
+                   'public.get_report_queue()',
+                   'public.get_safety_reviewers(p_report uuid)',
+                   'public.assign_report(p_report uuid, p_reviewer uuid)',
+                   'public.get_my_safety_cases()',
+                   'public.get_assigned_report(p_report uuid)',
+                   'public.close_report(p_report uuid, p_outcome text, p_note text)'))),
   '', 'T9 1(d) 3a: no existing product function in public, private or audit is executable by PUBLIC, anon or authenticated');
 
 -- 1(e) unchangeable entries and remaining privileges: other owners' defaults in the managed schemas.

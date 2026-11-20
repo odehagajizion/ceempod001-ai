@@ -79,7 +79,18 @@ insert into allow_list values
   ('public.mark_read(p_conversation uuid, p_seq bigint)', 'authenticated'),
   ('public.block_member(p_member uuid)', 'authenticated'),
   ('public.unblock_member(p_member uuid)', 'authenticated'),
-  ('public.get_my_blocks()', 'authenticated');
+  ('public.get_my_blocks()', 'authenticated'),
+  -- Fb: reports (members file; a Guild lead at aal2 assigns; the assigned safety reviewer at aal2 reads one message)
+  ('public.report_message(p_message uuid, p_category text, p_note text)', 'authenticated'),
+  ('public.add_report_note(p_report uuid, p_note text)', 'authenticated'),
+  ('public.get_my_reports()', 'authenticated'),
+  ('public.get_my_notices()', 'authenticated'),
+  ('public.get_report_queue()', 'authenticated'),
+  ('public.get_safety_reviewers(p_report uuid)', 'authenticated'),
+  ('public.assign_report(p_report uuid, p_reviewer uuid)', 'authenticated'),
+  ('public.get_my_safety_cases()', 'authenticated'),
+  ('public.get_assigned_report(p_report uuid)', 'authenticated'),
+  ('public.close_report(p_report uuid, p_outcome text, p_note text)', 'authenticated');
 select diag(format('T6 allow-list: %s %s:EXECUTE', signature, grantee)) from allow_list order by 1;
 
 select diag(format('T6: extension-owned function excluded: %s.%s(%s) (extension %s)', n.nspname, p.proname,

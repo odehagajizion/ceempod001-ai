@@ -4,7 +4,9 @@ import { notFound } from 'next/navigation';
 import { ButtonLink } from '@/components/ui/Button';
 import { ErrorState, StatusChip } from '@/components/ui/Display';
 import { BlockControl, Composer, MarkRead } from '@/features/inbox/InboxParts';
+import { ReportMessage } from '@/features/inbox/ReportParts';
 import { loadConversation } from '@/lib/messaging-data';
+import { loadMyReports } from '@/lib/reports-data';
 import { formatInZone } from '@/lib/onboarding';
 import { requireViewer } from '@/lib/viewer';
 import styles from '@/features/account/settings.module.css';
@@ -29,7 +31,11 @@ export default async function Page({
   const viewer = await requireViewer(`/inbox/${conversationId}`);
   const before =
     typeof sp.before === 'string' && /^\d{1,12}$/.test(sp.before) ? Number(sp.before) : undefined;
-  const result = await loadConversation(conversationId, before);
+  const [result, mine] = await Promise.all([
+    loadConversation(conversationId, before),
+    loadMyReports(),
+  ]);
+  const reported = new Set(mine.kind === 'ready' ? mine.data.map((r) => r.messageId) : []);
   if (result.kind === 'not-found') notFound();
   if (result.kind === 'unavailable')
     return (
@@ -86,6 +92,16 @@ export default async function Page({
                   <span className={styles.muted}>· {formatInZone(m.sentAt, viewer.timeZone)}</span>
                 </p>
                 <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.body}</p>
+                {!m.isMe &&
+                  (reported.has(m.messageId) ? (
+                    <p className={styles.muted}>You reported this message.</p>
+                  ) : (
+                    <ReportMessage
+                      messageId={m.messageId}
+                      conversationId={c.conversationId}
+                      sender={m.sender}
+                    />
+                  ))}
               </li>
             ))}
           </ol>
