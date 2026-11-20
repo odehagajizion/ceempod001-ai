@@ -232,6 +232,9 @@ isOneToOne: false
             "add_correction":
 { Args: { "p_assignment": string,"p_body": string }; Returns: undefined
                            },
+"add_report_note":
+{ Args: { "p_note": string,"p_report": string }; Returns: undefined
+                           },
 "add_task":
 { Args: { "p_assignee": string,"p_description": string,"p_due": string,"p_pod": string,"p_title": string }; Returns: string
                            },
@@ -243,6 +246,9 @@ isOneToOne: false
                            },
 "assign_appeal":
 { Args: { "p_appeal": string,"p_decider": string }; Returns: undefined
+                           },
+"assign_report":
+{ Args: { "p_report": string,"p_reviewer": string }; Returns: undefined
                            },
 "assign_review":
 { Args: { "p_confirm_repeat"?: boolean,"p_evidence": string,"p_reviewer": string }; Returns: string
@@ -258,6 +264,9 @@ isOneToOne: false
                            },
 "close_pod":
 { Args: { "p_pod": string }; Returns: undefined
+                           },
+"close_report":
+{ Args: { "p_note": string,"p_outcome": string,"p_report": string }; Returns: undefined
                            },
 "complete_onboarding":
 { Args: { "p_conduct_version": string,"p_time_zone"?: string }; Returns: string
@@ -295,6 +304,9 @@ isOneToOne: false
 "get_appeal_queue":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"get_assigned_report":
+{ Args: { "p_report": string }; Returns: Json
+                           },
 "get_assignment_queue":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -328,17 +340,32 @@ isOneToOne: false
 "get_my_levels":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"get_my_notices":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "get_my_pods":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_my_reports":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_my_safety_cases":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_pod":
 { Args: { "p_pod": string }; Returns: Json
+                           },
+"get_report_queue":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_review_case":
 { Args: { "p_assignment": string }; Returns: Json
                            },
 "get_reviewer_options":
 { Args: { "p_evidence": string }; Returns: Json
+                           },
+"get_safety_reviewers":
+{ Args: { "p_report": string }; Returns: Json
                            },
 "get_workspace":
 { Args: { "p_archived"?: boolean,"p_pod": string }; Returns: Json
@@ -360,6 +387,9 @@ isOneToOne: false
                            },
 "reply_to_reviewer":
 { Args: { "p_assignment": string,"p_reply": string }; Returns: undefined
+                           },
+"report_message":
+{ Args: { "p_category": string,"p_message": string,"p_note": string }; Returns: string
                            },
 "request_to_join":
 { Args: { "p_label": string,"p_note": string,"p_pod": string }; Returns: string
