@@ -439,3 +439,87 @@ describe('E2b Pod workspace through the real local API', () => {
     expect((await h.c.rpc('close_pod', { p_pod: pod.data })).error).toBeNull();
   });
 });
+
+// Fa (F spec v1 §4): the two accounts message each other through the real API: refused before they share a Pod,
+// then a Pod conversation, a direct conversation and a block. The Pod is closed at the end.
+describe('Fa messaging through the real local API', () => {
+  test('E-A3 Pod and direct messages for members only; block stops direct messages both ways', async () => {
+    const h = await onboarded(HALIMA, 'Halima');
+    const o = await onboarded(OUTSIDER, 'Out Sider');
+    // No shared Pod yet: no direct conversation, and no direct table access.
+    expect((await h.c.rpc('start_direct', { p_member: o.id })).error?.code).toBe('42501');
+    for (const t of ['messages', 'conversations', 'blocks']) {
+      expect((await o.c.from(t).select('*')).error).not.toBeNull();
+    }
+    const pod = await h.c.rpc('create_pod', {
+      p_name: 'Messaging practice',
+      p_purpose: 'Practise short, clear messages with each other.',
+      p_focus_skills: ['writing'],
+      p_seats: 3,
+      p_weekly_time: 'lt3',
+      p_rhythm: 'async',
+      p_label: 'builder',
+    });
+    expect(pod.error).toBeNull();
+    const inbox = await h.c.rpc('get_inbox');
+    const podConv = inbox.data.find((c) => c.kind === 'pod' && c.title === 'Messaging practice');
+    expect(podConv).toBeTruthy();
+    expect(
+      (
+        await o.c.rpc('get_conversation', {
+          p_conversation: podConv.conversation_id,
+          p_before: null,
+        })
+      ).error?.code,
+    ).toBe('P0002');
+
+    const req = await o.c.rpc('request_to_join', {
+      p_pod: pod.data,
+      p_note: null,
+      p_label: 'learner',
+    });
+    expect(
+      (await h.c.rpc('decide_request', { p_request: req.data, p_accept: true, p_reason: null }))
+        .error,
+    ).toBeNull();
+    expect(
+      (
+        await h.c.rpc('send_message', {
+          p_conversation: podConv.conversation_id,
+          p_body: 'Welcome!',
+        })
+      ).error,
+    ).toBeNull();
+    const seen = await o.c.rpc('get_conversation', {
+      p_conversation: podConv.conversation_id,
+      p_before: null,
+    });
+    expect(seen.data.messages.map((m) => [m.body, m.is_me])).toEqual([['Welcome!', false]]);
+
+    const dc = await o.c.rpc('start_direct', { p_member: h.id });
+    expect(dc.error).toBeNull();
+    expect(
+      (await o.c.rpc('send_message', { p_conversation: dc.data, p_body: 'Hi Halima' })).error,
+    ).toBeNull();
+    expect((await h.c.rpc('block_member', { p_member: o.id })).error).toBeNull();
+    expect(
+      (await o.c.rpc('send_message', { p_conversation: dc.data, p_body: 'Again' })).error?.code,
+    ).toBe('42501');
+    expect(
+      (await h.c.rpc('send_message', { p_conversation: dc.data, p_body: 'Me too' })).error?.code,
+    ).toBe('42501');
+    // The Pod conversation is not affected by the block.
+    expect(
+      (
+        await o.c.rpc('send_message', {
+          p_conversation: podConv.conversation_id,
+          p_body: 'Pod still works',
+        })
+      ).error,
+    ).toBeNull();
+    expect((await h.c.rpc('unblock_member', { p_member: o.id })).error).toBeNull();
+
+    expect((await o.c.rpc('leave_pod', { p_pod: pod.data })).error).toBeNull();
+    expect((await h.c.rpc('close_pod', { p_pod: pod.data })).error).toBeNull();
+  });
+});

@@ -69,7 +69,17 @@ insert into allow_list values
   ('public.assign_task_to_me(p_task uuid)', 'authenticated'),
   ('public.archive_task(p_task uuid)', 'authenticated'),
   ('public.delete_task(p_task uuid)', 'authenticated'),
-  ('public.save_check_in(p_pod uuid, p_moved text, p_blocked text, p_next text)', 'authenticated');
+  ('public.save_check_in(p_pod uuid, p_moved text, p_blocked text, p_next text)', 'authenticated'),
+  -- Fa: messaging and block (participants only; the database checks the shared-Pod rule, blocks and limits)
+  ('public.get_inbox()', 'authenticated'),
+  ('public.get_messageable_members()', 'authenticated'),
+  ('public.start_direct(p_member uuid)', 'authenticated'),
+  ('public.get_conversation(p_conversation uuid, p_before bigint)', 'authenticated'),
+  ('public.send_message(p_conversation uuid, p_body text)', 'authenticated'),
+  ('public.mark_read(p_conversation uuid, p_seq bigint)', 'authenticated'),
+  ('public.block_member(p_member uuid)', 'authenticated'),
+  ('public.unblock_member(p_member uuid)', 'authenticated'),
+  ('public.get_my_blocks()', 'authenticated');
 select diag(format('T6 allow-list: %s %s:EXECUTE', signature, grantee)) from allow_list order by 1;
 
 select diag(format('T6: extension-owned function excluded: %s.%s(%s) (extension %s)', n.nspname, p.proname,

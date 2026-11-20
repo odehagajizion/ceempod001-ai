@@ -169,6 +169,17 @@ jobs:
           path: test-results/workspace-real-supabase.json
           if-no-files-found: warn
           retention-days: 30
+      - name: Fa messaging browser checks (real local API and Auth; fixture accounts message in a Pod, which is closed at the end, in this disposable stack; app output checked for message text)
+        if: always()
+        run: npm run test:messaging-real
+      - name: Keep the messaging check results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: messaging-real-supabase-results
+          path: test-results/messaging-real-supabase.json
+          if-no-files-found: warn
+          retention-days: 30
       - name: Keep the MFA check results
         if: always()
         uses: actions/upload-artifact@v4

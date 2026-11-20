@@ -36,7 +36,7 @@ export const ROUTES = {
   discover: { href: '/discover', title: 'Discover', area: 'member', status: 'live', purpose: 'Find an open Pod and ask to join; ventures and pathways come later.' },
   pods: { href: '/pods', title: 'My Pods', area: 'member', status: 'live', purpose: 'Your Pods and your requests to join. Each Pod page is for its members only.' },
   podNew: { href: '/pods/new', title: 'Start a Pod', area: 'member', status: 'live', purpose: 'Start a Pod: its purpose, focus skills, seats and how it works. You become its Founder.' },
-  inbox: { href: '/inbox', title: 'Inbox', area: 'member', status: 'interface', plannedBatch: 'Batch F1–F4 (messaging, report, block)', purpose: 'Pod, direct and support conversations, with report and block.' },
+  inbox: { href: '/inbox', title: 'Inbox', area: 'member', status: 'live', purpose: 'Pod conversations and direct messages with people who share a Pod with you, with block. Reporting arrives with batch Fb.' },
 
   // Account menu (provisional placement, readiness plan GAP-09)
   profile: { href: '/profile', title: 'Profile', area: 'account', status: 'live', purpose: 'Your profile, saved to your account. Every part is private until you choose to share it.' },
