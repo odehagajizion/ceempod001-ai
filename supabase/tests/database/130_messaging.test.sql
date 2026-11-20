@@ -133,7 +133,7 @@ select pg_temp.as_member('1');
 select throws_ok(format($$select public.send_message('%s', 'One too many')$$, pg_temp.id('pc')), '54000', null, 'M-5: at most 20 messages a minute');
 reset role;
 insert into private.conversations (kind, member_a, member_b, created_by)
-select 'direct', a.id, b.id, 'b1000000-0000-4000-8000-000000000001'
+select 'direct', a.id, b.id, 'b1000000-0000-4000-8000-000000000001'::uuid
 from (values (5), (6), (7), (8)) x(n)
 join lateral (select format('b1000000-0000-4000-8000-%s', lpad(x.n::text, 12, '0'))::uuid id) a on true
 join lateral (select format('b1000000-0000-4000-8000-%s', lpad(y.n::text, 12, '0'))::uuid id from (values (9), (10)) y(n)) b on true
