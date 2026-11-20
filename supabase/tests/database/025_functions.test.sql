@@ -90,7 +90,10 @@ insert into allow_list values
   ('public.assign_report(p_report uuid, p_reviewer uuid)', 'authenticated'),
   ('public.get_my_safety_cases()', 'authenticated'),
   ('public.get_assigned_report(p_report uuid)', 'authenticated'),
-  ('public.close_report(p_report uuid, p_outcome text, p_note text)', 'authenticated');
+  ('public.close_report(p_report uuid, p_outcome text, p_note text)', 'authenticated'),
+  -- Guild people: a Guild lead at aal2 looks people up (exact email, audited) and lists role holders
+  ('public.find_member_for_grant(p_email text)', 'authenticated'),
+  ('public.get_role_holders()', 'authenticated');
 select diag(format('T6 allow-list: %s %s:EXECUTE', signature, grantee)) from allow_list order by 1;
 
 select diag(format('T6: extension-owned function excluded: %s.%s(%s) (extension %s)', n.nspname, p.proname,

@@ -152,7 +152,9 @@ select is(
                    'public.assign_report(p_report uuid, p_reviewer uuid)',
                    'public.get_my_safety_cases()',
                    'public.get_assigned_report(p_report uuid)',
-                   'public.close_report(p_report uuid, p_outcome text, p_note text)'))),
+                   'public.close_report(p_report uuid, p_outcome text, p_note text)',
+                   'public.find_member_for_grant(p_email text)',
+                   'public.get_role_holders()'))),
   '', 'T9 1(d) 3a: no existing product function in public, private or audit is executable by PUBLIC, anon or authenticated');
 
 -- 1(e) unchangeable entries and remaining privileges: other owners' defaults in the managed schemas.
