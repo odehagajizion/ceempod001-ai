@@ -149,7 +149,7 @@ try {
     await member.goto(`${SITE}/pods/${pod}?tab=tasks`, { waitUntil: 'networkidle' });
     await member.getByRole('button', { name: 'Add task' }).focus();
     await member.keyboard.press('Enter');
-    await member.getByLabel('Task', { exact: true }).focus();
+    await member.getByRole('textbox', { name: /^Task / }).focus();
     await member.keyboard.type(TASK);
     await member.locator('form[aria-label="Add a task"] button[type="submit"]').focus();
     await member.keyboard.press('Enter');
@@ -179,13 +179,13 @@ try {
   // WS-4: a check-in is posted, then edited in the same week; the Founder sees the edit.
   await check('WS-4', 'Post a check-in, edit it the same week; the Founder sees it', async () => {
     await member.goto(`${SITE}/pods/${pod}?tab=check-ins`, { waitUntil: 'networkidle' });
-    await member.getByLabel('Moved', { exact: true }).fill('Mapped ten stops');
+    await member.getByRole('textbox', { name: /^Moved / }).fill('Mapped ten stops');
     await member.getByRole('button', { name: 'Post check-in' }).click();
     await waitFor(member, () => document.querySelector('[data-check-ins]')?.textContent?.includes('Mapped ten stops'));
-    await member.getByLabel('Blocked', { exact: true }).fill('Need the bus timetable');
+    await member.getByRole('textbox', { name: /^Blocked / }).fill('Need the bus timetable');
     await member.getByRole('button', { name: 'Update check-in' }).click();
     await waitFor(member, () => document.querySelector('[data-check-ins]')?.textContent?.includes('Need the bus timetable'));
-    const kept = (await member.getByLabel('Moved', { exact: true }).inputValue()) === 'Mapped ten stops';
+    const kept = (await member.getByRole('textbox', { name: /^Moved / }).inputValue()) === 'Mapped ten stops';
     await founder.goto(`${SITE}/pods/${pod}?tab=check-ins`, { waitUntil: 'networkidle' });
     const seen = await founder.locator('[data-check-ins] li').allTextContents();
     const one = seen.length === 1 && seen[0].includes('Need the bus timetable');
