@@ -94,7 +94,7 @@ await section('account menu', async () => {
 
 // ---------- 5. Touch targets: interactive controls at least 44 px (handoff §8.9)
 await section('targets', async () => {
-  const pages = ['/home', '/design', '/settings/privacy', '/sign-in', '/sign-up', '/onboarding', '/design/dashboard', '/discover', '/pods', '/pods/new', '/pods/design-pod-1', '/pods/plan', '/pods/design-pod-1/project', '/ventures/apply', '/ventures/applications', '/guild', '/design/guild', '/profile', '/settings', '/settings/notifications', '/settings/access-log', '/notices', '/inbox', '/help', '/design/states', '/this-route-does-not-exist'];
+  const pages = ['/home', '/design', '/settings/privacy', '/sign-in', '/sign-up', '/onboarding', '/design/dashboard', '/discover', '/pods', '/pods/new', '/pods/00000000-0000-4000-8000-000000000001', '/ventures/apply', '/ventures/applications', '/guild', '/design/guild', '/profile', '/settings', '/settings/notifications', '/settings/access-log', '/notices', '/inbox', '/help', '/design/states', '/this-route-does-not-exist'];
   for (const [p, vp] of pages.flatMap((p) => [[p, VIEWPORTS.desktop], [p, VIEWPORTS.mobile]])) {
     const page = await pageFor(browser, vp, p);
     await open(page, url(p));
@@ -197,7 +197,7 @@ const axeRun = async (p, vp, label) => {
   const v = r.violations;
   check(v.length === 0, `axe ${label}: no violations`, v.map((x) => `${x.id} (${x.impact}, ${x.nodes.length})`).join(', '));
 };
-for (const [p, label] of [['/home', '/home'], ['/design', '/design'], ['/settings/access-log', '/settings/access-log'], ['/onboarding', '/onboarding'], ['/sign-up', '/sign-up'], ['/design/dashboard', '/design/dashboard'], ['/discover', '/discover'], ['/pods', '/pods'], ['/pods/new', '/pods/new'], ['/pods/design-pod-1', '/pods/[podId]'], ['/pods/plan', '/pods/plan'], ['/pods/design-pod-1/project', '/pods/[podId]/project'], ['/ventures/apply', '/ventures/apply'], ['/ventures/applications', '/ventures/applications'], ['/guild', '/guild'], ['/design/guild', '/design/guild'], ['/profile', '/profile'], ['/settings', '/settings'], ['/settings/privacy', '/settings/privacy'], ['/settings/notifications', '/settings/notifications'], ['/inbox', '/inbox'], ['/help', '/help'], ['/notices', '/notices'], ['/design/states', '/design/states']]) {
+for (const [p, label] of [['/home', '/home'], ['/design', '/design'], ['/settings/access-log', '/settings/access-log'], ['/onboarding', '/onboarding'], ['/sign-up', '/sign-up'], ['/design/dashboard', '/design/dashboard'], ['/discover', '/discover'], ['/pods', '/pods'], ['/pods/new', '/pods/new'], ['/pods/00000000-0000-4000-8000-000000000001', '/pods/[podId]'], ['/ventures/apply', '/ventures/apply'], ['/ventures/applications', '/ventures/applications'], ['/guild', '/guild'], ['/design/guild', '/design/guild'], ['/profile', '/profile'], ['/settings', '/settings'], ['/settings/privacy', '/settings/privacy'], ['/settings/notifications', '/settings/notifications'], ['/inbox', '/inbox'], ['/help', '/help'], ['/notices', '/notices'], ['/design/states', '/design/states']]) {
   await section(`axe ${p}`, () => axeRun(p, VIEWPORTS.desktop, `${label} @1440`));
   await section(`axe ${p} mobile`, () => axeRun(p, VIEWPORTS.mobile, `${label} @390`));
 }
@@ -875,7 +875,7 @@ await section('e2a start a pod (phone width)', async () => {
 await section('ui-1b responsive', async () => {
   for (const w of [320, 390, 768, 1024, 1440]) {
     const page = await newPage(browser, { width: w, height: 900 });
-    for (const p of ['/discover', '/pods', '/pods/new', '/pods/00000000-0000-4000-8000-000000000001', '/pods/plan', '/pods/design-pod-1/project', '/ventures/apply', '/ventures/applications', '/guild', '/design/guild', '/profile', '/settings', '/settings/privacy', '/settings/notifications', '/inbox', '/help']) {
+    for (const p of ['/discover', '/pods', '/pods/new', '/pods/00000000-0000-4000-8000-000000000001', '/pods/00000000-0000-4000-8000-000000000001?tab=tasks', '/pods/00000000-0000-4000-8000-000000000001?tab=check-ins', '/ventures/apply', '/ventures/applications', '/guild', '/design/guild', '/profile', '/settings', '/settings/privacy', '/settings/notifications', '/inbox', '/help']) {
       await open(page, url(p));
       const sw = await page.evaluate(() => document.documentElement.scrollWidth);
       check(sw <= w, `no horizontal overflow on ${p} at ${w}px`, `scrollWidth ${sw}`);
@@ -884,98 +884,23 @@ await section('ui-1b responsive', async () => {
   }
 });
 
-// ---------- 7d. UI-1C: Plan a project (objectives, milestones, work board, evidence) and a Pod's project route.
-await section('ui-1c project route', async () => {
-  const r = await authedFetch('/pods/design-pod-1/project');
-  const html = await r.text();
-  check(r.status === 200 && html.includes('Projects are not connected yet') && html.includes('data-backend-notice') && !html.includes('could not be loaded'), "a Pod's project URL, signed in: an honest not-connected state, not an error");
+// ---------- 7d. E2b: the Pod workspace (Overview, Tasks, Check-ins) reads and writes through the database. With this
+// suite's auth stand-in there is no database, so every tab must say plainly that the Pod could not be loaded and show
+// no board or form. Tasks, moves by keyboard, check-ins and the members-only 404 run against the real local stack
+// (tests/workspace-real-supabase.mjs; database rules in supabase/tests/database/125). The UI-1C planner is retired (W-10).
+await section('e2b workspace without a data source', async () => {
+  const id = '00000000-0000-4000-8000-000000000001';
+  for (const tab of ['overview', 'tasks', 'check-ins']) {
+    const r = await authedFetch(`/pods/${id}?tab=${tab}`);
+    const html = await r.text();
+    check(r.status === 200 && html.includes('This Pod could not be loaded') && !html.includes('data-column') && !html.includes('data-check-in-form'),
+      `workspace ${tab} tab with no data source: an honest "could not be loaded" state, no board or form`);
+  }
+  const old = await authedFetch(`/pods/${id}/project`, { redirect: 'manual' });
+  check([303, 307, 308].includes(old.status) && (old.headers.get('location') ?? '').endsWith(`/pods/${id}?tab=tasks`),
+    "the retired project route goes to the Pod's Tasks tab (W-10)", `${old.status} ${old.headers.get('location')}`);
   for (const bad of ['/pods/BAD_ID/project', '/pods/-x/project']) check((await authedFetch(bad)).status === 404, `malformed Pod id is 404 (${bad})`);
-});
-
-await section('ui-1c planner', async () => {
-  const page = await newPage(browser, VIEWPORTS.desktop);
-  const writes = trackWrites(page);
-  const h1 = async () => (await page.textContent('h1'))?.trim();
-  const count = (status) => page.$eval(`#col-${status} span`, (s) => Number(s.textContent));
-  const axe = async (label) => {
-    const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
-    check(r.violations.length === 0, `axe ${label}: no violations`, r.violations.map((x) => `${x.id} (${x.impact})`).join(', '));
-  };
-  await open(page, url('/pods/plan'));
-  check((await h1()) === 'Plan a project' && !!(await page.$('[data-backend-notice]')), 'planner: heading and "stays in this tab" notice');
-  await page.click('button:has-text("Create plan")');
-  check((await page.textContent('main [role="alert"]'))?.includes('Give the project a name'), 'empty setup is rejected with a clear message');
-  await page.getByLabel('Project name').fill('Accessible maps');
-  await page.getByLabel('Objective 1').fill('Ship a screen-reader friendly prototype');
-  await page.click('button:has-text("Add another objective")');
-  check(!!(await page.$('input[aria-label], label:has-text("Objective 2")')), 'objectives can be added');
-  await page.getByRole('button', { name: 'Remove objective 2' }).click();
-  await page.click('button:has-text("Create plan")');
-  check((await h1()) === 'Accessible maps' && (await page.textContent('ul[aria-label="Objectives"]'))?.includes('screen-reader friendly'), 'Create plan shows the plan with its objective');
-  check((await page.textContent('main')).includes('Add a milestone above to start the board'), 'board explains that tasks need a milestone');
-
-  await page.locator('form').filter({ hasText: 'Add milestone' }).getByLabel('Milestone').fill('ab');
-  await page.click('button:has-text("Add milestone")');
-  check((await page.textContent('#ms-error'))?.includes('Name the milestone'), 'a too-short milestone is rejected');
-  await page.locator('form').filter({ hasText: 'Add milestone' }).getByLabel('Milestone').fill('Research');
-  await page.getByLabel('Target date').fill('2026-12-01');
-  await page.click('button:has-text("Add milestone")');
-  await page.locator('form').filter({ hasText: 'Add milestone' }).getByLabel('Milestone').fill('Prototype');
-  await page.click('button:has-text("Add milestone")');
-  const ms = await page.$$eval('ol li', (ls) => ls.map((l) => l.textContent.replace(/\s+/g, ' ').trim()));
-  check(ms.length === 2 && ms[0].includes('Research') && ms[0].includes('Target 1 Dec 2026') && ms[0].includes('No tasks yet'), 'milestones list with target date and honest progress', ms.join(' | '));
-
-  await page.getByLabel('New task').fill('Interview three users');
-  await page.click('button:has-text("Add task")');
-  await page.getByLabel('New task').fill('Sketch the main screen');
-  await page.locator('form').filter({ hasText: 'Add task' }).getByLabel('Milestone').selectOption({ label: 'Prototype' });
-  await page.click('button:has-text("Add task")');
-  check((await count('todo')) === 2, 'new tasks start in To do');
-
-  const move = (title, to) => page.getByLabel(`Move “${title}” to`).selectOption(to);
-  await move('Interview three users', 'done');
-  check((await page.textContent('#board-error'))?.includes('Add evidence before marking this task done') && (await count('done')) === 0, 'Done is refused without evidence');
-  await move('Interview three users', 'review');
-  check((await count('review')) === 1 && (await count('todo')) === 1, 'a task moves between columns');
-  await axe('planner board @1440');
-
-  await page.getByRole('button', { name: 'Details for “Interview three users”' }).click();
-  check(!!(await page.$('dialog[open]')), 'Details opens the task sheet');
-  await page.getByLabel('What it shows').fill('Interview notes');
-  await page.getByLabel('Link (https)').fill('http://notes.example.com/1');
-  await page.click('dialog button:has-text("Add evidence")');
-  check((await page.textContent('#ev-error'))?.includes('https://'), 'a non-https evidence link is refused');
-  await page.getByLabel('Link (https)').fill('https://docs.example.com/interview-notes');
-  await page.click('dialog button:has-text("Add evidence")');
-  const ev = await page.$eval('dialog[open] ul a', (a) => [a.textContent.trim(), a.getAttribute('href'), a.getAttribute('rel'), a.getAttribute('target')]);
-  check(ev[1] === 'https://docs.example.com/interview-notes' && /noopener/.test(ev[2]) && ev[3] === '_blank', 'evidence is listed as a safe external link', JSON.stringify(ev));
-  check((await page.textContent('dialog[open]')).includes('Comments open when your Pod is connected'), 'comments say they are not connected (no fake thread)');
-  await axe('task sheet');
-  await page.keyboard.press('Escape');
-  check(!(await page.$('dialog[open]')), 'Escape closes the sheet');
-  await move('Interview three users', 'done');
-  check((await count('done')) === 1, 'with evidence, the task can be done');
-  check((await page.$$eval('ol li', (ls) => ls.map((l) => l.textContent)))[0].includes('1 of 1 tasks done'), 'milestone progress counts real tasks');
-
-  await page.getByLabel('Show').selectOption({ label: 'Prototype' });
-  check((await count('todo')) === 1 && (await count('done')) === 0, 'the board can be filtered by milestone');
-  await page.getByLabel('Show').selectOption('');
-  const collab = await page.$$eval('#collab-checkins ~ div h3, section[aria-labelledby^="collab-"] h3', (hs) => hs.map((h) => h.textContent.trim()));
-  check(['Check-ins are not connected yet', 'Reviews are not connected yet', 'Repository activity is not connected yet'].every((t) => collab.includes(t)), 'check-ins, reviews and repository activity are honestly not connected', collab.join(' | '));
-
-  await page.reload({ waitUntil: 'networkidle' });
-  check((await h1()) === 'Accessible maps' && (await count('done')) === 1, 'the plan survives a reload in the same tab');
-  await page.setViewportSize({ width: 320, height: 800 });
-  const sw = await page.evaluate(() => document.documentElement.scrollWidth);
-  check(sw <= 320, 'populated board has no horizontal overflow at 320px', `scrollWidth ${sw}`);
-  await page.setViewportSize(VIEWPORTS.desktop);
-
-  await page.click('button:has-text("Start over")');
-  check((await page.evaluate(() => document.activeElement?.textContent?.trim())) === 'Cancel', 'Start over asks first, with Cancel focused');
-  await page.click('dialog[open] button:has-text("Delete this plan")');
-  check((await h1()) === 'Plan a project' && (await page.evaluate(() => sessionStorage.getItem('ceempod:project-plan:v1'))) === null, 'confirming deletes the plan from the tab');
-  check(writes.length === 0, 'nothing is sent: no non-GET requests while planning', writes.slice(0, 3).join(', '));
-  await page.close();
+  check((await authedFetch('/pods/plan')).status === 404, 'the retired planner page is gone (W-10)');
 });
 
 // ---------- 7e. UI-1D: venture application, my applications, Guild review (role-gated) and its preview.

@@ -1,15 +1,9 @@
-import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
-import { ProjectScreen } from '@/features/projects/ProjectScreen';
-import { getProject } from '@/lib/projects';
-import { getViewer } from '@/lib/viewer';
+import { notFound, redirect } from 'next/navigation';
+import { isUuid } from '@/lib/workspace';
 
-export const metadata: Metadata = { title: 'Project' };
-
-/** A Pod's project (UI-1C). Members only once data exists; malformed ids are 404. */
+/** Retired UI-1C project route (E2b W-10): a Pod's work now lives in its workspace's Tasks tab. */
 export default async function Page({ params }: { params: Promise<{ podId: string }> }) {
   const { podId } = await params;
-  const result = await getProject(await getViewer(), podId);
-  if (result.kind === 'not-found') notFound();
-  return <ProjectScreen podId={podId} result={result} />;
+  if (!isUuid(podId)) notFound();
+  redirect(`/pods/${podId}?tab=tasks`);
 }

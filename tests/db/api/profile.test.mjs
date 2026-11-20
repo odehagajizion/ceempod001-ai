@@ -359,3 +359,83 @@ describe('E2a Pods through the real local API', () => {
     expect(after.data.some((c) => c.pod_id === pod.data)).toBe(false);
   });
 });
+
+// E2b (spec v1 §4): the two accounts share a workspace through the real API; before joining, the second is refused
+// everything. The Pod is closed at the end.
+describe('E2b Pod workspace through the real local API', () => {
+  test('E-A2 tasks and check-ins shared by members; a non-member gets "not found"; no direct access', async () => {
+    const h = await onboarded(HALIMA, 'Halima');
+    const o = await onboarded(OUTSIDER, 'Out Sider');
+    const pod = await h.c.rpc('create_pod', {
+      p_name: 'Workspace practice',
+      p_purpose: 'Practise planning small tasks together each week.',
+      p_focus_skills: ['writing'],
+      p_seats: 3,
+      p_weekly_time: 'lt3',
+      p_rhythm: 'weekly',
+      p_label: 'builder',
+    });
+    expect(pod.error).toBeNull();
+    const task = await h.c.rpc('add_task', {
+      p_pod: pod.data,
+      p_title: 'Write the brief',
+      p_description: null,
+      p_assignee: null,
+      p_due: null,
+    });
+    expect(task.error).toBeNull();
+
+    // Not a member yet: every workspace call answers "not found"; the tables are not reachable at all.
+    expect(
+      (await o.c.rpc('get_workspace', { p_pod: pod.data, p_archived: false })).error?.code,
+    ).toBe('P0002');
+    expect((await o.c.rpc('move_task', { p_task: task.data, p_status: 'done' })).error?.code).toBe(
+      'P0002',
+    );
+    for (const t of ['pod_tasks', 'check_ins', 'pod_overview']) {
+      expect((await o.c.from(t).select('*')).error).not.toBeNull();
+    }
+
+    const req = await o.c.rpc('request_to_join', {
+      p_pod: pod.data,
+      p_note: null,
+      p_label: 'learner',
+    });
+    expect(req.error).toBeNull();
+    expect(
+      (await h.c.rpc('decide_request', { p_request: req.data, p_accept: true, p_reason: null }))
+        .error,
+    ).toBeNull();
+
+    // A member moves and takes the task, but cannot edit or delete one they did not add.
+    expect((await o.c.rpc('move_task', { p_task: task.data, p_status: 'doing' })).error).toBeNull();
+    expect((await o.c.rpc('assign_task_to_me', { p_task: task.data })).error).toBeNull();
+    expect((await o.c.rpc('delete_task', { p_task: task.data })).error?.code).toBe('42501');
+    const ci = await o.c.rpc('save_check_in', {
+      p_pod: pod.data,
+      p_moved: 'Read the brief',
+      p_blocked: null,
+      p_next: 'Draft an outline',
+    });
+    expect(ci.error).toBeNull();
+
+    const ws = await h.c.rpc('get_workspace', { p_pod: pod.data, p_archived: false });
+    expect(ws.error).toBeNull();
+    expect(ws.data.tasks.map((t) => [t.status, t.assigned_to_me, t.can_edit])).toEqual([
+      ['doing', false, true],
+    ]);
+    expect(ws.data.check_ins.map((c) => [c.moved, c.next, c.is_me])).toEqual([
+      ['Read the brief', 'Draft an outline', false],
+    ]);
+
+    // Leaving returns the unfinished task to unassigned; then the workspace is "not found" again.
+    expect((await o.c.rpc('leave_pod', { p_pod: pod.data })).error).toBeNull();
+    expect(
+      (await o.c.rpc('get_workspace', { p_pod: pod.data, p_archived: false })).error?.code,
+    ).toBe('P0002');
+    const after = await h.c.rpc('get_workspace', { p_pod: pod.data, p_archived: false });
+    expect(after.data.tasks[0].assignee_id).toBeNull();
+    expect(after.data.check_ins[0].name).toBe('A former member');
+    expect((await h.c.rpc('close_pod', { p_pod: pod.data })).error).toBeNull();
+  });
+});

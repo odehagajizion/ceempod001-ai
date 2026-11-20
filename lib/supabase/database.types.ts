@@ -232,6 +232,12 @@ isOneToOne: false
             "add_correction":
 { Args: { "p_assignment": string,"p_body": string }; Returns: undefined
                            },
+"add_task":
+{ Args: { "p_assignee": string,"p_description": string,"p_due": string,"p_pod": string,"p_title": string }; Returns: string
+                           },
+"archive_task":
+{ Args: { "p_task": string }; Returns: undefined
+                           },
 "ask_for_more_information":
 { Args: { "p_assignment": string,"p_question": string }; Returns: undefined
                            },
@@ -240,6 +246,9 @@ isOneToOne: false
                            },
 "assign_review":
 { Args: { "p_confirm_repeat"?: boolean,"p_evidence": string,"p_reviewer": string }; Returns: string
+                           },
+"assign_task_to_me":
+{ Args: { "p_task": string }; Returns: undefined
                            },
 "close_goal":
 { Args: { "p_goal": string,"p_outcome": string }; Returns: undefined
@@ -271,6 +280,9 @@ isOneToOne: false
 "delete_evidence_draft":
 { Args: { "p_evidence": string }; Returns: undefined
                            },
+"delete_task":
+{ Args: { "p_task": string }; Returns: undefined
+                           },
 "file_appeal":
 { Args: { "p_assignment": string,"p_reason": string }; Returns: string
                            },
@@ -282,6 +294,9 @@ isOneToOne: false
                            },
 "get_assignment_queue":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_check_ins":
+{ Args: { "p_before": string,"p_pod": string }; Returns: Json
                            },
 "get_evidence_reviews":
 { Args: { "p_evidence": string }; Returns: Json
@@ -310,6 +325,9 @@ isOneToOne: false
 "get_reviewer_options":
 { Args: { "p_evidence": string }; Returns: Json
                            },
+"get_workspace":
+{ Args: { "p_archived"?: boolean,"p_pod": string }; Returns: Json
+                           },
 "grant_role":
 { Args: { "p_member": string,"p_reason": string,"p_role": string }; Returns: string
                            },
@@ -318,6 +336,9 @@ isOneToOne: false
                            },
 "list_open_pods":
 { Args: { "p_open_only"?: boolean,"p_skill"?: string,"p_weekly_time"?: string }; Returns: Json
+                           },
+"move_task":
+{ Args: { "p_status": string,"p_task": string }; Returns: undefined
                            },
 "reply_to_reviewer":
 { Args: { "p_assignment": string,"p_reply": string }; Returns: undefined
@@ -328,11 +349,17 @@ isOneToOne: false
 "revoke_role":
 { Args: { "p_assignment": string,"p_reason": string }; Returns: undefined
                            },
+"save_check_in":
+{ Args: { "p_blocked": string,"p_moved": string,"p_next": string,"p_pod": string }; Returns: string
+                           },
 "save_evidence":
 { Args: { "p_evidence": string,"p_fields": Json }; Returns: string
                            },
 "save_onboarding_step":
 { Args: { "p_answers": Json,"p_step": number }; Returns: undefined
+                           },
+"save_overview":
+{ Args: { "p_focus": string,"p_how_we_work": string,"p_pod": string,"p_problem": string,"p_success": string }; Returns: undefined
                            },
 "send_review":
 { Args: { "p_assignment": string,"p_decision": string,"p_feedback": string,"p_ratings": (string)[] }; Returns: undefined
@@ -348,6 +375,9 @@ isOneToOne: false
                            },
 "update_profile":
 { Args: { "p_changes": Json }; Returns: (string)[]
+                           },
+"update_task":
+{ Args: { "p_assignee": string,"p_description": string,"p_due": string,"p_task": string,"p_title": string }; Returns: undefined
                            },
 "withdraw_evidence":
 { Args: { "p_evidence": string }; Returns: undefined

@@ -1,25 +1,52 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { ButtonLink } from '@/components/ui/Button';
 import { EmptyState, ErrorState, StatusChip } from '@/components/ui/Display';
 import { DecideRequest, LeaveOrClose } from '@/features/pods/PodLive';
+import { AddTask, CheckInFormPanel, OverviewPanel, TaskCard } from '@/features/pods/WorkspaceParts';
 import { formatInZone } from '@/lib/onboarding';
-import { labelName, rhythmName, skillName, weeklyTimeName } from '@/lib/pod';
+import { labelName, rhythmName, skillName, weeklyTimeName, type PodDetail } from '@/lib/pod';
 import { loadPod } from '@/lib/pod-data';
 import { requireViewer } from '@/lib/viewer';
+import {
+  TABS,
+  TASK_STATUSES,
+  tabOf,
+  tasksIn,
+  weekLabel,
+  type CheckIn,
+  type Workspace,
+} from '@/lib/workspace';
+import { loadOlderCheckIns, loadWorkspace } from '@/lib/workspace-data';
 import styles from '@/features/account/settings.module.css';
 
 export const metadata: Metadata = { title: 'Pod' };
 
+type Search = Promise<Record<string, string | string[] | undefined>>;
+const one = (v: string | string[] | undefined) => (typeof v === 'string' ? v : '');
+
 /**
- * One Pod (E2a E-3, E-4, E-5): for its members only; anyone else, and any malformed id, gets 404. The Founder sees
- * pending requests and decides; members can leave; the Founder can close the Pod when alone. No removal (R-23).
+ * A Pod's workspace (E2a E-3..E-5; E2b W-1..W-8): Overview, Tasks and Check-ins, for its members only. Anyone else,
+ * and any malformed id, gets 404. Tabs are links, so each has its own address and works without scripts.
  */
-export default async function Page({ params }: { params: Promise<{ podId: string }> }) {
+export default async function Page({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ podId: string }>;
+  searchParams: Search;
+}) {
   const { podId } = await params;
+  const sp = await searchParams;
   const viewer = await requireViewer(`/pods/${podId}`);
-  const result = await loadPod(podId);
-  if (result.kind === 'not-found') notFound();
-  if (result.kind === 'unavailable')
+  const tab = tabOf(one(sp.tab));
+  const [pod, ws] = await Promise.all([
+    loadPod(podId),
+    loadWorkspace(podId, one(sp.archived) === '1'),
+  ]);
+  if (pod.kind === 'not-found' || ws.kind === 'not-found') notFound();
+  if (pod.kind === 'unavailable' || ws.kind === 'unavailable')
     return (
       <div className={styles.page}>
         <h1 className={styles.title}>Pod</h1>
@@ -28,23 +55,57 @@ export default async function Page({ params }: { params: Promise<{ podId: string
         </ErrorState>
       </div>
     );
-  const p = result.data;
-  const alone = p.members.length <= 1;
+  const p = pod.data;
+  const before = /^\d{4}-\d{2}-\d{2}$/.test(one(sp.before)) ? one(sp.before) : '';
+  const older = tab === 'check-ins' && before ? await loadOlderCheckIns(podId, before) : null;
   return (
     <div className={styles.page} data-pod>
       <header className={styles.head}>
         <h1 className={styles.title}>{p.name}</h1>
         <p className={styles.lead}>{p.purpose}</p>
       </header>
-      <section className={styles.panel} aria-labelledby="facts-title">
-        <h2 id="facts-title" className={styles.panelTitle}>
-          About this Pod
+      <nav aria-label="Pod workspace" className={styles.saveRow} data-workspace-tabs>
+        {TABS.map((t) => (
+          <Link
+            key={t.value}
+            href={`/pods/${podId}?tab=${t.value}`}
+            aria-current={t.value === tab ? 'page' : undefined}
+            className={styles.tabLink}
+          >
+            {t.label}
+          </Link>
+        ))}
+      </nav>
+      {tab === 'overview' && <OverviewTab p={p} ws={ws.data} timeZone={viewer.timeZone} />}
+      {tab === 'tasks' && (
+        <TasksTab ws={ws.data} mine={one(sp.mine) === '1'} archived={one(sp.archived) === '1'} />
+      )}
+      {tab === 'check-ins' && (
+        <CheckInsTab
+          ws={ws.data}
+          older={older?.kind === 'ready' ? older.data : null}
+          before={before}
+        />
+      )}
+    </div>
+  );
+}
+
+function OverviewTab({ p, ws, timeZone }: { p: PodDetail; ws: Workspace; timeZone?: string }) {
+  const alone = p.members.length <= 1;
+  return (
+    <>
+      <section className={styles.panel} aria-labelledby="overview-title">
+        <h2 id="overview-title" className={styles.panelTitle}>
+          Overview
         </h2>
+        <OverviewPanel ws={ws} />
         <p className={styles.muted}>
-          {p.focusSkills.map(skillName).join(', ')} · {weeklyTimeName(p.weeklyTime)} · {rhythmName(p.rhythm)}
-        </p>
-        <p className={styles.muted}>
-          {p.openSeats > 0 ? `${p.openSeats} of ${p.seats} seats open` : `All ${p.seats} seats taken`}
+          {p.focusSkills.map(skillName).join(', ')} · {weeklyTimeName(p.weeklyTime)} ·{' '}
+          {rhythmName(p.rhythm)} ·{' '}
+          {p.openSeats > 0
+            ? `${p.openSeats} of ${p.seats} seats open`
+            : `All ${p.seats} seats taken`}
         </p>
       </section>
       <section className={styles.panel} aria-labelledby="members-title">
@@ -57,12 +118,17 @@ export default async function Page({ params }: { params: Promise<{ podId: string
               <p className={styles.rowTitle}>
                 {m.name}
                 {m.isMe && ' (you)'}{' '}
-                <StatusChip tone="neutral">{m.role === 'founder' ? 'Founder' : labelName(m.label) || 'Member'}</StatusChip>
+                <StatusChip tone="neutral">
+                  {m.role === 'founder' ? 'Founder' : labelName(m.label) || 'Member'}
+                </StatusChip>
               </p>
             </li>
           ))}
         </ul>
-        <p className={styles.muted}>Names show as each member allows in their privacy settings.</p>
+        <p className={styles.muted}>
+          Names show as each member allows in their privacy settings. Pod work and check-ins are
+          visible to Pod members only.
+        </p>
       </section>
       {p.founderIsMe && (
         <section className={styles.panel} aria-labelledby="requests-title">
@@ -81,7 +147,7 @@ export default async function Page({ params }: { params: Promise<{ podId: string
                     {r.name} <StatusChip tone="info">{labelName(r.label)}</StatusChip>
                   </p>
                   {r.note && <p>{r.note}</p>}
-                  <p className={styles.muted}>Sent {formatInZone(r.requestedAt, viewer.timeZone)}</p>
+                  <p className={styles.muted}>Sent {formatInZone(r.requestedAt, timeZone)}</p>
                   <DecideRequest podId={p.podId} requestId={r.requestId} name={r.name} />
                 </li>
               ))}
@@ -98,14 +164,179 @@ export default async function Page({ params }: { params: Promise<{ podId: string
             <LeaveOrClose podId={p.podId} kind="close" />
           ) : (
             <p className={styles.muted}>
-              As Founder, you cannot leave or remove anyone while the Pod has members. Handing over the Founder role comes
-              later.
+              As Founder, you cannot leave or remove anyone while the Pod has members. Handing over
+              the Founder role comes later.
             </p>
           )
         ) : (
           <LeaveOrClose podId={p.podId} kind="leave" />
         )}
       </section>
-    </div>
+    </>
+  );
+}
+
+function TasksTab({ ws, mine, archived }: { ws: Workspace; mine: boolean; archived: boolean }) {
+  const base = `/pods/${ws.podId}?tab=tasks`;
+  const archivedTasks = ws.tasks.filter((t) => t.archived);
+  return (
+    <section className={styles.panel} aria-labelledby="tasks-title">
+      <h2 id="tasks-title" className={styles.panelTitle}>
+        Tasks
+      </h2>
+      <nav aria-label="Show tasks" className={styles.saveRow} data-task-filter>
+        <Link href={base} aria-current={!mine ? 'true' : undefined} className={styles.tabLink}>
+          All tasks
+        </Link>
+        <Link
+          href={`${base}&mine=1`}
+          aria-current={mine ? 'true' : undefined}
+          className={styles.tabLink}
+        >
+          Mine
+        </Link>
+      </nav>
+      <AddTask ws={ws} />
+      <p className={styles.muted}>
+        Move a task with its “Move to” menu. “In review” means the Pod is checking the work; it is
+        not a skill review.
+      </p>
+      {TASK_STATUSES.map((s) => {
+        const list = tasksIn(ws.tasks, s.value, mine);
+        return (
+          <section key={s.value} aria-labelledby={`col-${s.value}`} data-column={s.value}>
+            <h3 id={`col-${s.value}`} className={styles.rowTitle}>
+              {s.label}
+            </h3>
+            {list.length === 0 ? (
+              <p className={styles.muted}>No tasks here.</p>
+            ) : (
+              <ul className={styles.log}>
+                {list.map((t) => (
+                  <TaskCard key={t.taskId} ws={ws} task={t} />
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })}
+      {archived ? (
+        <section aria-labelledby="col-archived" data-column="archived">
+          <h3 id="col-archived" className={styles.rowTitle}>
+            Archived
+          </h3>
+          {archivedTasks.length === 0 ? (
+            <p className={styles.muted}>No archived tasks.</p>
+          ) : (
+            <ul className={styles.log}>
+              {archivedTasks.map((t) => (
+                <TaskCard key={t.taskId} ws={ws} task={t} />
+              ))}
+            </ul>
+          )}
+          <ButtonLink href={base} variant="ghost">
+            Hide archived tasks
+          </ButtonLink>
+        </section>
+      ) : (
+        <ButtonLink href={`${base}&archived=1`} variant="ghost">
+          Show archived tasks
+        </ButtonLink>
+      )}
+    </section>
+  );
+}
+
+function CheckInList({ items }: { items: CheckIn[] }) {
+  const weeks = [...new Set(items.map((c) => c.weekStart))];
+  return (
+    <>
+      {weeks.map((w) => (
+        <section key={w} aria-label={`Week of ${weekLabel(w)}`}>
+          <h3 className={styles.rowTitle}>{weekLabel(w)}</h3>
+          <ul className={styles.log} data-check-ins>
+            {items
+              .filter((c) => c.weekStart === w)
+              .map((c) => (
+                <li key={c.checkInId} className={styles.logRow}>
+                  <p className={styles.rowTitle}>
+                    {c.name}
+                    {c.isMe && ' (you)'}
+                  </p>
+                  <dl className={styles.stack}>
+                    {c.moved && (
+                      <div>
+                        <dt>Moved</dt>
+                        <dd>{c.moved}</dd>
+                      </div>
+                    )}
+                    {c.blocked && (
+                      <div>
+                        <dt>Blocked</dt>
+                        <dd>{c.blocked}</dd>
+                      </div>
+                    )}
+                    {c.next && (
+                      <div>
+                        <dt>Next</dt>
+                        <dd>{c.next}</dd>
+                      </div>
+                    )}
+                  </dl>
+                </li>
+              ))}
+          </ul>
+        </section>
+      ))}
+    </>
+  );
+}
+
+function CheckInsTab({
+  ws,
+  older,
+  before,
+}: {
+  ws: Workspace;
+  older: CheckIn[] | null;
+  before: string;
+}) {
+  const mine = ws.checkIns.find((c) => c.isMe && c.weekStart === ws.thisWeek);
+  const shown = older ?? ws.checkIns;
+  // The first page covers this week and the 3 before it; each earlier page covers the 8 weeks before the last.
+  const earlier = (() => {
+    const d = new Date(`${older && before ? before : ws.thisWeek}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - (older && before ? 56 : 21));
+    return d.toISOString().slice(0, 10);
+  })();
+  return (
+    <>
+      <section className={styles.panel} aria-labelledby="this-week">
+        <h2 id="this-week" className={styles.panelTitle}>
+          Your check-in for {weekLabel(ws.thisWeek)}
+        </h2>
+        <CheckInFormPanel ws={ws} mine={mine} />
+      </section>
+      <section className={styles.panel} aria-labelledby="checkins-title">
+        <h2 id="checkins-title" className={styles.panelTitle}>
+          {older ? 'Earlier check-ins' : 'Check-ins, last 4 weeks'}
+        </h2>
+        {shown.length === 0 ? (
+          <p className={styles.muted}>No check-ins yet.</p>
+        ) : (
+          <CheckInList items={shown} />
+        )}
+        <div className={styles.saveRow}>
+          <ButtonLink href={`/pods/${ws.podId}?tab=check-ins&before=${earlier}`} variant="ghost">
+            Show earlier check-ins
+          </ButtonLink>
+          {older && (
+            <ButtonLink href={`/pods/${ws.podId}?tab=check-ins`} variant="ghost">
+              Back to the last 4 weeks
+            </ButtonLink>
+          )}
+        </div>
+      </section>
+    </>
   );
 }
