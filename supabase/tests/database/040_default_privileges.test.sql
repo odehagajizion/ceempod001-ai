@@ -133,7 +133,16 @@ select is(
                    'public.assign_task_to_me(p_task uuid)',
                    'public.archive_task(p_task uuid)',
                    'public.delete_task(p_task uuid)',
-                   'public.save_check_in(p_pod uuid, p_moved text, p_blocked text, p_next text)'))),
+                   'public.save_check_in(p_pod uuid, p_moved text, p_blocked text, p_next text)',
+                   'public.get_inbox()',
+                   'public.get_messageable_members()',
+                   'public.start_direct(p_member uuid)',
+                   'public.get_conversation(p_conversation uuid, p_before bigint)',
+                   'public.send_message(p_conversation uuid, p_body text)',
+                   'public.mark_read(p_conversation uuid, p_seq bigint)',
+                   'public.block_member(p_member uuid)',
+                   'public.unblock_member(p_member uuid)',
+                   'public.get_my_blocks()'))),
   '', 'T9 1(d) 3a: no existing product function in public, private or audit is executable by PUBLIC, anon or authenticated');
 
 -- 1(e) unchangeable entries and remaining privileges: other owners' defaults in the managed schemas.

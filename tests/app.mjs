@@ -1036,15 +1036,18 @@ await section('ui-1e notifications, inbox, settings, help', async () => {
   check(!(await page.getByRole('checkbox', { name: /^Pod activity/ }).isChecked()), 'preferences survive a reload in this tab');
   check((await page.textContent('main')).includes('GAP-26') && !(await page.$('input[type="email"]')), 'email notifications are a marked placeholder (GAP-26), with no email field');
 
+  // Fa: the Inbox reads the database. With this suite's auth stand-in it must say plainly that conversations could
+  // not be loaded, and show no composer. Messaging runs against the real local stack (tests/messaging-real-supabase.mjs;
+  // database rules in supabase/tests/database/130).
   await open(page, url('/inbox'));
-  const tabs = await page.$$eval('[role="tab"]', (ts) => ts.map((t) => t.textContent.trim()));
-  check(JSON.stringify(tabs) === JSON.stringify(['Conversations', 'Notifications']), 'Inbox has Conversations and Notifications tabs', tabs.join(', '));
-  check(!(await page.$('main textarea, main input[type="text"], main form')), 'no composer: messaging cannot be used, unrestricted or otherwise');
   const inbox = await page.textContent('main');
-  check(['GAP-04', 'GAP-15', 'GAP-20'].every((g) => inbox.includes(g)) && inbox.includes('every message can be reported') && inbox.includes('no general admin view'), 'messaging rules and undecided items are stated, not built');
-  await page.focus('[role="tab"][aria-selected="true"]');
-  await page.keyboard.press('ArrowRight');
-  check((await page.textContent('[role="tabpanel"]:not([hidden])'))?.includes('Notifications are not connected yet'), 'the Notifications tab says it is not connected');
+  check((await page.textContent('h1'))?.trim() === 'Inbox' && inbox.includes('Your conversations could not be loaded') && !(await page.$('main textarea')),
+    '/inbox with no data source: an honest "could not be loaded" state, no composer');
+  const conv = await authedFetch('/inbox/00000000-0000-4000-8000-000000000001');
+  const convHtml = await conv.text();
+  check(conv.status === 200 && convHtml.includes('This conversation could not be loaded') && !convHtml.includes('data-composer'),
+    'a conversation with no data source: an honest "could not be loaded" state, no composer');
+  for (const bad of ['/inbox/BAD_ID', '/inbox/-x']) check((await authedFetch(bad)).status === 404, `malformed conversation id is 404 (${bad})`);
 
   await open(page, url('/settings'));
   const hub = await page.$$eval('main ul a', (as) => as.map((a) => a.getAttribute('href')));

@@ -56,6 +56,12 @@ export const PILOT_LIMITS = {
    * counts. Per instance until the shared-limiter decision.
    */
   podWorkPerAccount: { max: 20, windowMs: MINUTE },
+  /**
+   * Messaging writes for one account (F spec M-5, R-24): messages, new direct conversations, block and unblock.
+   * The database enforces the approved limits (20 messages a minute, 300 a day, 10 new direct conversations a
+   * day); this is the per-instance guard in front of it.
+   */
+  messagingPerAccount: { max: 20, windowMs: MINUTE },
 } satisfies Record<string, Limit>;
 
 export type LimitName = keyof typeof PILOT_LIMITS;
