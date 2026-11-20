@@ -205,7 +205,8 @@ try {
     const form = reviewer.locator('[data-close-report]');
     await form.getByRole('radio', { name: 'Guidance given to the member' }).check();
     await form.getByRole('button', { name: 'Close report' }).click();
-    await waitFor(reviewer, () => document.querySelector('main')?.textContent?.includes('have been told the outcome'));
+    // The page refreshes after closing and shows the outcome in place of the form.
+    await waitFor(reviewer, () => document.querySelector('main')?.textContent?.includes('Closed. Outcome: Guidance given to the member'));
     return [true, 'closed'];
   }, reviewer);
 
