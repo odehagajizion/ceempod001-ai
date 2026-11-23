@@ -263,6 +263,12 @@ jobs:
         run: npm run test:csp
         env:
           BROWSER: firefox
+      - name: Accessibility journeys, WCAG 2.2 AA (Chromium, WebKit, Firefox)
+        if: always()
+        run: |
+          npm run test:a11y
+          BROWSER=webkit npm run test:a11y
+          BROWSER=firefox npm run test:a11y
 
   # Negative evidence (B1 handoff rev 8 §6.4: T9 item 2(d) positive control; run-2 mutation check). The
   # control fixtures replace the migrations in this runner's workspace only; they are never migrations.
