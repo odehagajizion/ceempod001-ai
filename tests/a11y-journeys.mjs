@@ -39,7 +39,8 @@ async function axe(page, label) {
 const server = await startServer(3111);
 let state;
 const ctx = async (signedIn, extra = {}) => {
-  const c = await browser.newContext({ viewport: VIEWPORTS.desktop, ...(signedIn ? { storageState: state } : {}), ...extra });
+  // Reduced motion, as in the app suite: axe must see settled colours, not a 150 ms transition frame.
+  const c = await browser.newContext({ viewport: VIEWPORTS.desktop, reducedMotion: 'reduce', ...(signedIn ? { storageState: state } : {}), ...extra });
   return c.newPage();
 };
 try {
