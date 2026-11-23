@@ -41,6 +41,7 @@
     "db:test:appeal-fixture": "node scripts/db/run-supabase.mjs test db supabase/tests/appeal-fixture",
     "db:test:report-fixture": "node scripts/db/run-supabase.mjs test db supabase/tests/report-fixture",
     "db:test:people-fixture": "node scripts/db/run-supabase.mjs test db supabase/tests/people-fixture",
+    "db:test:venture-fixture": "node scripts/db/run-supabase.mjs test db supabase/tests/venture-fixture",
     "db:export-env": "node scripts/db/export-local-env.mjs",
     "db:types": "node scripts/db/gen-types.mjs",
     "db:types:check": "node scripts/db/gen-types.mjs --check",
@@ -56,6 +57,7 @@
     "test:messaging-real": "node tests/messaging-real-supabase.mjs",
     "test:reports-real": "node tests/reports-real-supabase.mjs",
     "test:people-real": "node tests/people-real-supabase.mjs",
+    "test:ventures-real": "node tests/ventures-real-supabase.mjs",
     "db:migration:new": "node scripts/db/run-supabase.mjs migration new"
   },
   "dependencies": {

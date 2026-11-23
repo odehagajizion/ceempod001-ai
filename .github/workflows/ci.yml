@@ -202,6 +202,17 @@ jobs:
           path: test-results/people-real-supabase.json
           if-no-files-found: warn
           retention-days: 30
+      - name: E1 + H3 venture browser checks (real local API and Auth; a fixture account enrols an authenticator app and, by a CI-only fixture, is a Guild lead in this disposable stack)
+        if: always()
+        run: npm run test:ventures-real
+      - name: Keep the venture check results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ventures-real-supabase-results
+          path: test-results/ventures-real-supabase.json
+          if-no-files-found: warn
+          retention-days: 30
       - name: Keep the MFA check results
         if: always()
         uses: actions/upload-artifact@v4

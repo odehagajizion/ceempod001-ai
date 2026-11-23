@@ -11,17 +11,19 @@ import {
   STAGE_OPTIONS,
   SUPPORT_OPTIONS,
   TEAM_OPTIONS,
+  CONFLICT_NAMES,
   guildCan,
   statusCounts,
   type ApplicationStatus,
   type GuildApplication,
   type GuildLoaded,
+  type QueueItem,
 } from '@/lib/ventures';
 import { fmtDate } from '../projects/ProjectParts';
 import styles from '../ventures/ventures.module.css';
-import { ConfidentialNotes, DecisionPanel } from './GuildActions';
+import { ConfidentialNotes, DecisionPanel, StartReview } from './GuildActions';
 
-/** Signed-out, permission-denied and not-connected states for every Guild page. */
+/** Signed-out, permission-denied and could-not-load states for every Guild page. */
 export function GuildGate({
   title,
   result,
@@ -32,9 +34,9 @@ export function GuildGate({
   return (
     <div className={styles.page}>
       <h1 className={styles.title}>{title}</h1>
-      {result.kind === 'not-connected' ? (
+      {result.kind === 'not-connected' || result.kind === 'unavailable' ? (
         <ErrorState title="Guild data could not be loaded">
-          <p>Applications are not connected yet. Nothing is lost.</p>
+          <p>Applications could not be loaded just now. Nothing is lost; try again shortly.</p>
         </ErrorState>
       ) : (
         <div className={styles.denied} data-backend-notice>
@@ -49,9 +51,7 @@ export function GuildGate({
           <p>
             This area is for Guild members who review applications. Guild roles are separate from
             your account and are granted individually.{' '}
-            {result.kind === 'signed-out'
-              ? 'Sign in first.'
-              : ''}
+            {result.kind === 'signed-out' ? 'Sign in first.' : ''}
           </p>
           <PolicyPlaceholder
             kind="operations"
@@ -73,7 +73,7 @@ export function GuildGate({
 }
 
 /** The Guild application queue (/guild). Counts come only from the records given. */
-export function GuildQueue({ apps, roles }: { apps: GuildApplication[]; roles: readonly Role[] }) {
+export function GuildQueue({ apps, roles }: { apps: QueueItem[]; roles: readonly Role[] }) {
   const counts = statusCounts(apps);
   return (
     <div className={styles.page}>
@@ -111,18 +111,32 @@ export function GuildQueue({ apps, roles }: { apps: GuildApplication[]; roles: r
               <li key={a.id} className={styles.card}>
                 <div className={styles.cardHead}>
                   <h3 className={styles.cardTitle}>
-                    <Link href={`/guild/applications/${a.id}`} className={styles.cardLink}>
-                      {a.name}
-                    </Link>
+                    {a.conflict ? (
+                      <>Application V-{a.ref}</>
+                    ) : (
+                      <Link href={`/guild/applications/${a.id}`} className={styles.cardLink}>
+                        {a.name}
+                      </Link>
+                    )}
                   </h3>
                   <StatusChip tone={APPLICATION_STATUSES[a.status].tone as Tone} icon={null}>
                     {APPLICATION_STATUSES[a.status].label}
                   </StatusChip>
                 </div>
-                <p>{a.summary}</p>
-                <p className={styles.muted}>
-                  {a.applicantName} · submitted {fmtDate(a.submittedAt)}
-                </p>
+                {a.conflict ? (
+                  <p className={styles.muted}>
+                    Hidden from you: it is from{' '}
+                    {CONFLICT_NAMES[a.conflict] ?? 'someone you are linked to'}. Another Guild
+                    member reviews it.
+                  </p>
+                ) : (
+                  <>
+                    <p>{a.summary}</p>
+                    <p className={styles.muted}>
+                      V-{a.ref} · submitted {fmtDate(a.submittedAt)}
+                    </p>
+                  </>
+                )}
               </li>
             ))}
           </ul>
@@ -173,6 +187,9 @@ export function GuildApplicationReview({
     ['Support wanted', d.support.map((s) => labelOf(SUPPORT_OPTIONS, s)).join(', ')],
   ];
   const links = d.links.map((l) => l.trim()).filter(Boolean);
+  // A record from the database carries canDecide; the design preview does not, and its panels never send.
+  const live = app.canDecide !== undefined;
+  const decided = app.status === 'accepted' || app.status === 'declined';
   return (
     <div className={styles.page}>
       <header className={styles.head}>
@@ -229,8 +246,29 @@ export function GuildApplicationReview({
           </ol>
         </section>
         <div className={styles.side}>
-          {guildCan(roles, 'decide') ? (
-            <DecisionPanel applicationName={app.name} />
+          {live && app.status === 'submitted' && <StartReview applicationId={app.id} />}
+          {decided ? (
+            <section className={styles.panel} aria-labelledby="decision-title">
+              <h2 id="decision-title" className={styles.panelTitle}>
+                Decision
+              </h2>
+              <p className={styles.muted} role="status">
+                Decided: {APPLICATION_STATUSES[app.status].label}. A recorded decision cannot be
+                changed here.
+              </p>
+            </section>
+          ) : live && app.status === 'changes-requested' ? (
+            <section className={styles.panel} aria-labelledby="decision-title">
+              <h2 id="decision-title" className={styles.panelTitle}>
+                Decision
+              </h2>
+              <p className={styles.muted} role="status">
+                Waiting for the applicant: changes were requested. The application comes back to the
+                queue when they resubmit it.
+              </p>
+            </section>
+          ) : (live ? app.canDecide : guildCan(roles, 'decide')) ? (
+            <DecisionPanel applicationName={app.name} applicationId={live ? app.id : undefined} />
           ) : (
             <section className={styles.panel} aria-labelledby="decision-title">
               <h2 id="decision-title" className={styles.panelTitle}>
@@ -243,7 +281,8 @@ export function GuildApplicationReview({
           )}
           <ConfidentialNotes
             notes={app.confidentialNotes}
-            canWrite={guildCan(roles, 'write-note')}
+            canWrite={!decided && guildCan(roles, 'write-note')}
+            applicationId={live ? app.id : undefined}
           />
           <ReviewerOpsPlaceholder />
         </div>

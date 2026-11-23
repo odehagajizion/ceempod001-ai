@@ -913,7 +913,7 @@ await section('ui-1d apply with a venture', async () => {
   const links = await page.$$eval('section[aria-labelledby="venture-title"] a', (as) => as.map((a) => a.getAttribute('href')));
   check(JSON.stringify(links) === JSON.stringify(['/ventures/apply', '/ventures/applications']), 'Discover links to the venture application and My applications', links.join(', '));
   await open(page, url('/ventures/apply'));
-  check((await h1()) === 'Your venture' && !!(await page.$('[data-backend-notice]')), 'application starts with the venture step and a "cannot be sent yet" notice');
+  check((await h1()) === 'Your venture', 'application starts with the venture step');
   await cont();
   check(await focusMovesTo(page, 'app-errors'), 'missing answers: the error summary appears and receives focus');
   await page.getByLabel('Venture name').fill('Map for all');
@@ -940,21 +940,24 @@ await section('ui-1d apply with a venture', async () => {
   check((await page.textContent('#app-errors'))?.includes('accurate'), 'submitting needs both confirmations');
   await page.getByRole('checkbox', { name: /accurate/ }).check();
   await page.getByRole('checkbox', { name: /I understand the Guild reviews applications/ }).check();
+  check(writes.length === 0, 'nothing is sent before Submit: no non-GET requests while filling in', writes.slice(0, 3).join(', '));
+  // E1: Submit sends the application. This suite's auth stand-in has no database, so sending fails honestly and
+  // the answers stay on screen; sending, Guild review and resubmission run against the real local stack
+  // (tests/ventures-real-supabase.mjs; database rules in supabase/tests/database/150).
   await page.click('button:has-text("Submit application")');
-  check((await h1()) === 'Your application is ready to send' && (await page.textContent('main')).includes('Nothing was sent or saved'), 'submitting ends on an honest "ready, not sent" screen');
-  const statuses = await page.$$eval('#guide-title + ol li', (ls) => ls.length);
-  check(statuses === 5, 'what happens next: all five statuses are explained');
-  await page.click('button:has-text("Edit application")');
-  check((await h1()) === 'Your venture' && (await page.getByLabel('Venture name').inputValue()) === 'Map for all', 'Edit application returns to the start with answers kept');
-  check(writes.length === 0, 'nothing is sent: no non-GET requests while applying', writes.slice(0, 3).join(', '));
+  await page.waitForFunction(() => document.querySelector('#app-errors')?.textContent?.includes('Nothing was lost'), null, { timeout: 15000 });
+  check((await h1()) === 'Review and submit' && (await page.textContent('#app-errors')).includes('Not sent'), 'without a data source, Submit says plainly it was not sent and keeps the answers');
+  check(writes.length === 1, 'Submit sends exactly one request', writes.slice(0, 3).join(', '));
   await page.close();
 });
 
 await section('ui-1d my applications and Guild gate', async () => {
   const page = await newPage(browser, VIEWPORTS.desktop);
   await open(page, url('/ventures/applications'));
-  check((await page.textContent('h1'))?.trim() === 'My applications' && !!(await page.$('[data-backend-notice]')) && !!(await page.$('#guide-title')), 'My applications: honest notice and the status guide');
-  for (const p of ['/guild', '/guild/applications/app-1']) {
+  check((await page.textContent('h1'))?.trim() === 'My applications' && !!(await page.$('[data-backend-notice]')) && !!(await page.$('#guide-title')), 'My applications: honest "could not be loaded" notice and the status guide');
+  const statuses = await page.$$eval('#guide-title + ol li', (ls) => ls.length);
+  check(statuses === 5, 'what happens next: all five statuses are explained');
+  for (const p of ['/guild', '/guild/applications/00000000-0000-4000-8000-000000000001']) {
     await open(page, url(p));
     const text = await page.textContent('main');
     check(text.includes('You need a Guild role to see this') && text.includes('GAP-13') && !(await page.$('main form')), `${p}: signed in without a Guild role: permission state, role-granting marked undecided, no forms`);

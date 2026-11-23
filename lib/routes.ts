@@ -53,9 +53,9 @@ export const ROUTES = {
   guildAssign: { href: '/guild/assign', title: 'Assign reviewers', area: 'guild', status: 'live', purpose: 'Assign completed evidence to a reviewer, with a conflict check (D2). Guild lead only.' },
   guildSafety: { href: '/guild/safety', title: 'Safety reports', area: 'guild', status: 'live', purpose: 'Reported messages: the Guild lead assigns an independent safety reviewer, who reads that one message and closes it with an outcome (Fb). Guild lead and safety reviewers only.' },
   guildPeople: { href: '/guild/people', title: 'Guild people', area: 'guild', status: 'live', purpose: 'Who holds a role; find a person by exact email and grant or revoke a role with a reason (R-22). Guild lead only.' },
-  guild: { href: '/guild', title: 'Guild Command Centre', area: 'guild', status: 'interface', plannedBatch: 'Roles in batch B2; data after C1 and the B1 database; measures in H1–H3 (GAP-07)', purpose: 'Venture application review for Guild roles; measures, people and other operations later, within defined permissions.' },
-  ventureApply: { href: '/ventures/apply', title: 'Apply with a venture', area: 'member', status: 'interface', plannedBatch: 'Sending after batch C1 and the B1 database', purpose: 'Propose a venture for Guild review.' },
-  ventureApplications: { href: '/ventures/applications', title: 'My applications', area: 'member', status: 'interface', plannedBatch: 'Data after batch C1 and the B1 database', purpose: 'Your venture applications, their status and the Guild’s feedback.' },
+  guild: { href: '/guild', title: 'Guild Command Centre', area: 'guild', status: 'live', purpose: 'Venture application review for Guild reviewers and leads (H3); measures stay undecided (GAP-07).' },
+  ventureApply: { href: '/ventures/apply', title: 'Apply with a venture', area: 'member', status: 'live', purpose: 'Propose a venture for Guild review (E1).' },
+  ventureApplications: { href: '/ventures/applications', title: 'My applications', area: 'member', status: 'live', purpose: 'Your venture applications, their status and the Guild’s feedback (E1).' },
 
   // Deferred (kept in the architecture, not in the navigation; handoff §1)
   community: { href: '/community', title: 'Community', area: 'member', status: 'placeholder', plannedBatch: 'Deferred in the approved design (handoff rev 3); not scheduled', purpose: 'Questions, progress updates and resources shared between members. Deferred, not in the navigation.' },
