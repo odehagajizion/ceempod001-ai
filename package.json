@@ -13,6 +13,7 @@
     "legacy": "node legacy/static-landing/server.mjs",
     "test": "npm run test:unit && npm run test:checks && npm run test:app && npm run test:visual",
     "test:unit": "node --test \"tests/unit/*.test.ts\"",
+    "test:csp": "node tests/csp.mjs",
     "test:checks": "node tests/checks.mjs",
     "test:app": "node tests/app.mjs",
     "test:visual": "node tests/visual.mjs",

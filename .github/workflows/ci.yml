@@ -245,10 +245,24 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit firefox
       - run: npm run build
       - run: npm run test:app
       - run: npm run test:checks
+      # K release readiness: the Content-Security-Policy and security headers in all three engines.
+      - name: CSP and security headers (Chromium)
+        if: always()
+        run: npm run test:csp
+      - name: CSP and security headers (WebKit)
+        if: always()
+        run: npm run test:csp
+        env:
+          BROWSER: webkit
+      - name: CSP and security headers (Firefox)
+        if: always()
+        run: npm run test:csp
+        env:
+          BROWSER: firefox
 
   # Negative evidence (B1 handoff rev 8 §6.4: T9 item 2(d) positive control; run-2 mutation check). The
   # control fixtures replace the migrations in this runner's workspace only; they are never migrations.

@@ -8,8 +8,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     return LEGACY_REDIRECTS.map((r) => ({ ...r, permanent: true }));
   },
-  // Basic security headers. A Content-Security-Policy is deferred until auth and third-party
-  // services are known (readiness plan R-17), so it can be written once against the real origins.
+  // Security headers. The Content-Security-Policy is per request (it carries a nonce), so it is set in proxy.ts
+  // (lib/security/csp.ts). These are the same for every response (K release readiness).
   async headers() {
     return [
       {
@@ -18,6 +18,15 @@ const nextConfig: NextConfig = {
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'X-Frame-Options', value: 'DENY' },
+          // No camera, microphone, location or payment APIs are used anywhere in the app.
+          {
+            key: 'Permissions-Policy',
+            value:
+              'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()',
+          },
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+          // Browsers ignore HSTS on plain http (local test servers), so this only takes effect over https.
+          { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
         ],
       },
       {
