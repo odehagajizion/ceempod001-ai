@@ -16,6 +16,9 @@
  * Ceempod compliant with any law: no certification or legal approval is claimed anywhere.
  */
 
+// Explicit .ts extension: the unit tests run this module directly with Node's type stripping.
+import { hasPolicyContent } from './content/index.ts';
+
 export const POLICY_IDS = [
   'terms',
   'privacy',
@@ -92,24 +95,52 @@ const todayIso = (now: Date) => now.toISOString().slice(0, 10);
  * The version in force on `now`: the newest published version whose effective date has arrived. A version
  * published but not yet effective is "upcoming". Drafts are never shown.
  */
-export function currentVersion(p: PolicyDefinition, now = new Date()): PolicyVersion | null {
+/** Whether a version's approved text exists. Overridable only in tests. */
+export type HasText = (contentKey: string) => boolean;
+
+export function currentVersion(
+  p: PolicyDefinition,
+  now = new Date(),
+  hasText: HasText = hasPolicyContent,
+): PolicyVersion | null {
   const today = todayIso(now);
-  return p.versions.find((v) => v.status === 'published' && v.effectiveOn <= today) ?? null;
+  return (
+    visibleVersions(p, hasText).find((v) => v.status === 'published' && v.effectiveOn <= today) ??
+    null
+  );
 }
 
-export function upcomingVersion(p: PolicyDefinition, now = new Date()): PolicyVersion | null {
+export function upcomingVersion(
+  p: PolicyDefinition,
+  now = new Date(),
+  hasText: HasText = hasPolicyContent,
+): PolicyVersion | null {
   const today = todayIso(now);
-  return p.versions.find((v) => v.status === 'published' && v.effectiveOn > today) ?? null;
+  return (
+    visibleVersions(p, hasText).find((v) => v.status === 'published' && v.effectiveOn > today) ??
+    null
+  );
 }
 
-/** Versions people may open: published and superseded ones (never drafts), newest first. */
-export function visibleVersions(p: PolicyDefinition): PolicyVersion[] {
-  return p.versions.filter((v) => v.status !== 'draft');
+/**
+ * Versions people may open: published and superseded ones that HAVE their approved text, newest first. A version
+ * without its text is treated as unpublished everywhere (cards, settings, links, ?version=, search indexing), so a
+ * registry entry can never present missing or placeholder text as a policy in effect. Drafts are never visible.
+ */
+export function visibleVersions(
+  p: PolicyDefinition,
+  hasText: HasText = hasPolicyContent,
+): PolicyVersion[] {
+  return p.versions.filter((v) => v.status !== 'draft' && hasText(v.contentKey));
 }
 
-export function findVersion(p: PolicyDefinition, version: unknown): PolicyVersion | null {
+export function findVersion(
+  p: PolicyDefinition,
+  version: unknown,
+  hasText: HasText = hasPolicyContent,
+): PolicyVersion | null {
   if (typeof version !== 'string') return null;
-  return visibleVersions(p).find((v) => v.version === version) ?? null;
+  return visibleVersions(p, hasText).find((v) => v.version === version) ?? null;
 }
 
 /** Problems with the registry, given which content keys have text. Used by the unit tests; empty means valid. */

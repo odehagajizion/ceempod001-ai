@@ -89,18 +89,42 @@ const fixture: PolicyDefinition = {
   ],
 };
 
+// The fixture's text "exists" through this stub; the real content map is empty.
+const withText = () => true;
+
+test('fail closed: a version registered as published but without approved text is shown nowhere', () => {
+  const none = () => false;
+  assert.equal(currentVersion(fixture, new Date('2027-03-01T00:00:00Z'), none), null);
+  assert.equal(upcomingVersion(fixture, new Date('2026-11-24T00:00:00Z'), none), null);
+  assert.deepEqual(visibleVersions(fixture, none), []);
+  assert.equal(findVersion(fixture, '1.0', none), null);
+  // The real registry with the real (empty) content map: nothing is current, upcoming or openable, at any date.
+  for (const p of POLICY_LIST) {
+    assert.equal(currentVersion(p, new Date('2030-01-01T00:00:00Z')), null, p.id);
+    assert.equal(upcomingVersion(p, new Date('2000-01-01T00:00:00Z')), null, p.id);
+    assert.deepEqual(visibleVersions(p), [], p.id);
+  }
+});
+
 test('current and upcoming versions follow the effective date; drafts are never visible', () => {
-  assert.equal(currentVersion(fixture, new Date('2027-01-15T12:00:00Z'))?.version, '1.0');
-  assert.equal(upcomingVersion(fixture, new Date('2027-01-15T12:00:00Z'))?.version, '1.1');
-  assert.equal(currentVersion(fixture, new Date('2027-02-01T00:00:00Z'))?.version, '1.1');
-  assert.equal(currentVersion(fixture, new Date('2026-11-24T00:00:00Z')), null);
+  assert.equal(currentVersion(fixture, new Date('2027-01-15T12:00:00Z'), withText)?.version, '1.0');
+  assert.equal(
+    upcomingVersion(fixture, new Date('2027-01-15T12:00:00Z'), withText)?.version,
+    '1.1',
+  );
+  assert.equal(currentVersion(fixture, new Date('2027-02-01T00:00:00Z'), withText)?.version, '1.1');
+  assert.equal(currentVersion(fixture, new Date('2026-11-24T00:00:00Z'), withText), null);
   assert.deepEqual(
-    visibleVersions(fixture).map((v) => v.version),
+    visibleVersions(fixture, withText).map((v) => v.version),
     ['1.1', '1.0'],
   );
-  assert.equal(findVersion(fixture, '1.2'), null, 'a draft cannot be opened by ?version=');
-  assert.equal(findVersion(fixture, '1.0')?.version, '1.0');
-  assert.equal(findVersion(fixture, 'x'), null);
+  assert.equal(
+    findVersion(fixture, '1.2', withText),
+    null,
+    'a draft cannot be opened by ?version=',
+  );
+  assert.equal(findVersion(fixture, '1.0', withText)?.version, '1.0');
+  assert.equal(findVersion(fixture, 'x', withText), null);
   assert.equal(policyHref(fixture, '1.0'), '/legal/terms?version=1.0');
 });
 
