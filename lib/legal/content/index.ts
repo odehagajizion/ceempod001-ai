@@ -1,13 +1,25 @@
 /**
- * The approved text of each published policy version, keyed by `contentKey` (lib/legal/policies.ts).
+ * The text of each policy version, keyed by `contentKey` (lib/legal/policies.ts).
  *
  * Each entry is the founder-approved wording, unchanged, in the plain format of lib/legal/markdown.ts (headings,
- * paragraphs, lists, bold). Add one file per version (for example `terms-1.0.ts` exporting the text) and register
- * it here; never edit a published version's text in place: publish a new version instead.
+ * paragraphs, lists, tables, bold). One file per version (for example `terms-1.0.ts`), registered here; never edit a
+ * version's text in place: a change is a new version.
  *
- * EMPTY on 23 November 2026: the approved texts have not been supplied yet (see docs/phase2/L1_POLICY_PUBLISHING.md).
+ * Having text here does NOT publish anything. A version is shown only when policies.ts marks it published (with its
+ * dates and change summary) AND its text is here. On 24 November 2026 three working drafts are here and registered as
+ * drafts, so none of them is shown anywhere. The Privacy Policy and the Community and Safety Policy have not been
+ * supplied (see docs/phase2/L1_POLICY_PUBLISHING.md).
  */
-export const POLICY_CONTENT: Readonly<Record<string, string>> = {};
+// Explicit .ts extensions: the unit tests run these modules directly with Node's type stripping.
+import { AGE_ELIGIBILITY_1_0 } from './age_eligibility-1.0.ts';
+import { DATA_RETENTION_1_0 } from './data_retention-1.0.ts';
+import { TERMS_1_0 } from './terms-1.0.ts';
+
+export const POLICY_CONTENT: Readonly<Record<string, string>> = {
+  'terms-1.0': TERMS_1_0,
+  'age_eligibility-1.0': AGE_ELIGIBILITY_1_0,
+  'data_retention-1.0': DATA_RETENTION_1_0,
+};
 
 export const hasPolicyContent = (key: string) =>
   Object.prototype.hasOwnProperty.call(POLICY_CONTENT, key) &&

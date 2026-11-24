@@ -1117,6 +1117,16 @@ await section('l1 policy pages', async () => {
       `${p}: public, titled, honestly "not yet published", not indexed, no form`);
     check(['Version', 'Effective'].every((w) => !html.includes(`<dt>${w}</dt>`)), `${p}: no version or date is shown for text that is not published`);
   }
+  // The registered working drafts (Terms, Age, Retention 1.0) must not leak: none of their wording appears anywhere.
+  const DRAFT_PHRASES = ['Ceempod is restricted to individuals aged 18 or older at launch', 'Ceempod is an 18+ platform at launch', 'PROPOSED RETENTION APPROACH', 'Founder-approved working draft'];
+  const leaks = [];
+  for (const p of ['/legal', ...POLICIES.map((x) => x[0]), '/legal/terms?version=1.0', '/legal/age-eligibility?version=1.0', '/legal/data-retention?version=1.0', '/sign-up']) {
+    const html = await (await fetch(url(p))).text();
+    for (const phrase of DRAFT_PHRASES) if (html.includes(phrase)) leaks.push(`${p}: ${phrase}`);
+  }
+  check(leaks.length === 0, 'no working-draft text is shown on any public page or by ?version= (drafts are registered, not published)', leaks.join(' | '));
+  for (const slug of ['age-eligibility', 'data-retention'])
+    check((await fetch(url(`/legal/${slug}?version=1.0`))).status === 404, `/legal/${slug}?version=1.0: the registered draft is 404`);
   await open(page, url('/legal/terms'));
   const related = await page.$$eval('#related-title + ul a', (as) => as.map((a) => a.getAttribute('href')));
   check(related.length === 5 && related.includes('/legal') && !related.includes('/legal/terms'), 'a policy page links to the other four and to all policies', related.join(', '));

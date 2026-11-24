@@ -26,7 +26,8 @@ const DATE = new Intl.DateTimeFormat('en-GB', {
   year: 'numeric',
   timeZone: 'UTC',
 });
-export const fmtPolicyDate = (iso: string) => {
+export const fmtPolicyDate = (iso: string | null) => {
+  if (!iso) return 'Not set';
   const d = new Date(`${iso}T00:00:00Z`);
   return Number.isNaN(d.getTime()) ? iso : DATE.format(d);
 };
@@ -55,15 +56,51 @@ export function PolicyDocument({ source }: { source: string }) {
           );
         }
         if (b.kind === 'list') {
-          const L = b.ordered ? 'ol' : 'ul';
+          const items = b.items.map((item, j) => (
+            <li key={j}>
+              <Runs runs={item} />
+            </li>
+          ));
+          return b.ordered ? (
+            <ol key={i} start={b.start === 1 ? undefined : b.start}>
+              {items}
+            </ol>
+          ) : (
+            <ul key={i}>{items}</ul>
+          );
+        }
+        if (b.kind === 'table') {
           return (
-            <L key={i}>
-              {b.items.map((item, j) => (
-                <li key={j}>
-                  <Runs runs={item} />
-                </li>
-              ))}
-            </L>
+            <div key={i} className={styles.tableWrap}>
+              <table>
+                <thead>
+                  <tr>
+                    {b.header.map((cell, j) => (
+                      <th key={j} scope="col">
+                        <Runs runs={cell} />
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {b.rows.map((row, j) => (
+                    <tr key={j}>
+                      {row.map((cell, k) =>
+                        k === 0 ? (
+                          <th key={k} scope="row">
+                            <Runs runs={cell} />
+                          </th>
+                        ) : (
+                          <td key={k}>
+                            <Runs runs={cell} />
+                          </td>
+                        ),
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           );
         }
         return (
@@ -253,8 +290,8 @@ export function PolicyPage({
           <p className={styles.notice} role="status" data-policy-status="unpublished">
             <AppIcon name="info" size={18} />
             <span>
-              Not yet published. The approved text of this policy has not been added to Ceempod yet.
-              Until it is published here, this page does not describe how Ceempod works.
+              Not yet published. This policy has not been published on Ceempod yet. Until it is
+              published here, this page does not describe how Ceempod works.
             </span>
           </p>
         )}

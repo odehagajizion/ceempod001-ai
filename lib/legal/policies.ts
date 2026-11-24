@@ -7,10 +7,15 @@
  * summarised or reworded in code. Each version records its identifier, status, publication date, effective date,
  * a summary of material changes and whether members must act.
  *
- * STATUS (23 November 2026): the approved text of the five policies has not been supplied to engineering yet, so no
- * version is published. Pages say so plainly and describe nothing as live. Adding a version is a reviewed change:
- * its text goes in lib/legal/content/, and tests/unit/legal.test.ts refuses a published version that lacks its text,
- * its version label, either date or its change summary. Older versions are kept (status 'superseded'), never edited.
+ * STATUS (24 November 2026): NOTHING IS PUBLISHED. Three founder-approved working drafts are registered as drafts
+ * (Terms of Service 1.0, Age and Eligibility Policy 1.0, Data Retention and Erasure Policy 1.0), with no publication
+ * or effective date: legal review and implementation verification are pending. Drafts are never shown, linked,
+ * indexed or reachable by ?version=. The Privacy Policy and the Community and Safety Policy have not been supplied,
+ * so they have no version at all. Pages say "Not yet published" and describe nothing as live.
+ *
+ * Publishing a version is a reviewed change: set its status to 'published' and give it both dates and a change
+ * summary, all approved. tests/unit/legal.test.ts refuses a published version that lacks its text, version label,
+ * either date or change summary. Older versions are kept (status 'superseded'), never edited.
  *
  * This registry publishes documents. It does not record anyone's acceptance (that is L2), and it does not make
  * Ceempod compliant with any law: no certification or legal approval is claimed anywhere.
@@ -34,10 +39,14 @@ export interface PolicyVersion {
   /** The version label shown to people, for example "1.0". */
   version: string;
   status: VersionStatus;
-  /** ISO date (YYYY-MM-DD) the version was published on Ceempod. */
-  publishedOn: string;
-  /** ISO date (YYYY-MM-DD) the version takes effect. */
-  effectiveOn: string;
+  /** ISO date (YYYY-MM-DD) the version was published on Ceempod. Null until approved; required to publish. */
+  publishedOn: string | null;
+  /** ISO date (YYYY-MM-DD) the version takes effect. Null until approved; required to publish. */
+  effectiveOn: string | null;
+  /** The approval status, word for word as the document states it ("Status: …"). */
+  approval: string;
+  /** ISO date the text was last reviewed, as the document states. */
+  lastReviewed: string | null;
   /** Plain-language summary of what changed from the previous version ("First version." for the first). */
   materialChanges: string;
   /** Whether members must act (for example accept again) when this version takes effect. Recording that is L2. */
@@ -45,6 +54,24 @@ export interface PolicyVersion {
   /** Key of the approved text in lib/legal/content (the text itself is never stored in this file). */
   contentKey: string;
 }
+
+/** A founder-approved working draft: registered, never shown. No dates are set until they are approved. */
+const draft = (
+  version: string,
+  contentKey: string,
+  approval: string,
+  lastReviewed: string | null,
+): PolicyVersion => ({
+  version,
+  status: 'draft',
+  publishedOn: null,
+  effectiveOn: null,
+  materialChanges: '',
+  memberActionRequired: false,
+  approval,
+  lastReviewed,
+  contentKey,
+});
 
 export interface PolicyDefinition {
   id: PolicyId;
@@ -57,19 +84,45 @@ export interface PolicyDefinition {
 }
 
 export const POLICIES: Readonly<Record<PolicyId, PolicyDefinition>> = {
-  terms: { id: 'terms', slug: 'terms', title: 'Terms of Service', versions: [] },
+  terms: {
+    id: 'terms',
+    slug: 'terms',
+    title: 'Terms of Service',
+    versions: [
+      draft(
+        '1.0',
+        'terms-1.0',
+        'Founder-approved working draft — legal review and implementation verification pending',
+        '2026-11-24',
+      ),
+    ],
+  },
   privacy: { id: 'privacy', slug: 'privacy', title: 'Privacy Policy', versions: [] },
   age_eligibility: {
     id: 'age_eligibility',
     slug: 'age-eligibility',
     title: 'Age and Eligibility Policy',
-    versions: [],
+    versions: [
+      draft(
+        '1.0',
+        'age_eligibility-1.0',
+        'Founder-approved working draft — legal review and implementation verification pending',
+        '2026-11-24',
+      ),
+    ],
   },
   data_retention: {
     id: 'data_retention',
     slug: 'data-retention',
     title: 'Data Retention and Erasure Policy',
-    versions: [],
+    versions: [
+      draft(
+        '1.0',
+        'data_retention-1.0',
+        'Founder-approved working draft — legal and operational verification pending',
+        '2026-11-24',
+      ),
+    ],
   },
   community_safety: {
     id: 'community_safety',
@@ -105,8 +158,9 @@ export function currentVersion(
 ): PolicyVersion | null {
   const today = todayIso(now);
   return (
-    visibleVersions(p, hasText).find((v) => v.status === 'published' && v.effectiveOn <= today) ??
-    null
+    visibleVersions(p, hasText).find(
+      (v) => v.status === 'published' && v.effectiveOn !== null && v.effectiveOn <= today,
+    ) ?? null
   );
 }
 
@@ -117,8 +171,9 @@ export function upcomingVersion(
 ): PolicyVersion | null {
   const today = todayIso(now);
   return (
-    visibleVersions(p, hasText).find((v) => v.status === 'published' && v.effectiveOn > today) ??
-    null
+    visibleVersions(p, hasText).find(
+      (v) => v.status === 'published' && v.effectiveOn !== null && v.effectiveOn > today,
+    ) ?? null
   );
 }
 
@@ -131,7 +186,13 @@ export function visibleVersions(
   p: PolicyDefinition,
   hasText: HasText = hasPolicyContent,
 ): PolicyVersion[] {
-  return p.versions.filter((v) => v.status !== 'draft' && hasText(v.contentKey));
+  return p.versions.filter(
+    (v) =>
+      v.status !== 'draft' &&
+      v.publishedOn !== null &&
+      v.effectiveOn !== null &&
+      hasText(v.contentKey),
+  );
 }
 
 export function findVersion(
@@ -160,9 +221,18 @@ export function registryProblems(hasContent: (key: string) => boolean): string[]
         problems.push(`${where}: version label must look like 1.0`);
       if (labels.has(v.version)) problems.push(`${where}: duplicate version`);
       labels.add(v.version);
-      if (!ISO_DATE.test(v.publishedOn) || !ISO_DATE.test(v.effectiveOn))
+      const dates = [v.publishedOn, v.effectiveOn, v.lastReviewed];
+      if (dates.some((d) => d !== null && !ISO_DATE.test(d)))
         problems.push(`${where}: dates must be YYYY-MM-DD`);
-      if (v.effectiveOn < v.publishedOn) problems.push(`${where}: effective before published`);
+      if (v.status !== 'draft' && (v.publishedOn === null || v.effectiveOn === null))
+        problems.push(`${where}: a published version needs its publication and effective dates`);
+      if (v.status === 'draft' && (v.publishedOn !== null || v.effectiveOn !== null))
+        problems.push(
+          `${where}: a draft has no publication or effective date until they are approved`,
+        );
+      if (v.publishedOn && v.effectiveOn && v.effectiveOn < v.publishedOn)
+        problems.push(`${where}: effective before published`);
+      if (!v.approval.trim()) problems.push(`${where}: no approval status`);
       if (v.status !== 'draft' && !v.materialChanges.trim())
         problems.push(`${where}: no summary of changes`);
       if (v.status !== 'draft' && !hasContent(v.contentKey))
