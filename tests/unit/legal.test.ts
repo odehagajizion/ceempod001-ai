@@ -47,46 +47,67 @@ test('nothing is published without approved text', () => {
       assert.ok(hasPolicyContent(v.contentKey), `${p.id} ${v.version} has no text`);
 });
 
-// 24 November 2026: three founder-approved working drafts are registered; nothing is published. Changing any of this
-// (publishing, dates, a new version) must be a deliberate, reviewed change that updates these expectations.
+// 24 November 2026: all five policies are registered as founder drafts; nothing is published. Changing any of this (publishing,
+// dates, a new version) must be a deliberate, reviewed change that updates these expectations.
+// [policy, content key, version, number of sections, last reviewed]
 const DRAFTS = [
-  ['terms', 'terms-1.0', 22],
-  ['age_eligibility', 'age_eligibility-1.0', 12],
-  ['data_retention', 'data_retention-1.0', 17],
+  ['terms', 'terms-1.0', '1.0', 22, '2026-11-24'],
+  ['privacy', 'privacy-1.0', '1.0', 27, null],
+  ['age_eligibility', 'age_eligibility-1.0', '1.0', 12, '2026-11-24'],
+  ['data_retention', 'data_retention-1.0', '1.0', 17, '2026-11-24'],
+  ['community_safety', 'community_safety-0.1', '0.1', 20, null],
 ] as const;
 
-test('the three supplied drafts are registered as drafts: no dates, no publication, never visible', () => {
-  for (const [id, key] of DRAFTS) {
+test('the five supplied drafts are registered as drafts: no dates, no publication, never visible', () => {
+  for (const [id, key, version, , reviewed] of DRAFTS) {
     const p = POLICIES[id];
     assert.equal(p.versions.length, 1, id);
     const v = p.versions[0]!;
-    assert.equal(v.version, '1.0', id);
+    assert.equal(v.version, version, id);
     assert.equal(v.status, 'draft', `${id} must stay a draft until publication is approved`);
     assert.equal(v.publishedOn, null, `${id}: no publication date has been approved`);
     assert.equal(v.effectiveOn, null, `${id}: no effective date has been approved`);
     assert.equal(v.contentKey, key);
-    assert.equal(v.lastReviewed, '2026-11-24');
+    assert.equal(v.lastReviewed, reviewed, id);
     assert.ok(hasPolicyContent(key), `${id}: its text is present`);
     // The approval status is the document's own "Status:" line, word for word.
     const text = POLICY_CONTENT[key]!;
     assert.ok(text.includes(`\nStatus: ${v.approval}\n`), `${id}: approval matches the text`);
-    assert.ok(text.includes('\nLast reviewed: 24 November 2026\n'), id);
-    assert.ok(text.includes('Effective date: To be confirmed before publication'), id);
+    if (reviewed) assert.ok(text.includes('\nLast reviewed: 24 November 2026\n'), id);
+    assert.match(
+      text,
+      /Effective date: To be (confirmed before publication|determined upon approval and publication)/,
+      id,
+    );
+    // The internal publication checklists supplied with Privacy and Community and Safety are never public text.
+    assert.doesNotMatch(
+      text,
+      /implementation and publication checklist/i,
+      `${id}: no internal checklist`,
+    );
   }
-  for (const id of ['privacy', 'community_safety'] as const)
-    assert.deepEqual(POLICIES[id].versions, [], `${id}: not supplied, so no version exists`);
+  assert.deepEqual(
+    DRAFTS.map(([id]) => id).sort(),
+    [...POLICY_IDS].sort(),
+    'every policy has its supplied draft',
+  );
   for (const p of POLICY_LIST) {
     for (const when of ['2000-01-01', '2026-11-24', '2099-01-01']) {
       assert.equal(currentVersion(p, new Date(`${when}T00:00:00Z`)), null, `${p.id} ${when}`);
       assert.equal(upcomingVersion(p, new Date(`${when}T00:00:00Z`)), null, `${p.id} ${when}`);
     }
     assert.deepEqual(visibleVersions(p), [], p.id);
-    assert.equal(findVersion(p, '1.0'), null, `${p.id}: a draft cannot be opened by ?version=1.0`);
+    for (const label of ['0.1', '1.0'])
+      assert.equal(
+        findVersion(p, label),
+        null,
+        `${p.id}: a draft cannot be opened by ?version=${label}`,
+      );
   }
 });
 
 test('the draft texts are intact: unchanged since checked against the PDF, complete and well formed', () => {
-  for (const [id, key, sections] of DRAFTS) {
+  for (const [id, key, , sections] of DRAFTS) {
     const file = readFileSync(
       new URL(`../../lib/legal/content/${key}.ts`, import.meta.url),
       'utf8',
@@ -100,7 +121,7 @@ test('the draft texts are intact: unchanged since checked against the PDF, compl
     );
     const blocks = parsePolicy(POLICY_CONTENT[key]!);
     const numbers = blocks.flatMap((b) =>
-      b.kind === 'heading' ? [Number(/^(\d+)\. /.exec(b.text)?.[1])] : [],
+      b.kind === 'heading' && b.level === 3 ? [Number(/^(\d+)\. /.exec(b.text)?.[1])] : [],
     );
     assert.deepEqual(
       numbers,

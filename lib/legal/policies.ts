@@ -7,11 +7,10 @@
  * summarised or reworded in code. Each version records its identifier, status, publication date, effective date,
  * a summary of material changes and whether members must act.
  *
- * STATUS (24 November 2026): NOTHING IS PUBLISHED. Three founder-approved working drafts are registered as drafts
- * (Terms of Service 1.0, Age and Eligibility Policy 1.0, Data Retention and Erasure Policy 1.0), with no publication
- * or effective date: legal review and implementation verification are pending. Drafts are never shown, linked,
- * indexed or reachable by ?version=. The Privacy Policy and the Community and Safety Policy have not been supplied,
- * so they have no version at all. Pages say "Not yet published" and describe nothing as live.
+ * STATUS (24 November 2026): NOTHING IS PUBLISHED. All five policies are registered as founder drafts (Terms of
+ * Service 1.0, Privacy Policy 1.0, Age and Eligibility Policy 1.0, Data Retention and Erasure Policy 1.0, Community
+ * and Safety Policy 0.1), with no publication or effective date: legal review and implementation verification are
+ * pending. Drafts are never shown, linked, indexed or reachable by ?version=. Pages say "Not yet published" and describe nothing as live.
  *
  * Publishing a version is a reviewed change: set its status to 'published' and give it both dates and a change
  * summary, all approved. tests/unit/legal.test.ts refuses a published version that lacks its text, version label,
@@ -97,7 +96,20 @@ export const POLICIES: Readonly<Record<PolicyId, PolicyDefinition>> = {
       ),
     ],
   },
-  privacy: { id: 'privacy', slug: 'privacy', title: 'Privacy Policy', versions: [] },
+  privacy: {
+    id: 'privacy',
+    slug: 'privacy',
+    title: 'Privacy Policy',
+    versions: [
+      // The document states "Version: 1.0", "Prepared" and "Draft date", not a review date.
+      draft(
+        '1.0',
+        'privacy-1.0',
+        'Founder review — pending legal review and implementation verification',
+        null,
+      ),
+    ],
+  },
   age_eligibility: {
     id: 'age_eligibility',
     slug: 'age-eligibility',
@@ -128,7 +140,15 @@ export const POLICIES: Readonly<Record<PolicyId, PolicyDefinition>> = {
     id: 'community_safety',
     slug: 'community-safety',
     title: 'Community and Safety Policy',
-    versions: [],
+    versions: [
+      // The document states "Prepared" and "Draft date", not a review date.
+      draft(
+        '0.1',
+        'community_safety-0.1',
+        'Founder-review draft — pending legal review and implementation verification',
+        null,
+      ),
+    ],
   },
 };
 

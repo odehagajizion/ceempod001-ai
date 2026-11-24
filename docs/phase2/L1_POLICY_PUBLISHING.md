@@ -53,15 +53,32 @@
 
 ## Content completion (24 November 2026)
 
-**Source:** `Ceempod_Policy_Pack_Drafts_v1.pdf` ("Ceempod Policy Pack", founder-approved working drafts, last reviewed 24 November 2026, 19 pages). The pack says itself that the Privacy Policy and the Community and Safety Policy are not part of it.
+**Sources:**
+- `Ceempod_Policy_Pack_Drafts_v1.pdf` ("Ceempod Policy Pack", founder-approved working drafts, last reviewed 24 November 2026, 19 pages): Terms, Age and Retention. The pack says itself that the Privacy Policy and the Community and Safety Policy are not part of it.
+- The Community and Safety Policy 0.1 (sections 1 to 20 in one document, prepared 24 November 2026), pasted by the founder in chat on 24 November 2026.
+- The Privacy Policy (sections 1 to 27, prepared 24 November 2026), pasted by the founder in chat on 24 November 2026. **The document states "Version: 1.0"**, although the L1 handoff called it "Draft 0.1". It is registered as 1.0, the document's own label; the founder should confirm.
 
 | Policy | Version | Registered as | Approval (the document's own "Status:" line) | Dates | Shown? |
 |---|---|---|---|---|---|
 | Terms of Service | 1.0 | draft | Founder-approved working draft — legal review and implementation verification pending | none (not approved) | No |
 | Age and Eligibility Policy | 1.0 | draft | same | none | No |
 | Data Retention and Erasure Policy | 1.0 | draft | Founder-approved working draft — legal and operational verification pending | none | No |
-| Privacy Policy | — | no version | not supplied | — | No |
-| Community and Safety Policy | — | no version | not supplied | — | No |
+| Community and Safety Policy | 0.1 | draft | Founder-review draft — pending legal review and implementation verification | none ("Effective date: To be determined upon approval and publication") | No |
+| Privacy Policy | 1.0 | draft | Founder review — pending legal review and implementation verification | none ("Intended Effective Date: Upon approval and publication") | No |
+
+**Privacy 1.0, how it was added:**
+- The text was taken directly from the founder's chat message as stored, not retyped.
+- Only the layout was converted: the 27 sections marked `##`; the 56 numbered subsections (4.1 to 21.3) and the "Contact Information" sub-heading marked `###`; the 345 bullets marked `- `; and each other line kept as its own paragraph. The title line ("CEEMPOD PRIVACY POLICY") is the page heading.
+- **Word check:** all 3,730 words of the policy, in order, match the pasted text. Together with the title and the internal checklist, they account for every word of the message.
+- **Left out of the policy text:** the closing "INTERNAL IMPLEMENTATION AND PUBLICATION CHECKLIST", which says it "must not appear on the public Privacy Policy page". It is recorded below as engineering's pre-publication checklist.
+- `lastReviewed` is empty: the document states "Prepared" and "Draft date", not a review date.
+
+**Community and Safety 0.1, how it was added:**
+- The text was taken directly from the founder's chat message as stored, not retyped.
+- Only the layout was converted: the 20 sections marked `##`; the 33 numbered subsections (3.1 to 12.8) and the "Contact" and "Effective Date" sub-headings marked `###`; the 153 bullets marked `- `; and each other line kept as its own paragraph. The title line ("CEEMPOD COMMUNITY AND SAFETY POLICY") is the page heading.
+- **Word check:** all 2,569 words of the policy, in order, match the pasted text. Together with the title and the checklist below, they account for every word of the message.
+- **Left out of the policy text:** the closing "Internal Implementation and Publication Checklist (Not Part of Public Policy)". It is kept below, word for word, as engineering's pre-publication checklist.
+- `lastReviewed` is empty: the document states "Prepared" and "Draft date", not a review date.
 
 **How the text was taken from the PDF, without changing a word:**
 - Extracted with `pdftotext` (layout mode for the text; table mode for the retention schedule, because layout mode interleaves its "Technical diagnostics" and "Backups" rows).
@@ -99,32 +116,109 @@ The Data Retention policy says its targets "must not be treated as proof that th
 
 **So the schedule cannot be published as written:** none of its periods is enforced today. Before publication, each row needs either the L3 and L5 work or a corrected target.
 
-## Community and safety: what the Terms promise vs what exists
+## Community and safety: what the policies describe vs what exists
 
-The Community and Safety Policy was not supplied, so this checks only what the Terms and the Age policy say about safety.
+Checked against the Community and Safety Policy 0.1 (CS), the Terms and the Age policy.
 
-| Promise (where) | Exists today |
+| What the policy describes (where) | Exists today |
 |---|---|
-| Report a concern (Terms §12; Age §8: "official reporting or contact channel") | Members can report **a message** (Fb): 3 categories, an independent Guild safety reviewer, and outcomes "no action", "guidance" or "referred". There is **no way to report a profile, a Pod, other content or an age concern**, and **no contact channel**. Reports wait until a safety reviewer exists (R-22). |
-| Warnings, content removal, feature restrictions, Pod removal, suspension, termination (Terms §12, §15; Age §6, §7) | **None built.** Report outcomes are labels; messages cannot be removed; there is no suspension, restriction or termination mechanism. A Pod founder can close their own Pod; there is no moderator removal. |
-| Appeal of significant enforcement decisions (Terms §12) | Only appeals of a "Not yet" learning review (D4). **There is no appeal of a safety outcome.** |
+| Report conduct of many kinds: harassment, threats, discrimination, exploitation, fraud, privacy, intellectual property, Pod conflicts, security, harmful content (CS §9; Terms §12; Age §8) | Members can report **one message** (Fb), in 3 categories ("safety", "harassment", "conduct"), with an optional note of up to 500 characters. There is **no way to report a profile, a Pod, a project, other content or an age concern**, and no way to attach evidence. **No reporting contact or channel exists** (CS §9 and §20 say it must be verified before launch). Reports wait until a safety reviewer exists (R-22). |
+| Handling: record, assess urgency, interim protective measures, a chance for the people involved to respond, a decision, outcomes communicated (CS §10, §11) | A report is recorded and assigned by a Guild lead to an independent safety reviewer, who reads exactly the reported message and closes it with an outcome; the reporter, then the reported member, are told. There are **no urgency levels, no interim measures, and no way for the reported member to respond.** |
+| Guidance, warning, content removal or restriction, feature restrictions, Pod removal, suspension, termination (CS §12.1–12.7; Terms §12, §15; Age §6, §7) | Only "guidance", as a report outcome label. **Nothing else is built:** messages can never be removed; there is no warning record, restriction, suspension or termination mechanism; a Pod founder can close their own Pod, but there is no moderator removal. |
+| Appeal of significant enforcement decisions, reviewed by someone else (CS §13; Terms §12) | Only appeals of a "Not yet" learning review (D4). **There is no appeal of a safety outcome.** CS §13 itself says appeals must not be presented as guaranteed until built and verified. |
+| Guild conflicts of interest; no unnecessary access to personal data (CS §16) | Partly built. A safety reviewer cannot be in the conversation or have a declared link with either person (M-10), and reads only the reported message. Every step is audited by role. |
+| Retaliation and malicious reports (CS §14, §15) | No product support (for example, linking a later report to an earlier one). This is procedural for now. |
+| Report records kept per the retention policy (CS §18) | Reports are kept indefinitely. **The retention schedule has no row for report and enforcement records**, which the policy's own checklist requires. |
 | Block another member | Built (direct messages). |
 | Age declaration at sign-up (Age §4) | Not built (L2). Sign-up states the 18+ rule and says the declaration is not built yet. |
 | Account closure request (Terms §15) | Not built (L3). |
+
+### Community and Safety pre-publication checklist (supplied with the policy, not part of it)
+Kept here word for word, as supplied:
+
+> Before publishing this policy, verify:
+> - Reporting mechanism exists and is functional.
+> - Reports can be received and recorded securely.
+> - Responsible Guild personnel are designated.
+> - Investigation process is documented.
+> - Enforcement actions supported by existing product functionality.
+> - Account restriction and suspension mechanisms work.
+> - Pod removal functionality works where applicable.
+> - Content removal or restriction mechanisms work.
+> - Appeals process exists or public wording accurately reflects limitations.
+> - Conflict-of-interest handling is defined.
+> - Retaliation protections are included in moderation procedures.
+> - Guild access controls are verified.
+> - Report confidentiality and access controls are verified.
+> - Safety escalation procedures are documented.
+> - Legal and privacy review completed.
+> - Terms of Service are consistent.
+> - Privacy Policy is consistent.
+> - Data Retention and Erasure Policy covers report and enforcement records.
+> - Policy routes, version metadata, and publication status are correct.
+> - Community reporting contacts are tested.
+>
+> Do not publish this draft as a final policy until operational and legal verification is completed.
+
+**Status today:**
+- **Verified:** "Policy routes, version metadata, and publication status are correct", in local tests only.
+- **Partly met:**
+  - "Reports can be received and recorded securely": for messages only.
+  - "Conflict-of-interest handling is defined".
+  - "Guild access controls are verified": in code; the database tests have not run.
+- **Not met:** every other item, including the reporting contacts, the enforcement mechanisms, appeals, the retention row, consistency with the Privacy Policy (not yet reviewed against it), and legal review.
+
+## Privacy Policy: what it describes vs what exists
+
+The Privacy Policy's own internal checklist (sections A to I, supplied with it) is the pre-publication list. It stays in the founder's source document and is not copied here, because it says it is internal. Its items are tracked as L3, L5 and the founder's verification. What the code shows today, against the policy's statements:
+
+| What the policy describes (where) | What exists today |
+|---|---|
+| Age eligibility declaration at registration (§4.1, §20.1) | Not built (L2). |
+| Account closure and deletion "through available account functionality or Ceempod's designated privacy contact" (§16) | Neither exists (L3; GAP-10). The deletion cascades found above conflict with §16.1 (shared projects). |
+| Privacy requests: access, rectification, erasure, restriction, objection, portability, consent withdrawal (§17, §18) | No request intake or tracking (L3). Members can edit their profile and its visibility; there is no export. |
+| Retention per the Retention policy; avoid indefinite retention (§15) | See the retention table above: nothing is time-limited today; the audit trail and messages are kept indefinitely. |
+| Breach procedure with 72-hour NDPC escalation (§14) | No documented procedure in the repository. |
+| Cookies: necessary only; analytics only after assessment and consent (§21) | The app sets only Supabase Auth session cookies. There is no analytics, tracking or advertising code; this was checked by search, and the CSP blocks third-party scripts. A formal cookie inventory has not been written. |
+| Authorised-personnel access limited and logged (§11.3, §22) | Guild roles need MFA (aal2); a safety reviewer sees only the reported message; venture reviewers' openings are logged (`venture.opened`); members can see their own access log. The database tests for #20 and #21 have not run. |
+| Profile visibility follows settings and defaults (§10.1) | Built (C3: per-field visibility). |
+| Discovery, matching, recommendations (§19) | Discovery lists exist; there is no automated decision-making with significant effects. |
+| International transfers (§12) | Supabase and Vercel host outside Nigeria. The regions and transfer safeguards must be verified (no hosted access here). |
 
 ## For counsel (flags, not advice)
 - **Terms §16–18** (disclaimers, limitation of liability, indemnity): their enforceability against consumers in Nigeria (for example under the FCCPA 2018).
 - **Terms §20:** it names Nigerian law but no court or forum.
 - **Terms §1:** acceptance "by using the platform". Recording acceptance at sign-up is L2.
-- **Privacy:** the Terms, Age and Retention policies all rely on a Privacy Policy that has not been supplied. Still unresolved: controller details, the privacy contact, NDPC registration or classification, a DPO, and transfers abroad (Supabase and Vercel host outside Nigeria). They must be checked against the NDPA 2023 and the GAID 2025. **Nothing here claims compliance, registration, a DPO or legal review.**
+- **Privacy:**
+  - **§14** states that NDPC notification "is required within 72 hours" of a qualifying breach. This is a statement of law in a public policy, so counsel should confirm it.
+  - **§3** says "intended data controller" and leaves the DPO "to be confirmed".
+  - **§7** sets out lawful bases, which must be documented per activity.
+  - **§12** covers international transfers.
+  - **§24** gives the regulator's web address (https://ndpc.gov.ng/), which the policy itself says should be verified.
+  - Still unresolved: controller details, the privacy contact, NDPC registration or classification, a DPO, and transfer safeguards. All of these must be checked against the NDPA 2023 and the GAID 2025.
+  - **Nothing here claims compliance, registration, a DPO or legal review.**
 - **Retention §13:** the 30-day internal target must be checked against the statutory deadlines.
 - **Retention periods:** the 5-year venture retention and the 12- and 24-month periods need checking against any statutory record-keeping duties.
-- **Placeholders kept as written:** "Contact email: To be established and published", "Registered office: To be inserted", "Effective date: To be confirmed before publication". **These must be resolved before publication.**
+- **Community and Safety:**
+  - **§2:** it reaches off-platform conduct "directly connected to Ceempod".
+  - **§17:** it allows disclosure to authorities "where legally permitted".
+  - **§11:** interim measures are taken before a finding.
+  - **§18:** report records hold personal data.
+
+  Each needs checking for fairness and against the NDPA 2023.
+- **Placeholders kept as written:**
+  - "Contact email: To be established and published"
+  - "Registered office: To be inserted"
+  - "Effective date: To be confirmed before publication"
+  - Community and Safety's "Community and safety contact: To be confirmed", "Reporting channel: To be verified and published" and "Email: To be published and verified"
+  - Privacy's "Privacy contact: To be confirmed", "Email: To be published and verified", "Registered address: To be confirmed" and "Data Protection Officer contact: To be confirmed where applicable"
+
+  **These must be resolved before publication.**
 
 ## Blockers (founder input needed)
-1. **The Privacy Policy (0.1) and the Community and Safety Policy (0.1, through section 20) have not been supplied.** They have no version, and their pages say "Not yet published". Needed: the texts exactly as approved.
+1. **Confirm the Privacy Policy's version label:** the document says 1.0; the handoff said 0.1. It is registered as 1.0.
 2. **Publication and effective dates, and the material-changes note**, for each version. Nothing is invented.
-3. **Approval to publish:** all three supplied texts say legal review and implementation verification are pending, so they stay drafts.
+3. **Approval to publish:** all five texts say legal review and implementation verification are pending, so they stay drafts. Privacy and Community and Safety also carry their own internal checklists, and most items are not met yet.
 4. **The retention schedule and the enforcement promises** need either the L3, L4 and L5 work or corrected text (see above). Separately, the account-deletion gaps found above (failing deletions; cascades that delete other members' Pods, reviews and messages) need an engineering decision (GAP-10, R-26).
 5. **The landing page footer link:** it needs your approval to change the landing page and re-baseline its parity test.
 
