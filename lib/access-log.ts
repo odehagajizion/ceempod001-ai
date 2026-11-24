@@ -165,6 +165,9 @@ export function describe(e: LogEntry): Described {
       return { ...base, what: 'Closed a Pod', detail: '' };
     case 'pod.task_deleted':
       return { ...base, what: 'Deleted a Pod task', detail: '' };
+    // R-26: the last member left a Pod whose Founder had left Ceempod, so the Pod was erased.
+    case 'pod.erased':
+      return { ...base, what: 'A Pod you were the last member of was erased', detail: '' };
     // Fa, Fb, Guild people: block, reports and lookups. Never message or note text.
     case 'member.blocked':
       return { ...base, what: 'Blocked a member', detail: '' };

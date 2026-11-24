@@ -45,4 +45,7 @@ test('access log: Pod, block, report and lookup entries are described without me
     'Outcome: Guidance given to the member (Harassment or bullying)');
   assert.equal(describeEntry(e('pod.join_decided', { outcome: 'accepted' }, 'member')).what, 'Accepted your request to join a Pod');
   for (const a of ['pod.created', 'pod.left', 'member.blocked', 'report.filed', 'report.message_viewed']) assert.equal(describeEntry(e(a)).known, true, a);
+  // R-26: the last member of a Pod whose Founder left Ceempod leaves, and the Pod is erased.
+  assert.equal(describeEntry(e('pod.erased')).what, 'A Pod you were the last member of was erased');
+  assert.equal(describeEntry(e('pod.erased')).known, true);
 });
