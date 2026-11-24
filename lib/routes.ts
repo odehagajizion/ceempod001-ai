@@ -8,7 +8,7 @@
  * (`data-backend-notice`) and never show sample data as real.
  * `plannedBatch` is shown on the placeholder page and refers to the Phase 2B readiness plan (docs/phase2/PHASE_2B_ENGINEERING_READINESS.md).
  */
-export type RouteArea = 'marketing' | 'auth' | 'onboarding' | 'member' | 'account' | 'reviewer' | 'guild';
+export type RouteArea = 'marketing' | 'auth' | 'legal' | 'onboarding' | 'member' | 'account' | 'reviewer' | 'guild';
 export type RouteStatus = 'live' | 'interface' | 'placeholder';
 
 export interface PlatformRoute {
@@ -27,6 +27,13 @@ export const ROUTES = {
   signIn: { href: '/sign-in', title: 'Sign in', area: 'auth', status: 'live', purpose: 'Sign in to an existing Ceempod account.' },
   forgotPassword: { href: '/forgot-password', title: 'Reset your password', area: 'auth', status: 'live', purpose: 'Get a link to choose a new password.' },
   mfaStepUp: { href: '/auth/mfa', title: 'Confirm it’s you', area: 'auth', status: 'live', purpose: 'Enter the code from your authenticator app to continue (MFA step-up, spec v3).' },
+  // L1 policy publishing: public, readable without signing in (lib/legal/policies.ts is the source of truth).
+  legal: { href: '/legal', title: 'Ceempod policies', area: 'legal', status: 'live', purpose: 'Every Ceempod policy, with its version and effective date.' },
+  legalTerms: { href: '/legal/terms', title: 'Terms of Service', area: 'legal', status: 'live', purpose: 'Terms of Service.' },
+  legalPrivacy: { href: '/legal/privacy', title: 'Privacy Policy', area: 'legal', status: 'live', purpose: 'Privacy Policy.' },
+  legalAge: { href: '/legal/age-eligibility', title: 'Age and Eligibility Policy', area: 'legal', status: 'live', purpose: 'Age and Eligibility Policy.' },
+  legalRetention: { href: '/legal/data-retention', title: 'Data Retention and Erasure Policy', area: 'legal', status: 'live', purpose: 'Data Retention and Erasure Policy.' },
+  legalCommunity: { href: '/legal/community-safety', title: 'Community and Safety Policy', area: 'legal', status: 'live', purpose: 'Community and Safety Policy.' },
   resetPassword: { href: '/reset-password', title: 'Choose a new password', area: 'auth', status: 'live', purpose: 'Set a new password from a reset link.' },
   onboarding: { href: '/onboarding', title: 'Onboarding', area: 'onboarding', status: 'live', purpose: 'A five-step onboarding after you sign up, saved to your account as you go. Your answers stay private.' },
 
@@ -41,6 +48,7 @@ export const ROUTES = {
   // Account menu (provisional placement, readiness plan GAP-09)
   profile: { href: '/profile', title: 'Profile', area: 'account', status: 'live', purpose: 'Your profile, saved to your account. Every part is private until you choose to share it.' },
   privacy: { href: '/settings/privacy', title: 'Privacy settings', area: 'account', status: 'live', purpose: 'Choose who can see each part of your profile. Sharing more asks first; every change is recorded.' },
+  settingsLegal: { href: '/settings/legal', title: 'Legal', area: 'account', status: 'live', purpose: 'The policies that apply to your account, their versions and effective dates (L1).' },
   security: { href: '/settings/security', title: 'Security', area: 'account', status: 'live', purpose: 'Add or remove the authenticator app that protects Guild access (MFA, spec v3).' },
   accessLog: { href: '/settings/access-log', title: 'Access log', area: 'account', status: 'live', purpose: 'See who viewed or changed information about you, what they could see, and why.' },
   settings: { href: '/settings', title: 'Settings', area: 'account', status: 'interface', plannedBatch: 'Saving after batch C1', purpose: 'Profile, privacy, notifications and access log in one place.' },
@@ -67,7 +75,7 @@ export type RouteKey = keyof typeof ROUTES;
 export const PRIMARY_NAV = ['appHome', 'learn', 'discover', 'pods', 'inbox'] as const satisfies readonly RouteKey[];
 
 /** Account menu entries (provisional placement until GAP-09 is decided). */
-export const ACCOUNT_NAV = ['profile', 'settings', 'privacy', 'security', 'accessLog', 'notices', 'help'] as const satisfies readonly RouteKey[];
+export const ACCOUNT_NAV = ['profile', 'settings', 'privacy', 'security', 'settingsLegal', 'accessLog', 'notices', 'help'] as const satisfies readonly RouteKey[];
 
 /** Roles that see the Guild entry. Roles are separate from the account (handoff §8.2); none exist until batch B2. */
 export const GUILD_ROLES = ['guild_reviewer', 'guild_safety_reviewer', 'guild_lead'] as const;

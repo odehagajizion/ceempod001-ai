@@ -37,6 +37,20 @@
   outline: none;
 }
 
+.foot {
+  display: flex;
+  justify-content: center;
+  padding: 0 20px 32px;
+}
+
+.footLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cp-target);
+  color: var(--cp-text-muted);
+  font-size: 15px;
+}
+
 .page :focus-visible {
   outline: 3px solid var(--cp-focus);
   outline-offset: 3px;

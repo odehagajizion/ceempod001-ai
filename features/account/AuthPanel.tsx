@@ -37,8 +37,8 @@ export function AuthNotice({ reason }: { reason: NoticeReason | null }) {
       <p className={styles.notice} role="status">
         <AppIcon name="clock" size={18} />
         <span>
-          That link has expired or was already used. <Link href="/forgot-password">Request a new one</Link>{' '}
-          or sign in.
+          That link has expired or was already used.{' '}
+          <Link href="/forgot-password">Request a new one</Link> or sign in.
         </span>
       </p>
     );
@@ -91,7 +91,11 @@ export function AuthPanel({
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     const data = new FormData(event.currentTarget);
-    const e = validateCredentials(mode, String(data.get('email') ?? ''), String(data.get('password') ?? ''));
+    const e = validateCredentials(
+      mode,
+      String(data.get('email') ?? ''),
+      String(data.get('password') ?? ''),
+    );
     if (hasErrors(e)) {
       event.preventDefault();
       setClientErrors(e);
@@ -105,10 +109,18 @@ export function AuthPanel({
   return (
     <section className={styles.panel} aria-labelledby="auth-title">
       <nav aria-label="Account" className={styles.switch}>
-        <Link href="/sign-in" className={styles.switchLink} aria-current={!signUp ? 'page' : undefined}>
+        <Link
+          href="/sign-in"
+          className={styles.switchLink}
+          aria-current={!signUp ? 'page' : undefined}
+        >
           Sign in
         </Link>
-        <Link href="/sign-up" className={styles.switchLink} aria-current={signUp ? 'page' : undefined}>
+        <Link
+          href="/sign-up"
+          className={styles.switchLink}
+          aria-current={signUp ? 'page' : undefined}
+        >
           Create account
         </Link>
       </nav>
@@ -129,12 +141,18 @@ export function AuthPanel({
         <div className={styles.result} role="status" tabIndex={-1} ref={doneRef}>
           <h2 className={styles.resultTitle}>Check your email</h2>
           <p>
-            If this address can be used for a new account, we have sent a link to confirm it. Open the
-            link on this device to finish creating your account.
+            If this address can be used for a new account, we have sent a link to confirm it. Open
+            the link on this device to finish creating your account.
           </p>
         </div>
       ) : (
-        <form className={styles.form} action={formAction} onSubmit={onSubmit} noValidate aria-busy={pending}>
+        <form
+          className={styles.form}
+          action={formAction}
+          onSubmit={onSubmit}
+          noValidate
+          aria-busy={pending}
+        >
           {message && (
             <div className={styles.error} role="alert" tabIndex={-1} ref={messageRef}>
               <AppIcon name="alert" size={18} />
@@ -164,7 +182,12 @@ export function AuthPanel({
               hint={signUp ? `At least ${MIN_PASSWORD} characters.` : undefined}
               error={errors.password}
             />
-            <Button type="button" variant="secondary" aria-pressed={show} onClick={() => setShow((v) => !v)}>
+            <Button
+              type="button"
+              variant="secondary"
+              aria-pressed={show}
+              onClick={() => setShow((v) => !v)}
+            >
               {show ? 'Hide password' : 'Show password'}
             </Button>
           </div>
@@ -176,24 +199,44 @@ export function AuthPanel({
             </p>
           )}
           <Button type="submit" block disabled={pending}>
-            {pending ? (signUp ? 'Creating your account…' : 'Signing in…') : signUp ? 'Create account' : 'Sign in'}
+            {pending
+              ? signUp
+                ? 'Creating your account…'
+                : 'Signing in…'
+              : signUp
+                ? 'Create account'
+                : 'Sign in'}
           </Button>
         </form>
       )}
 
       {signUp && (
+        <p className={styles.alt} data-signup-policies>
+          Before you join, you can read the <Link href="/legal/terms">Terms of Service</Link>, the{' '}
+          <Link href="/legal/privacy">Privacy Policy</Link> and the{' '}
+          <Link href="/legal/age-eligibility">Age and Eligibility Policy</Link>.{' '}
+          <Link href="/legal">All policies</Link>
+        </p>
+      )}
+
+      {signUp && (
         <PolicyPlaceholder
-          kind="unresolved"
+          kind="pending"
           topic="Minimum age"
-          reference="Phase 2B readiness plan, age handling (launch blocker)"
+          reference="Age and Eligibility Policy; the declaration comes with batch L2"
         >
-          <p>Age rules have not been decided, so no age check is made here yet.</p>
+          <p>
+            Ceempod is for people aged 18 and over. The age declaration is not built yet, so no age
+            check is made here yet.
+          </p>
         </PolicyPlaceholder>
       )}
 
       <p className={styles.alt}>
         {signUp ? 'Already have an account? ' : 'New to Ceempod? '}
-        <Link href={signUp ? '/sign-in' : '/sign-up'}>{signUp ? 'Sign in' : 'Create an account'}</Link>
+        <Link href={signUp ? '/sign-in' : '/sign-up'}>
+          {signUp ? 'Sign in' : 'Create an account'}
+        </Link>
       </p>
     </section>
   );

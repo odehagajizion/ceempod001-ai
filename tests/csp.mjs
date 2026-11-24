@@ -29,11 +29,11 @@ try {
   process.exit(0);
 }
 
-const SIGNED_OUT = ['/', '/sign-in', '/sign-up', '/forgot-password'];
+const SIGNED_OUT = ['/', '/sign-in', '/sign-up', '/forgot-password', '/legal', '/legal/terms'];
 const SIGNED_IN = [
   '/home', '/learn', '/discover', '/pods', '/pods/new', '/inbox', '/community', '/profile', '/settings', '/settings/privacy',
   '/settings/security', '/settings/access-log', '/notices', '/help', '/onboarding', '/ventures/apply', '/ventures/applications',
-  '/guild', '/design', '/design/guild',
+  '/guild', '/design', '/design/guild', '/settings/legal',
 ];
 const nonceOf = (csp) => /'nonce-([^']+)'/.exec(csp ?? '')?.[1] ?? null;
 

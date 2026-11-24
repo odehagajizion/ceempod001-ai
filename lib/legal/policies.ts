@@ -1,0 +1,145 @@
+/**
+ * Ceempod's public policies (L1, policy publishing). The single, version-controlled source of truth for the website
+ * and the app. Pure: no network, no database.
+ *
+ * Source of authority: the five founder-approved policies named in the Legal, Privacy and Community Compliance
+ * Product Implementation Specification v1.0. Their full approved text is published here unchanged: never shortened,
+ * summarised or reworded in code. Each version records its identifier, status, publication date, effective date,
+ * a summary of material changes and whether members must act.
+ *
+ * STATUS (23 November 2026): the approved text of the five policies has not been supplied to engineering yet, so no
+ * version is published. Pages say so plainly and describe nothing as live. Adding a version is a reviewed change:
+ * its text goes in lib/legal/content/, and tests/unit/legal.test.ts refuses a published version that lacks its text,
+ * its version label, either date or its change summary. Older versions are kept (status 'superseded'), never edited.
+ *
+ * This registry publishes documents. It does not record anyone's acceptance (that is L2), and it does not make
+ * Ceempod compliant with any law: no certification or legal approval is claimed anywhere.
+ */
+
+export const POLICY_IDS = [
+  'terms',
+  'privacy',
+  'age_eligibility',
+  'data_retention',
+  'community_safety',
+] as const;
+export type PolicyId = (typeof POLICY_IDS)[number];
+
+export type VersionStatus = 'draft' | 'published' | 'superseded';
+
+export interface PolicyVersion {
+  /** The version label shown to people, for example "1.0". */
+  version: string;
+  status: VersionStatus;
+  /** ISO date (YYYY-MM-DD) the version was published on Ceempod. */
+  publishedOn: string;
+  /** ISO date (YYYY-MM-DD) the version takes effect. */
+  effectiveOn: string;
+  /** Plain-language summary of what changed from the previous version ("First version." for the first). */
+  materialChanges: string;
+  /** Whether members must act (for example accept again) when this version takes effect. Recording that is L2. */
+  memberActionRequired: boolean;
+  /** Key of the approved text in lib/legal/content (the text itself is never stored in this file). */
+  contentKey: string;
+}
+
+export interface PolicyDefinition {
+  id: PolicyId;
+  /** The public route under /legal. */
+  slug: string;
+  /** The approved title. */
+  title: string;
+  /** Newest first. */
+  versions: readonly PolicyVersion[];
+}
+
+export const POLICIES: Readonly<Record<PolicyId, PolicyDefinition>> = {
+  terms: { id: 'terms', slug: 'terms', title: 'Terms of Service', versions: [] },
+  privacy: { id: 'privacy', slug: 'privacy', title: 'Privacy Policy', versions: [] },
+  age_eligibility: {
+    id: 'age_eligibility',
+    slug: 'age-eligibility',
+    title: 'Age and Eligibility Policy',
+    versions: [],
+  },
+  data_retention: {
+    id: 'data_retention',
+    slug: 'data-retention',
+    title: 'Data Retention and Erasure Policy',
+    versions: [],
+  },
+  community_safety: {
+    id: 'community_safety',
+    slug: 'community-safety',
+    title: 'Community and Safety Policy',
+    versions: [],
+  },
+};
+
+export const POLICY_LIST: readonly PolicyDefinition[] = POLICY_IDS.map((id) => POLICIES[id]);
+
+export function policyBySlug(slug: unknown): PolicyDefinition | null {
+  return typeof slug === 'string' ? (POLICY_LIST.find((p) => p.slug === slug) ?? null) : null;
+}
+
+export const policyHref = (p: Pick<PolicyDefinition, 'slug'>, version?: string) =>
+  `/legal/${p.slug}${version ? `?version=${encodeURIComponent(version)}` : ''}`;
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const todayIso = (now: Date) => now.toISOString().slice(0, 10);
+
+/**
+ * The version in force on `now`: the newest published version whose effective date has arrived. A version
+ * published but not yet effective is "upcoming". Drafts are never shown.
+ */
+export function currentVersion(p: PolicyDefinition, now = new Date()): PolicyVersion | null {
+  const today = todayIso(now);
+  return p.versions.find((v) => v.status === 'published' && v.effectiveOn <= today) ?? null;
+}
+
+export function upcomingVersion(p: PolicyDefinition, now = new Date()): PolicyVersion | null {
+  const today = todayIso(now);
+  return p.versions.find((v) => v.status === 'published' && v.effectiveOn > today) ?? null;
+}
+
+/** Versions people may open: published and superseded ones (never drafts), newest first. */
+export function visibleVersions(p: PolicyDefinition): PolicyVersion[] {
+  return p.versions.filter((v) => v.status !== 'draft');
+}
+
+export function findVersion(p: PolicyDefinition, version: unknown): PolicyVersion | null {
+  if (typeof version !== 'string') return null;
+  return visibleVersions(p).find((v) => v.version === version) ?? null;
+}
+
+/** Problems with the registry, given which content keys have text. Used by the unit tests; empty means valid. */
+export function registryProblems(hasContent: (key: string) => boolean): string[] {
+  const problems: string[] = [];
+  const slugs = new Set<string>();
+  for (const id of POLICY_IDS) {
+    const p = POLICIES[id];
+    if (p.id !== id) problems.push(`${id}: id mismatch`);
+    if (slugs.has(p.slug)) problems.push(`${id}: duplicate slug`);
+    slugs.add(p.slug);
+    const labels = new Set<string>();
+    let published = 0;
+    for (const v of p.versions) {
+      const where = `${id} ${v.version}`;
+      if (!/^\d+\.\d+$/.test(v.version))
+        problems.push(`${where}: version label must look like 1.0`);
+      if (labels.has(v.version)) problems.push(`${where}: duplicate version`);
+      labels.add(v.version);
+      if (!ISO_DATE.test(v.publishedOn) || !ISO_DATE.test(v.effectiveOn))
+        problems.push(`${where}: dates must be YYYY-MM-DD`);
+      if (v.effectiveOn < v.publishedOn) problems.push(`${where}: effective before published`);
+      if (v.status !== 'draft' && !v.materialChanges.trim())
+        problems.push(`${where}: no summary of changes`);
+      if (v.status !== 'draft' && !hasContent(v.contentKey))
+        problems.push(`${where}: no approved text`);
+      if (v.status === 'published') published++;
+    }
+    if (published > 2)
+      problems.push(`${id}: at most one current and one upcoming version may be published`);
+  }
+  return problems;
+}
