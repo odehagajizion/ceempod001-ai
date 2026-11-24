@@ -10,8 +10,10 @@ import { LINK_STATE_FILE } from './hosted-patterns.mjs';
 import { checkLinkState, describeFailures } from './link-state.mjs';
 import { homedir } from 'node:os';
 import {
+  DESKTOP_ENGINE_ENDPOINT,
   LOCAL_ENGINE_ENDPOINT,
   RUNNER_ENGINE_SOCKET,
+  desktopEngineVerification,
   engineContextRefusal,
   runnerEngineVerification,
 } from './engine-context.mjs';
@@ -52,8 +54,11 @@ const oneOf =
 // B1 completion (approved environment decision): commands marked `runnerEngine` become usable ONLY when
 // positive verification succeeds on a GitHub-hosted Actions runner (engine-context.mjs,
 // runnerEngineVerification). Their `active` flag stays false: everywhere else they remain refused.
+// Founder decision (24 November 2026): Docker is the preferred local database-testing environment, so the same
+// commands also become usable on a Windows machine whose Docker Desktop passes desktopEngineVerification (opt-in
+// per shell, pinned to Docker Desktop's local pipe). Their `active` flag still stays false.
 const ENGINE_DISABLED =
-  'requires a container engine verified as local (finding F-2); enabled only on a GitHub-hosted Actions runner, where positive local-engine verification exists';
+  'requires a container engine verified as local (finding F-2); enabled only on a GitHub-hosted Actions runner or a verified local Docker Desktop, where positive local-engine verification exists';
 export const COMMANDS = Object.freeze({
   start: {
     active: false,
@@ -522,21 +527,26 @@ export function prepareRun({
   root,
   runVersion = true,
   runnerCheck = runnerEngineVerification,
+  desktopCheck = desktopEngineVerification,
   home = homedir(),
 }) {
   // Which command is it? (Syntax only; whether it may run is decided below.)
   const shape = validateArgs(args, { root, includeInactive: true });
   const spec = shape.ok ? COMMANDS[shape.command] : undefined;
   const runner = spec && spec.runnerEngine ? runnerCheck(env) : { ok: false };
-  const v = validateArgs(args, { root, engineVerified: runner.ok });
-  if (!v.ok)
+  // A verified local Docker Desktop (opt-in) is the only other way an engine command becomes usable.
+  const desktop =
+    spec && spec.runnerEngine && !runner.ok ? desktopCheck(env) : { ok: false, optedIn: false };
+  const verified = runner.ok || desktop.ok;
+  const v = validateArgs(args, { root, engineVerified: verified });
+  if (!v.ok) {
+    // The local reason is shown once someone opted in; otherwise the runner's, as before.
+    const why = desktop.optedIn ? desktop.reason : runner.reason;
     return {
       ok: false,
-      reason:
-        spec && spec.runnerEngine && runner.reason
-          ? `${v.reason}. Not enabled here: ${runner.reason}`
-          : v.reason,
+      reason: spec && spec.runnerEngine && why ? `${v.reason}. Not enabled here: ${why}` : v.reason,
     };
+  }
   // B1-C: a destructive command needs an explicit confirmation in the environment, every time.
   if (spec && spec.destructive && env[RESET_CONFIRMATION.name] !== RESET_CONFIRMATION.value)
     return {
@@ -561,13 +571,15 @@ export function prepareRun({
   // engine. (They are also inactive; this gate stays in place for when they are re-enabled.)
   // On a verified runner, runnerEngineVerification has already applied every one of these findings (with
   // the one documented exception: an installed podman executable, since the engine is pinned to Docker).
+  // A verified local Docker Desktop has passed the same inspection inside desktopEngineVerification.
   const engine = runner.ok ? null : enginePreflight(v.command, env);
   if (engine) return { ok: false, reason: engine };
   const cli = verifyCli(root, { runVersion });
   if (!cli.ok) return { ok: false, reason: `refusing: ${cli.reason}` };
   const childEnv = buildChildEnv(env);
-  // Pinned, verified endpoint (F-2 Phase 2): an engine command talks only to the runner's local socket.
-  if (runner.ok && COMMANDS[v.command]?.requiresEngine)
-    childEnv.DOCKER_HOST = `unix://${RUNNER_ENGINE_SOCKET}`;
+  // Pinned, verified endpoint (F-2 Phase 2): an engine command talks only to the verified local endpoint: the
+  // runner's socket on CI, or Docker Desktop's local pipe on a verified Windows machine.
+  if (verified && COMMANDS[v.command]?.requiresEngine)
+    childEnv.DOCKER_HOST = runner.ok ? `unix://${RUNNER_ENGINE_SOCKET}` : DESKTOP_ENGINE_ENDPOINT;
   return { ok: true, bin: cli.bin, version: cli.version, childEnv };
 }

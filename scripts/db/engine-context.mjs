@@ -17,8 +17,9 @@
 // to a local engine (a socket can be forwarded). A clean result is necessary, not sufficient: engine commands
 // stay disabled in cli-policy.mjs until positive local-engine verification exists (F-2, Phase 2).
 // Findings name categories only, never paths, context names, hosts or file content.
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstatSync, readFileSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** The only endpoints treated as local: a named pipe on this machine or an absolute Unix socket path. */
@@ -254,5 +255,86 @@ export function runnerEngineVerification(
   }
   if (!st.isSocket())
     return { ok: false, reason: 'the local engine endpoint is not a Unix socket' };
+  return { ok: true };
+}
+
+/* ------------------------------------------------- positive verification: Docker Desktop on Windows */
+
+/** Docker Desktop's Linux engine pipe. A `\\.\pipe\` name exists on this machine only (a remote pipe is `\\host\pipe\`). */
+export const DESKTOP_ENGINE_PIPE = 'dockerDesktopLinuxEngine';
+export const DESKTOP_ENGINE_ENDPOINT = `npipe:////./pipe/${DESKTOP_ENGINE_PIPE}`;
+/** The engine name Docker Desktop's own VM reports (`docker info --format {{.Name}}`). */
+export const DESKTOP_ENGINE_NAME = 'docker-desktop';
+/** Explicit, per-shell opt-in: nothing enables a developer machine silently. Not a secret. */
+export const DESKTOP_OPT_IN = Object.freeze({
+  name: 'CEEMPOD_LOCAL_ENGINE',
+  value: 'docker-desktop',
+});
+
+const listLocalPipes = () => readdirSync('\\\\.\\pipe\\');
+const askEngineName = (env) => {
+  const r = spawnSync('docker', ['info', '--format', '{{.Name}}'], {
+    env: { ...env, DOCKER_HOST: DESKTOP_ENGINE_ENDPOINT },
+    encoding: 'utf8',
+    shell: false,
+    timeout: 30000,
+    windowsHide: true,
+  });
+  return r.status === 0 ? String(r.stdout ?? '').trim() : null;
+};
+
+/**
+ * Positive local-engine verification (finding F-2) for a developer's Windows machine running Docker Desktop
+ * (founder decision, 24 November 2026: Docker is the preferred local database-testing environment). All of
+ * these must hold:
+ *   - Windows, and the explicit opt-in CEEMPOD_LOCAL_ENGINE=docker-desktop in this shell;
+ *   - DOCKER_HOST and DOCKER_CONTEXT unset, and no Docker or Podman configuration that could select a
+ *     remote engine (the same inspection as everywhere else);
+ *   - `docker` on PATH;
+ *   - Docker Desktop's named pipe exists among this machine's local pipes (`\\.\pipe\`);
+ *   - the engine reached through THAT pipe reports itself as Docker Desktop's own VM ("docker-desktop").
+ * Engine commands are then pinned to that pipe (DOCKER_HOST is set explicitly in the child), like the runner
+ * socket on CI. Everything else stays refused: other platforms, remote or TCP/SSH engines, other contexts.
+ * Limits (as for the runner check): a guard against mistakes, not against a person deliberately faking it.
+ * `listPipes`, `hasDocker`, `inspect` and `engineName` are injectable for tests only.
+ * Returns { ok: true } or { ok: false, optedIn, reason } (categories only).
+ */
+export function desktopEngineVerification(
+  env,
+  {
+    platform = process.platform,
+    listPipes = listLocalPipes,
+    hasDocker = (e, p) => onPath('docker', e, p),
+    inspect = (e, p) => [
+      ...dockerContextFindings(e, { platform: p }),
+      ...podmanFindings(e, { platform: p }),
+    ],
+    engineName = askEngineName,
+  } = {},
+) {
+  if (envValue(env, DESKTOP_OPT_IN.name) !== DESKTOP_OPT_IN.value)
+    return {
+      ok: false,
+      optedIn: false,
+      reason: `local Docker Desktop not opted in (set ${DESKTOP_OPT_IN.name}=${DESKTOP_OPT_IN.value})`,
+    };
+  const no = (reason) => ({ ok: false, optedIn: true, reason });
+  if (platform !== 'win32') return no('local Docker Desktop verification is for Windows only');
+  if (envValue(env, 'DOCKER_HOST') !== undefined || envValue(env, 'DOCKER_CONTEXT') !== undefined)
+    return no('DOCKER_HOST or DOCKER_CONTEXT is set');
+  if (!hasDocker(env, platform)) return no('docker is not on PATH');
+  const findings = inspect(env, platform);
+  if (findings.length)
+    return no(`engine configuration could select another engine: ${findings.join('; ')}`);
+  let pipes;
+  try {
+    pipes = listPipes();
+  } catch {
+    return no('the local named pipes cannot be listed');
+  }
+  if (!Array.isArray(pipes) || !pipes.includes(DESKTOP_ENGINE_PIPE))
+    return no('Docker Desktop is not running (its local engine pipe is missing)');
+  if (engineName(env) !== DESKTOP_ENGINE_NAME)
+    return no('the engine behind the local pipe is not Docker Desktop');
   return { ok: true };
 }
