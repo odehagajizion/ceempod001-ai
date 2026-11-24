@@ -11,6 +11,7 @@ import {
   POLICY_LIST,
   currentVersion,
   findVersion,
+  nextReviewDue,
   policyBySlug,
   policyHref,
   registryProblems,
@@ -68,12 +69,34 @@ test('the five supplied drafts are registered as drafts: no dates, no publicatio
     assert.equal(v.publishedOn, null, `${id}: no publication date has been approved`);
     assert.equal(v.effectiveOn, null, `${id}: no effective date has been approved`);
     assert.equal(v.contentKey, key);
-    assert.equal(v.lastReviewed, reviewed, id);
+    assert.equal(v.draftPrepared, '2026-11-24', id);
+    assert.equal(v.legalReview, 'pending', `${id}: legal review by independent counsel is pending`);
     assert.ok(hasPolicyContent(key), `${id}: its text is present`);
     // The approval status is the document's own "Status:" line, word for word.
     const text = POLICY_CONTENT[key]!;
     assert.ok(text.includes(`\nStatus: ${v.approval}\n`), `${id}: approval matches the text`);
-    if (reviewed) assert.ok(text.includes('\nLast reviewed: 24 November 2026\n'), id);
+    // The policy date rules and the legal-review status, kept apart from founder approval (24 November 2026).
+    for (const line of [
+      'Legal review: Pending — independent Nigerian legal counsel',
+      'Draft prepared: 24 November 2026',
+      'Last updated: To be set to the date of final approved publication',
+      'Next review: Within 12 months of publication, or earlier after a material legal or product change',
+    ])
+      assert.ok(text.includes(`\n${line}\n`), `${id}: ${line}`);
+    assert.doesNotMatch(text, /Last reviewed:/, `${id}: replaced by the date rules`);
+    // Contacts: only the approved aliases, each marked pending until created, monitored and tested.
+    const emails = text.match(/[a-z]+@ceempod\.com[^\n]*/g) ?? [];
+    assert.ok(emails.length > 0, `${id}: has a contact`);
+    for (const e of emails) {
+      assert.match(e, /^(privacy|safety|legal)@ceempod\.com/, `${id}: ${e}`);
+      assert.match(e, /\(pending verification\)/, `${id}: ${e} is marked pending`);
+    }
+    assert.doesNotMatch(
+      text,
+      /(Contact email|Privacy contact|Privacy email|Community and safety contact|Email): To be/,
+      `${id}: no email placeholder left`,
+    );
+    void reviewed;
     assert.match(
       text,
       /Effective date: To be (confirmed before publication|determined upon approval and publication)/,
@@ -90,6 +113,24 @@ test('the five supplied drafts are registered as drafts: no dates, no publicatio
     DRAFTS.map(([id]) => id).sort(),
     [...POLICY_IDS].sort(),
     'every policy has its supplied draft',
+  );
+  // R-26 (founder decision): shared work after account deletion, in the Privacy, Retention and Terms texts.
+  for (const key of ['privacy-1.0', 'data_retention-1.0'])
+    for (const line of [
+      'Ceempod will not automatically delete an entire shared Pod, project or collaborative record solely because one member deletes their account.',
+      'Account deletion does not transfer intellectual property ownership to Ceempod or to the remaining collaborators.',
+    ])
+      assert.ok(POLICY_CONTENT[key]!.includes(line), `${key}: R-26`);
+  assert.ok(
+    POLICY_CONTENT['terms-1.0']!.includes(
+      'If you delete your account, Ceempod will not automatically delete an entire shared Pod',
+    ),
+    'terms: R-26',
+  );
+  assert.ok(
+    POLICY_CONTENT['privacy-1.0']!.includes(
+      '\nThe data controller is:\n\nCeempod Technologies Limited\n',
+    ),
   );
   for (const p of POLICY_LIST) {
     for (const when of ['2000-01-01', '2026-11-24', '2099-01-01']) {
@@ -193,7 +234,25 @@ test('the registry refuses a draft with dates, and a published version without t
     /needs its publication and effective dates/,
   );
   assert.match(problemsWith({ ...base, approval: ' ' }), /no approval status/);
+  // Founder decision: nothing is published before independent legal review is completed.
+  const dated = {
+    ...base,
+    status: 'published' as const,
+    materialChanges: 'First version.',
+    publishedOn: '2027-01-01',
+    effectiveOn: '2027-01-01',
+  };
+  assert.match(problemsWith(dated), /legal review must be completed before publication/);
+  assert.doesNotMatch(problemsWith({ ...dated, legalReview: 'completed' }), /legal review/);
   assert.deepEqual(registryProblems(hasPolicyContent), [], 'and the real registry is valid again');
+});
+
+test('policy date rules: next review is due within 12 months of publication; drafts have none', () => {
+  assert.equal(nextReviewDue({ publishedOn: '2027-01-15' }), '2028-01-15');
+  assert.equal(nextReviewDue({ publishedOn: '2028-02-29' }), '2029-03-01');
+  assert.equal(nextReviewDue({ publishedOn: null }), null);
+  for (const p of POLICY_LIST)
+    for (const v of p.versions) assert.equal(nextReviewDue(v), null, p.id);
 });
 
 test('slugs resolve only to the five policies', () => {
@@ -216,7 +275,8 @@ const fixture: PolicyDefinition = {
       materialChanges: '',
       memberActionRequired: false,
       approval: 'Fixture',
-      lastReviewed: null,
+      legalReview: 'completed',
+      draftPrepared: null,
       contentKey: 't12',
     },
     {
@@ -227,7 +287,8 @@ const fixture: PolicyDefinition = {
       materialChanges: 'Clearer wording.',
       memberActionRequired: true,
       approval: 'Fixture',
-      lastReviewed: null,
+      legalReview: 'completed',
+      draftPrepared: null,
       contentKey: 't11',
     },
     {
@@ -238,7 +299,8 @@ const fixture: PolicyDefinition = {
       materialChanges: 'First version.',
       memberActionRequired: false,
       approval: 'Fixture',
-      lastReviewed: null,
+      legalReview: 'completed',
+      draftPrepared: null,
       contentKey: 't10',
     },
   ],

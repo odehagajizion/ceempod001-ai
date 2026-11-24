@@ -7,13 +7,19 @@
  * The policy title is not repeated here: the page shows it as its heading. A word-for-word comparison with the PDF
  * text found no word added, removed or reordered (see docs/phase2/L1_POLICY_PUBLISHING.md).
  *
- * Never edit this text. A change is a new version with its own file.
- * SHA-256 of the text: c75041b02ae555d954ccf756a24b69880183df767cc6107173b7daf6dec733c0
+ * AMENDED on 24 November 2026, as directed by the founder: contacts (pending verification), the policy date rules and
+ * the legal-review status, and R-26 where relevant. Each change is listed in docs/phase2/L1_POLICY_PUBLISHING.md.
+ * As-supplied SHA-256: c75041b02ae555d954ccf756a24b69880183df767cc6107173b7daf6dec733c0
+ * Never edit this text otherwise. After publication, a change is a new version with its own file.
+ * SHA-256 of the text: 31bd93876d9103444776e1a481f1ac9960fd9f73a58bd9ddd337e683aa0fdbe0
  */
 export const DATA_RETENTION_1_0 = `Version: 1.0
 Status: Founder-approved working draft — legal and operational verification pending
+Legal review: Pending — independent Nigerian legal counsel
+Draft prepared: 24 November 2026
+Last updated: To be set to the date of final approved publication
 Effective date: To be confirmed before publication
-Last reviewed: 24 November 2026
+Next review: Within 12 months of publication, or earlier after a material legal or product change
 Policy owner: Ceempod Technologies Limited
 
 ## 1. Purpose
@@ -103,6 +109,14 @@ Where appropriate, Ceempod may:
 - Preserve non-personal project records where lawful.
 - Retain information necessary to document a genuine legal or contractual dispute.
 - Restrict retained information to authorised purposes.
+
+Ceempod will not automatically delete an entire shared Pod, project or collaborative record solely because one member deletes their account.
+
+Where there is a lawful basis to preserve shared work, and the rights of the remaining collaborators permit continued retention, Ceempod may preserve the relevant shared material while removing or anonymising the departing member's personal information and attribution where appropriate.
+
+Personal data that is no longer necessary will be erased, subject to applicable legal obligations, legitimate retention grounds and the rights of other individuals.
+
+Account deletion does not transfer intellectual property ownership to Ceempod or to the remaining collaborators.
 
 Ceempod will not use an erasure request as an automatic basis to decide ownership of collaborative work or transfer intellectual-property rights.
 
@@ -231,7 +245,7 @@ Where applicable law requires a different retention or deletion approach, the le
 Ceempod Technologies Limited
 Website: https://ceempod.com
 Application: https://app.ceempod.com
-Privacy contact: To be established and published
+Privacy contact: privacy@ceempod.com (pending verification)
 
 End of Data Retention and Erasure Policy — Draft 1.0
 

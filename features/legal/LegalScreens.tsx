@@ -7,6 +7,7 @@ import { parsePolicy, type Inline } from '@/lib/legal/markdown';
 import {
   POLICY_LIST,
   currentVersion,
+  nextReviewDue,
   policyHref,
   upcomingVersion,
   visibleVersions,
@@ -232,12 +233,16 @@ export function PolicyPage({
                 <dd>{shown.version}</dd>
               </div>
               <div>
-                <dt>Published</dt>
+                <dt>Last updated</dt>
                 <dd>{fmtPolicyDate(shown.publishedOn)}</dd>
               </div>
               <div>
                 <dt>Effective</dt>
                 <dd>{fmtPolicyDate(shown.effectiveOn)}</dd>
+              </div>
+              <div>
+                <dt>Next review</dt>
+                <dd>By {fmtPolicyDate(nextReviewDue(shown))}</dd>
               </div>
               <div>
                 <dt>Status</dt>

@@ -7,13 +7,19 @@
  * The policy title is not repeated here: the page shows it as its heading. A word-for-word comparison with the PDF
  * text found no word added, removed or reordered (see docs/phase2/L1_POLICY_PUBLISHING.md).
  *
- * Never edit this text. A change is a new version with its own file.
- * SHA-256 of the text: aa616143299fbcb488c17934854a518368144ac04eeceeb1b1deabf3e67590a0
+ * AMENDED on 24 November 2026, as directed by the founder: contacts (pending verification), the policy date rules and
+ * the legal-review status, and R-26 where relevant. Each change is listed in docs/phase2/L1_POLICY_PUBLISHING.md.
+ * As-supplied SHA-256: aa616143299fbcb488c17934854a518368144ac04eeceeb1b1deabf3e67590a0
+ * Never edit this text otherwise. After publication, a change is a new version with its own file.
+ * SHA-256 of the text: 6215757f37cfcf9b20b37ebf2136804c91678f76bc3df49807c4f279b0db6090
  */
 export const AGE_ELIGIBILITY_1_0 = `Version: 1.0
 Status: Founder-approved working draft — legal review and implementation verification pending
+Legal review: Pending — independent Nigerian legal counsel
+Draft prepared: 24 November 2026
+Last updated: To be set to the date of final approved publication
 Effective date: To be confirmed before publication
-Last reviewed: 24 November 2026
+Next review: Within 12 months of publication, or earlier after a material legal or product change
 Policy owner: Ceempod Technologies Limited
 
 ## 1. Purpose
@@ -141,7 +147,8 @@ Members will be informed of material changes through appropriate channels.
 Ceempod Technologies Limited
 Website: https://ceempod.com
 Application: https://app.ceempod.com
-Contact email: To be established and published
+Privacy and data rights: privacy@ceempod.com (pending verification)
+Safety reports and complaints, including age-eligibility concerns: safety@ceempod.com (pending verification)
 
 End of Age and Eligibility Policy — Draft 1.0
 Founder-approved working draft. Legal review and implementation verification pending.

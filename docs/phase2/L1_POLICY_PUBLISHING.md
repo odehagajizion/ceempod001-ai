@@ -95,6 +95,59 @@
 
 **Not verified visually:** drafts are never rendered, so the tables and lists have been tested as parsed text only (unit tests), not in a browser.
 
+## Founder decisions applied to the drafts (24 November 2026)
+
+The founder directed these changes to the five draft texts. Each was applied by exact replacement, matched once, with the as-supplied SHA-256 kept in each file. Nothing else in the wording changed. The texts stay drafts: nothing is published, and no version label changed, because none was published.
+
+| Policy | Section | Change |
+|---|---|---|
+| All five | metadata | Added "Legal review: Pending — independent Nigerian legal counsel", "Draft prepared: 24 November 2026", "Last updated: To be set to the date of final approved publication" and "Next review: Within 12 months of publication, or earlier after a material legal or product change". "Last reviewed: 24 November 2026" (Terms, Age, Retention) and "Prepared: 24 November 2026" (Privacy, Community and Safety) became "Draft prepared". The effective-date lines are unchanged ("To be confirmed …" / "To be determined …"). |
+| Terms | metadata | "Contact: To be confirmed before publication" became "Contact: legal@ceempod.com (legal notices) (pending verification)". |
+| Terms | §15 Suspension and Account Closure | **R-26** added: if you delete your account, Ceempod will not automatically delete an entire shared Pod, project or collaborative record; shared material may be preserved where lawful, with your personal information and attribution removed or anonymised where appropriate; no transfer of intellectual property. |
+| Terms | §22 Contact | "Contact email: To be established and published" became legal@, privacy@ and safety@ceempod.com, each "(pending verification)". "Registered office: To be inserted" is unchanged. |
+| Age and Eligibility | §12 Contact | Became privacy@ (data rights) and safety@ (reports, including age-eligibility concerns), each "(pending verification)". |
+| Data Retention | §6 Shared Projects and Collaborative Work | **R-26** added: the founder's four statements (no automatic deletion of shared work; preservation with the departing member's personal information and attribution removed or anonymised where lawful; erasure of personal data no longer necessary; no transfer of intellectual property). |
+| Data Retention | §17 Contact | "Privacy contact: privacy@ceempod.com (pending verification)". |
+| Privacy | §3 Data Controller | "The intended data controller is:" became "The data controller is:" (Ceempod Technologies Limited). The privacy contact and email became privacy@ceempod.com "(pending verification)". The registered address and the DPO lines are unchanged. |
+| Privacy | §16.1 Shared Projects | **R-26** added: the same four statements as Retention §6. |
+| Privacy | §26 Contact | The privacy contact and email became privacy@ceempod.com "(pending verification)". The registered address and the DPO contact are unchanged. |
+| Community and Safety | §20 Contact | The safety contact and email became safety@ceempod.com "(pending verification)". "Reporting channel: To be verified and published" is unchanged, since no channel is verified. |
+
+**Terms §6** already requires Pod members to agree on objectives and responsibilities, roles and deliverables, ownership and attribution, licensing, commercialisation and revenue sharing, and confidentiality. It is unchanged, as the decision asks.
+
+**Not put in the app yet:** the addresses are not shown on the Help page or anywhere else in the product until each one is created, monitored and tested. Until then, members would be pointed at a mailbox that may not exist.
+
+**Policy date rules in the registry (`lib/legal/policies.ts`):**
+- Draft prepared: `draftPrepared`.
+- Last updated: `publishedOn`, shown as "Last updated".
+- Effective: `effectiveOn`.
+- Next review: `nextReviewDue()`, 12 months after publication.
+- A draft has none of the last three.
+- `legalReview` ('pending' or 'completed') is kept apart from the founder's `approval`, and the registry refuses to publish any version until legal review is 'completed'.
+
+**Legal review scope (the founder's requirement, before publication), by independent Nigerian counsel:**
+- The NDPA 2023 and applicable NDPC guidance.
+- Privacy notices, lawful bases and data-subject rights.
+- The 18+ restriction.
+- Retention, erasure and shared project ownership (R-26).
+- Moderation, complaints and appeals.
+- The Terms, intellectual property and promotional permissions.
+- International transfers and processors.
+- DPO, DPIA and NDPC registration or compliance obligations.
+
+**Outstanding corporate and compliance details (none invented):**
+- Creating, monitoring and testing privacy@, safety@ and legal@ceempod.com.
+- The registered office or address.
+- A telephone number, if any.
+- Whether a DPO is required, and who.
+- NDPC registration and classification.
+- Whether a DPIA is required.
+- Processor list, hosting regions and transfer safeguards.
+- The in-app or published reporting channel.
+- The cookie inventory.
+- The breach procedure.
+- Counsel's review, then the publication and effective dates.
+
 ## Retention schedule vs what the system does today
 
 The Data Retention policy says its targets "must not be treated as proof that the current platform already performs deletion", and that limitations must be documented. The findings, from the migrations on this branch:
@@ -217,9 +270,10 @@ The Privacy Policy's own internal checklist (sections A to I, supplied with it) 
 
 ## Blockers (founder input needed)
 1. **Confirm the Privacy Policy's version label:** the document says 1.0; the handoff said 0.1. It is registered as 1.0.
-2. **Publication and effective dates, and the material-changes note**, for each version. Nothing is invented.
+2. **Independent Nigerian legal counsel's review** (scope above), then the actual publication and effective dates and the material-changes note. The registry refuses publication until legal review is recorded as completed. Nothing is invented.
 3. **Approval to publish:** all five texts say legal review and implementation verification are pending, so they stay drafts. Privacy and Community and Safety also carry their own internal checklists, and most items are not met yet.
-4. **The retention schedule and the enforcement promises** need either the L3, L4 and L5 work or corrected text (see above). Separately, the account-deletion gaps found above (failing deletions; cascades that delete other members' Pods, reviews and messages) need an engineering decision (GAP-10, R-26).
+4. **The retention schedule and the enforcement promises** need either the L3, L4 and L5 work or corrected text (see above). The account-deletion data model is addressed by the R-26 migration on the branch `phase-2/r26-account-deletion` (see `docs/phase2/R26_ACCOUNT_DELETION.md`). Its database tests have not run (no Docker here).
+6. **The outstanding corporate and compliance details** listed above.
 5. **The landing page footer link:** it needs your approval to change the landing page and re-baseline its parity test.
 
 ## Not in L1

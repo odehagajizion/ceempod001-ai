@@ -42,10 +42,15 @@ export interface PolicyVersion {
   publishedOn: string | null;
   /** ISO date (YYYY-MM-DD) the version takes effect. Null until approved; required to publish. */
   effectiveOn: string | null;
-  /** The approval status, word for word as the document states it ("Status: …"). */
+  /** The founder's approval status, word for word as the document states it ("Status: …"). */
   approval: string;
-  /** ISO date the text was last reviewed, as the document states. */
-  lastReviewed: string | null;
+  /**
+   * Independent Nigerian legal counsel's review, kept apart from founder approval. The founder requires it to be
+   * 'completed' before any version is published (24 November 2026); the registry refuses publication otherwise.
+   */
+  legalReview: 'pending' | 'completed';
+  /** ISO date the draft was prepared ("Draft prepared"). The other dates follow the policy date rules (below). */
+  draftPrepared: string | null;
   /** Plain-language summary of what changed from the previous version ("First version." for the first). */
   materialChanges: string;
   /** Whether members must act (for example accept again) when this version takes effect. Recording that is L2. */
@@ -59,7 +64,7 @@ const draft = (
   version: string,
   contentKey: string,
   approval: string,
-  lastReviewed: string | null,
+  draftPrepared: string | null,
 ): PolicyVersion => ({
   version,
   status: 'draft',
@@ -68,7 +73,8 @@ const draft = (
   materialChanges: '',
   memberActionRequired: false,
   approval,
-  lastReviewed,
+  legalReview: 'pending',
+  draftPrepared,
   contentKey,
 });
 
@@ -101,12 +107,12 @@ export const POLICIES: Readonly<Record<PolicyId, PolicyDefinition>> = {
     slug: 'privacy',
     title: 'Privacy Policy',
     versions: [
-      // The document states "Version: 1.0", "Prepared" and "Draft date", not a review date.
+      // The document states "Version: 1.0" (the L1 handoff had said 0.1).
       draft(
         '1.0',
         'privacy-1.0',
         'Founder review — pending legal review and implementation verification',
-        null,
+        '2026-11-24',
       ),
     ],
   },
@@ -141,12 +147,11 @@ export const POLICIES: Readonly<Record<PolicyId, PolicyDefinition>> = {
     slug: 'community-safety',
     title: 'Community and Safety Policy',
     versions: [
-      // The document states "Prepared" and "Draft date", not a review date.
       draft(
         '0.1',
         'community_safety-0.1',
         'Founder-review draft — pending legal review and implementation verification',
-        null,
+        '2026-11-24',
       ),
     ],
   },
@@ -162,6 +167,21 @@ export const policyHref = (p: Pick<PolicyDefinition, 'slug'>, version?: string) 
   `/legal/${p.slug}${version ? `?version=${encodeURIComponent(version)}` : ''}`;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * The policy date rules (founder decision, 24 November 2026):
+ * - Draft prepared: the date the draft was written (`draftPrepared`).
+ * - Last updated: the actual date of final approved publication (`publishedOn`).
+ * - Effective date: the actual public launch or effective date (`effectiveOn`).
+ * - Next review: within 12 months of publication, or earlier after a material legal or product change.
+ * Nothing here invents a date: a draft has none of the last three.
+ */
+export function nextReviewDue(v: Pick<PolicyVersion, 'publishedOn'>): string | null {
+  if (!v.publishedOn || !ISO_DATE.test(v.publishedOn)) return null;
+  const d = new Date(`${v.publishedOn}T00:00:00Z`);
+  d.setUTCFullYear(d.getUTCFullYear() + 1);
+  return d.toISOString().slice(0, 10);
+}
 const todayIso = (now: Date) => now.toISOString().slice(0, 10);
 
 /**
@@ -241,7 +261,7 @@ export function registryProblems(hasContent: (key: string) => boolean): string[]
         problems.push(`${where}: version label must look like 1.0`);
       if (labels.has(v.version)) problems.push(`${where}: duplicate version`);
       labels.add(v.version);
-      const dates = [v.publishedOn, v.effectiveOn, v.lastReviewed];
+      const dates = [v.publishedOn, v.effectiveOn, v.draftPrepared];
       if (dates.some((d) => d !== null && !ISO_DATE.test(d)))
         problems.push(`${where}: dates must be YYYY-MM-DD`);
       if (v.status !== 'draft' && (v.publishedOn === null || v.effectiveOn === null))
@@ -253,6 +273,8 @@ export function registryProblems(hasContent: (key: string) => boolean): string[]
       if (v.publishedOn && v.effectiveOn && v.effectiveOn < v.publishedOn)
         problems.push(`${where}: effective before published`);
       if (!v.approval.trim()) problems.push(`${where}: no approval status`);
+      if (v.status === 'published' && v.legalReview !== 'completed')
+        problems.push(`${where}: legal review must be completed before publication`);
       if (v.status !== 'draft' && !v.materialChanges.trim())
         problems.push(`${where}: no summary of changes`);
       if (v.status !== 'draft' && !hasContent(v.contentKey))

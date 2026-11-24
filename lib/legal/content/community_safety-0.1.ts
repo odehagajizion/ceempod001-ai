@@ -8,13 +8,19 @@
  * and Publication Checklist (Not Part of Public Policy)" is not part of the policy and is kept in
  * docs/phase2/L1_POLICY_PUBLISHING.md instead. A word-for-word comparison found no word added, removed or reordered.
  *
- * Never edit this text. A change is a new version with its own file.
- * SHA-256 of the text: d416436a7484ce469424ae69d037b253abcaa42b849d1e3236d4503bf93bb447
+ * AMENDED on 24 November 2026, as directed by the founder: contacts (pending verification), the policy date rules and
+ * the legal-review status, and R-26 where relevant. Each change is listed in docs/phase2/L1_POLICY_PUBLISHING.md.
+ * As-supplied SHA-256: d416436a7484ce469424ae69d037b253abcaa42b849d1e3236d4503bf93bb447
+ * Never edit this text otherwise. After publication, a change is a new version with its own file.
+ * SHA-256 of the text: 997940d85f5025d2b9b3353c85701180f6eb58623e4af1ddb20751e0272a2d54
  */
 export const COMMUNITY_SAFETY_0_1 = `Document: Community and Safety Policy
 Version: 0.1
 Status: Founder-review draft — pending legal review and implementation verification
-Prepared: 24 November 2026
+Legal review: Pending — independent Nigerian legal counsel
+Draft prepared: 24 November 2026
+Last updated: To be set to the date of final approved publication
+Next review: Within 12 months of publication, or earlier after a material legal or product change
 Entity: Ceempod Technologies Limited
 Platform: Ceempod
 Website: https://ceempod.com
@@ -548,11 +554,11 @@ Where a member believes their rights have been violated, they may seek appropria
 
 Ceempod Technologies Limited
 
-Community and safety contact: To be confirmed
+Community and safety contact: safety@ceempod.com (pending verification)
 
 Reporting channel: To be verified and published
 
-Email: To be published and verified
+Email: safety@ceempod.com (pending verification)
 
 ### Effective Date
 

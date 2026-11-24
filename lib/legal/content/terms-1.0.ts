@@ -7,17 +7,23 @@
  * The policy title is not repeated here: the page shows it as its heading. A word-for-word comparison with the PDF
  * text found no word added, removed or reordered (see docs/phase2/L1_POLICY_PUBLISHING.md).
  *
- * Never edit this text. A change is a new version with its own file.
- * SHA-256 of the text: 48a72ddc030fde27b1c44460f384e8f30593b38aa2b819a3f9d2a1021e097b41
+ * AMENDED on 24 November 2026, as directed by the founder: contacts (pending verification), the policy date rules and
+ * the legal-review status, and R-26 where relevant. Each change is listed in docs/phase2/L1_POLICY_PUBLISHING.md.
+ * As-supplied SHA-256: 48a72ddc030fde27b1c44460f384e8f30593b38aa2b819a3f9d2a1021e097b41
+ * Never edit this text otherwise. After publication, a change is a new version with its own file.
+ * SHA-256 of the text: 91228b14d1f4f108d1d0d5e0021648c2819828385e46a2466fda5a2a38366f35
  */
 export const TERMS_1_0 = `Version: 1.0
 Status: Founder-approved working draft — legal review and implementation verification pending
+Legal review: Pending — independent Nigerian legal counsel
+Draft prepared: 24 November 2026
+Last updated: To be set to the date of final approved publication
 Effective date: To be confirmed before publication
-Last reviewed: 24 November 2026
+Next review: Within 12 months of publication, or earlier after a material legal or product change
 Organisation: Ceempod Technologies Limited
 Website: https://ceempod.com
 Application: https://app.ceempod.com
-Contact: To be confirmed before publication
+Contact: legal@ceempod.com (legal notices) (pending verification)
 
 ## 1. Introduction
 
@@ -217,6 +223,12 @@ Ceempod may restrict, suspend or terminate access where:
 
 Where appropriate, Ceempod will provide notice and an opportunity to address the issue. Immediate restrictions may be necessary in serious cases.
 
+If you delete your account, Ceempod will not automatically delete an entire shared Pod, project or collaborative record solely because of that deletion.
+
+Where there is a lawful basis to preserve shared work, and the rights of the remaining collaborators permit continued retention, Ceempod may preserve the relevant shared material while removing or anonymising your personal information and attribution where appropriate.
+
+Account deletion does not transfer intellectual property ownership to Ceempod or to the remaining collaborators.
+
 Account closure and personal-data handling are governed by the Privacy Policy and Data Retention and Erasure Policy.
 
 ## 16. Disclaimers
@@ -274,7 +286,9 @@ These Terms, together with the policies expressly incorporated into them, form t
 Ceempod Technologies Limited
 Website: https://ceempod.com
 Application: https://app.ceempod.com
-Contact email: To be established and published
+Legal notices: legal@ceempod.com (pending verification)
+Privacy and data rights: privacy@ceempod.com (pending verification)
+Safety reports and complaints: safety@ceempod.com (pending verification)
 Registered office: To be inserted
 
 End of Terms of Service — Draft 1.0

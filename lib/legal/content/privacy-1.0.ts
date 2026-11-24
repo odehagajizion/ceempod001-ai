@@ -9,15 +9,21 @@
  * PUBLICATION CHECKLIST", which says it must not appear on the public page, is kept in
  * docs/phase2/L1_POLICY_PUBLISHING.md instead. A word-for-word comparison found no word added, removed or reordered.
  *
- * Never edit this text. A change is a new version with its own file.
- * SHA-256 of the text: 1b1c75a5c8e88570b20366cddc2f3c9283b0038d606547929113f48d55ee3301
+ * AMENDED on 24 November 2026, as directed by the founder: contacts (pending verification), the policy date rules and
+ * the legal-review status, and R-26 where relevant. Each change is listed in docs/phase2/L1_POLICY_PUBLISHING.md.
+ * As-supplied SHA-256: 1b1c75a5c8e88570b20366cddc2f3c9283b0038d606547929113f48d55ee3301
+ * Never edit this text otherwise. After publication, a change is a new version with its own file.
+ * SHA-256 of the text: 12414d82e2726b6bd8609f7b0110e205d806e987ecda0520ed71b86570ddaf2f
  */
 export const PRIVACY_1_0 = `Document: Privacy Policy
 Version: 1.0
 Status: Founder review — pending legal review and implementation verification
 Document Owner: Ceempod Technologies Limited
-Prepared: 24 November 2026
+Legal review: Pending — independent Nigerian legal counsel
+Draft prepared: 24 November 2026
+Last updated: To be set to the date of final approved publication
 Intended Effective Date: Upon approval and publication
+Next review: Within 12 months of publication, or earlier after a material legal or product change
 Platform: Ceempod
 Website: https://ceempod.com
 Application: https://app.ceempod.com
@@ -69,7 +75,7 @@ It applies to members, applicants, visitors, collaborators, reporters, individua
 
 ## 3. Data Controller and Responsibility
 
-The intended data controller is:
+The data controller is:
 
 Ceempod Technologies Limited
 
@@ -81,9 +87,9 @@ Where third parties process personal data on our behalf, we will seek to ensure 
 
 ### Contact Information
 
-Privacy contact: To be confirmed and published.
+Privacy contact: privacy@ceempod.com (pending verification).
 
-Privacy email: To be verified before publication.
+Privacy email: privacy@ceempod.com (pending verification).
 
 Registered address: To be confirmed and published where required.
 
@@ -707,6 +713,14 @@ Account closure may involve:
 
 Account deletion may affect collaborative projects and contributions.
 
+Ceempod will not automatically delete an entire shared Pod, project or collaborative record solely because one member deletes their account.
+
+Where there is a lawful basis to preserve shared work, and the rights of the remaining collaborators permit continued retention, Ceempod may preserve the relevant shared material while removing or anonymising the departing member's personal information and attribution where appropriate.
+
+Personal data that is no longer necessary will be erased, subject to applicable legal obligations, legitimate retention grounds and the rights of other individuals.
+
+Account deletion does not transfer intellectual property ownership to Ceempod or to the remaining collaborators.
+
 Where a contribution is necessary to preserve a shared project, we will assess appropriate treatment, including:
 
 - Removing identifying information.
@@ -938,9 +952,9 @@ For privacy enquiries, complaints, rights requests, or concerns:
 
 Ceempod Technologies Limited
 
-Privacy contact: To be confirmed
+Privacy contact: privacy@ceempod.com (pending verification)
 
-Email: To be published and verified
+Email: privacy@ceempod.com (pending verification)
 
 Registered address: To be confirmed
 
