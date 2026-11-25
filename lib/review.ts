@@ -17,6 +17,22 @@ export const CRITERIA = [
   'The write-up says what to change next.',
 ] as const;
 
+/**
+ * C2.2: what evidence of a skill can look like, for the two skills whose work is mostly plans and decisions rather than a
+ * built thing. Guidance for reading criterion 2 ("It shows the skill named") only: no score, no extra criterion, and the
+ * decision stays the reviewer's (V-4, V-5 unchanged). DRAFT wording for founder review. Other skills: the four criteria.
+ */
+export const SKILL_GUIDANCE: Readonly<Partial<Record<string, string>>> = {
+  product:
+    'Product management can be shown by a problem statement, user or market findings, a prioritised plan or roadmap, a ' +
+    'specification with acceptance criteria, or a decision write-up. Look for the member’s own reasoning about users, ' +
+    'priorities and trade-offs, not only the finished document.',
+  business:
+    'Business and entrepreneurship can be shown by a business model or canvas, a costed plan or simple budget, pricing ' +
+    'or market sizing, customer conversations, or a pitch. Look for stated assumptions and numbers or claims that can be ' +
+    'followed. Real revenue or a registered business is not needed.',
+};
+
 export const RATINGS = [
   { value: 'not_yet', label: 'Not yet' },
   { value: 'meets', label: 'Meets' },

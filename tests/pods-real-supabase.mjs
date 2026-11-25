@@ -208,6 +208,42 @@ try {
     const axe = await axeSerious(founder);
     return [warns && first && axe.length === 0, `dialog warns: ${warns}; first-use guidance: ${first}; axe serious: ${axe.length}`];
   }, founder);
+
+  // PD-7 (C2.2): the two newer catalogue skills work as focus skills, and Discover's skill filter recognises them.
+  await check('PD-7', 'Focus skills Product management and Business and entrepreneurship; Discover filters by them', async () => {
+    const NEW_POD = 'Market stall plan';
+    stage = 'start a Pod with the new skills';
+    await founder.goto(SITE + '/pods/new', { waitUntil: 'networkidle' });
+    await founder.getByLabel('Pod name').fill(NEW_POD);
+    await founder.getByLabel('What will the Pod work on?').fill('Plan, cost and price a small market stall business together.');
+    await founder.getByRole('checkbox', { name: 'Product management', exact: true }).check();
+    await founder.getByRole('checkbox', { name: 'Business and entrepreneurship', exact: true }).check();
+    await founder.getByRole('radio', { name: '3 to 6 hours a week' }).check();
+    await founder.getByRole('radio', { name: 'A weekly check-in' }).check();
+    await Promise.all([
+      founder.waitForURL((u) => /^\/pods\/[0-9a-f-]{36}$/.test(u.pathname), { timeout: 20000 }),
+      founder.click('form[aria-label="Start a Pod"] button[type="submit"]'),
+    ]);
+    const newPath = new URL(founder.url()).pathname;
+    const podText = await mainText(founder);
+    const named = podText.includes('Product management') && podText.includes('Business and entrepreneurship');
+    stage = 'Discover by skill';
+    await outsider.goto(SITE + '/discover?skill=business', { waitUntil: 'networkidle' });
+    const filterValue = await outsider.getByLabel('Focus skill').inputValue();
+    const card = outsider.locator('[data-pod-card]', { hasText: NEW_POD });
+    const found = (await card.count()) === 1;
+    const cardNames = found && ((await card.textContent()) ?? '').includes('Business and entrepreneurship');
+    const axe = await axeSerious(outsider);
+    await outsider.goto(SITE + '/discover?skill=design', { waitUntil: 'networkidle' });
+    const notUnderDesign = (await outsider.locator('[data-pod-card]', { hasText: NEW_POD }).count()) === 0;
+    stage = 'close it again';
+    await founder.goto(SITE + newPath, { waitUntil: 'networkidle' });
+    await founder.click('button:has-text("Close this Pod")');
+    await founder.waitForSelector('dialog[open]', { timeout: 5000 });
+    await Promise.all([founder.waitForURL((u) => u.pathname === '/pods', { timeout: 20000 }), founder.click('dialog[open] button:has-text("Close this Pod")')]);
+    return [named && filterValue === 'business' && found && cardNames && notUnderDesign && axe.length === 0,
+      `Pod page names both skills: ${named}; filter kept: ${filterValue}; found under Business: ${found} (card names it: ${cardNames}); not under Design: ${notUnderDesign}; axe serious: ${axe.length}`];
+  }, outsider);
 } finally {
   await browser?.close();
   app.kill();

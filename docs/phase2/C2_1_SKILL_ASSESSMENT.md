@@ -1,5 +1,7 @@
 # C2.1: skill self-assessment (as built)
 
+> **Updated by C2.2** (`C2_2_UNIFIED_SKILLS.md`): there is now one catalogue of 10 skills, used by goals, evidence, reviewed levels and Pods as well. The separate catalogue described below is now an alias of the shared list.
+
 Branch `phase-2/c2-1-skills`, based on L2 (`c07f54d`). Plan: `C2_1_SKILLS_PLAN.md`.
 
 ## What a member can do

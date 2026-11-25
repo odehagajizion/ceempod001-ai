@@ -821,6 +821,11 @@ await section('e2a discover and my pods without a data source', async () => {
   check(page.url().includes('full=1') && (await page.getByLabel('Focus skill').inputValue()) === 'design', 'filters are a plain GET form: the address keeps them and the form shows them', page.url());
   await open(page, url('/discover?skill=not-a-skill&time=x'));
   check((await page.getByLabel('Focus skill').inputValue()) === '', 'an unknown filter value is ignored');
+  // C2.2: the filter offers the whole catalogue, and a filter by a newer skill is kept.
+  const filterSkills = await page.$$eval('select[name="skill"] option', (os) => os.map((o) => o.value).filter(Boolean));
+  check(filterSkills.length === 10 && filterSkills.at(-2) === 'product' && filterSkills.at(-1) === 'business', 'C2.2: Discover filters by all 10 catalogue skills', filterSkills.join(','));
+  await open(page, url('/discover?skill=business'));
+  check((await page.getByLabel('Focus skill').inputValue()) === 'business', 'C2.2: a Business filter is kept');
   check((await page.$eval('main a[href="/pods/new"]', (a) => a.textContent.trim())) === 'Start a Pod', 'Discover offers to start a Pod');
   check((await page.$$eval('main ol li', (l) => l.length)) === 3, 'How Pods form: three steps');
   await open(page, url('/pods'));
@@ -854,6 +859,9 @@ await section('e2a start a pod (phone width)', async () => {
   await page.getByLabel('What will the Pod work on?').fill('too short');
   for (const n of ['Writing', 'Design', 'Data']) await page.getByRole('checkbox', { name: n, exact: true }).check();
   check(await page.getByRole('checkbox', { name: 'Research', exact: true }).isDisabled(), 'a fourth focus skill cannot be chosen');
+  check((await page.getByRole('checkbox', { name: 'Product management', exact: true }).count()) === 1 &&
+    (await page.getByRole('checkbox', { name: 'Business and entrepreneurship', exact: true }).count()) === 1,
+    'C2.2: Product management and Business and entrepreneurship are focus skills');
   await page.getByRole('radio', { name: '3 to 6 hours a week' }).check();
   await page.getByRole('radio', { name: 'A weekly check-in' }).check();
   await page.click('button:has-text("Create Pod")');

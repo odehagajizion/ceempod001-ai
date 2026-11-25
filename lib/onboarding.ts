@@ -38,6 +38,11 @@ export const EXPERIENCE_OPTIONS: readonly Option[] = [
   { value: 'comfortable', label: 'Comfortable' },
   { value: 'experienced', label: 'Experienced' },
 ];
+/**
+ * C2.2: THE skill catalogue, used everywhere (self-assessment, learning goals, evidence, reviewed levels, Pods, Discover,
+ * profile). It equals private.onboarding_list('skills') exactly, values and order (tests/unit/onboarding.test.ts compares
+ * them with the latest migration). Keys never change; new skills are added at the end.
+ */
 export const SKILL_OPTIONS: readonly Option[] = [
   { value: 'writing', label: 'Writing' },
   { value: 'design', label: 'Design' },
@@ -47,6 +52,8 @@ export const SKILL_OPTIONS: readonly Option[] = [
   { value: 'research', label: 'Research' },
   { value: 'marketing', label: 'Marketing' },
   { value: 'project_help', label: 'Project help' },
+  { value: 'product', label: 'Product management' },
+  { value: 'business', label: 'Business and entrepreneurship' },
 ];
 export const LEARNING_OPTIONS: readonly Option[] = [
   { value: 'user_research', label: 'User research' },

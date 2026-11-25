@@ -1,8 +1,8 @@
 /**
  * C2.1: a member's own skills, per skill (docs/phase2/C2_1_SKILLS_PLAN.md). Pure: no network, no database.
  *
- * One catalogue (SKILL_CATALOGUE = private.skill_catalogue()): the 8 skills used across Ceempod (SKILL_OPTIONS, unchanged:
- * goals, evidence, reviewed levels and Pods keep exactly those) plus Product and Business. For each skill a member lists:
+ * One catalogue for all of Ceempod (C2.2): SKILL_CATALOGUE is SKILL_OPTIONS, which equals private.onboarding_list('skills')
+ * (and private.skill_catalogue(), its alias). For each skill a member lists:
  *   learn       I want to learn this
  *   contribute  I can contribute this            (either or both)
  *   level       SELF-ASSESSED: Exploring, Practising or Demonstrated, or not given. Always shown as self-assessed: it
@@ -14,12 +14,8 @@
 import { SKILL_OPTIONS, type Option } from './onboarding.ts';
 import { validLink } from './profile.ts';
 
-/** The self-assessment catalogue, in order: the 8 existing keys unchanged, then the two C2.1 adds. */
-export const SKILL_CATALOGUE: readonly Option[] = [
-  ...SKILL_OPTIONS,
-  { value: 'product', label: 'Product management' },
-  { value: 'business', label: 'Business and entrepreneurship' },
-];
+/** The one catalogue (C2.2): the same list goals, evidence, reviewed levels and Pods use. Not a copy. */
+export const SKILL_CATALOGUE: readonly Option[] = SKILL_OPTIONS;
 
 export const SELF_LEVELS = [
   {

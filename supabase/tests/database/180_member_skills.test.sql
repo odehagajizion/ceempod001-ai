@@ -20,9 +20,8 @@ grant execute on all functions in schema pg_temp to authenticated;
 select is(private.skill_catalogue(),
   array['writing', 'design', 'front_end', 'back_end', 'data', 'research', 'marketing', 'project_help', 'product', 'business'],
   'catalogue: the 8 existing keys unchanged and in order, plus product and business');
-select is(private.onboarding_list('skills'),
-  array['writing', 'design', 'front_end', 'back_end', 'data', 'research', 'marketing', 'project_help'],
-  'the shared list stays at 8: goals, evidence, reviewed levels (D3) and Pod focus skills are unchanged');
+select is(private.skill_catalogue(), private.onboarding_list('skills'),
+  'C2.2: self-assessment uses the one shared catalogue (goals, evidence, reviewed levels and Pods use it too)');
 select ok(has_table_privilege('authenticated', 'public.member_skills', 'SELECT')
           and not has_table_privilege('authenticated', 'public.member_skills', 'INSERT, UPDATE, DELETE')
           and not has_table_privilege('anon', 'public.member_skills', 'SELECT'),
