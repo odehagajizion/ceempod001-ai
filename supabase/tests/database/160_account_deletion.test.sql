@@ -77,7 +77,7 @@ reset role;
 
 -- ------------------------------------------------------------------------------------------------- shape
 select is((select string_agg(x, ',' order by x) from (
-             select c.conrelid::regclass::text || '.' || a.attname || '=' || c.confdeltype as x
+             select c.conrelid::regclass::text || '.' || a.attname::text || '=' || c.confdeltype::text as x
              from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
              where c.contype = 'f' and c.confrelid = 'public.members'::regclass
                and (c.conrelid::regclass::text, a.attname::text) in (('role_assignments', 'granted_by'), ('role_assignments', 'revoked_by'),
@@ -189,8 +189,12 @@ select throws_ok($$update public.role_assignments set granted_by = null where id
   '42501', null, 'outside a deletion, nobody can detach a reference directly (roles)');
 select throws_ok(format($$update private.appeals set decider_id = null where id = '%s'$$, pg_temp.id('ap3')),
   '42501', null, 'outside a deletion, nobody can detach a reference directly (appeals)');
-select throws_ok(format($$update private.join_requests set decided_by = null, note = 'x' where id = '%s'$$, pg_temp.id('rb')),
-  '42501', null, 'the deletion allowance never lets anything else change');
+-- The allowance itself: only the named references, only to null, and nothing else may change with them.
+select ok(private.only_detached('{"a": 1, "b": 2}', '{"a": null, "b": 2}', array['a'])
+          and not private.only_detached('{"a": 1, "b": 2}', '{"a": null, "b": 3}', array['a'])
+          and not private.only_detached('{"a": 1, "b": 2}', '{"a": 9, "b": 2}', array['a'])
+          and not private.only_detached('{"a": 1, "b": 2}', '{"a": 1, "b": null}', array['a']),
+  'the deletion allowance never lets anything else change, or a reference change to anything but null');
 
 select * from finish();
 rollback;

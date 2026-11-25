@@ -351,7 +351,8 @@ begin
                                jsonb_build_object('outcome', case when p_accept then 'accepted' else 'declined' end));
 end $$;
 
--- When the last remaining member leaves a Pod without a Founder, nobody is left to keep it for: it is erased.
+-- Based on the latest definition (E2b, W-8: a leaver's unfinished tasks return to unassigned). Added: when the last
+-- remaining member leaves a Pod without a Founder, nobody is left to keep it for, so it is erased.
 create or replace function public.leave_pod(p_pod uuid) returns void
   language plpgsql security definer set search_path = '' as $$
 declare
@@ -366,6 +367,8 @@ begin
     raise exception 'the Founder cannot leave while the Pod has members; close it when you are the only one' using errcode = '55000';
   end if;
   update private.pod_members set left_at = now() where id = m.id;
+  update private.pod_tasks set assignee_id = null, updated_at = now()
+  where pod_id = p_pod and assignee_id = me and status <> 'done';
   perform private.record_event(me, 'pod.left', me, 'pod', p_pod, null, '{}');
   if exists (select 1 from private.pods where id = p_pod and founder_id is null)
      and not exists (select 1 from private.pod_members where pod_id = p_pod and left_at is null) then

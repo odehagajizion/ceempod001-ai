@@ -4,13 +4,20 @@
 
 **Branch:** `phase-2/r26-account-deletion`, local only, stacked on L1. **Migration:** `supabase/migrations/20261205120000_r26_account_deletion.sql`. **Test:** `supabase/tests/database/160_account_deletion.test.sql` (41 assertions).
 
-> **Status: written, not executed.** No Docker is available on this machine and GitHub Actions minutes are exhausted, so neither the migration nor its database test has run. The static database guards (602) pass. The database behaviour below is the intended behaviour, read from the code; it is **not verified**.
+> **Status: verified locally (25 November 2026), not yet in CI.** Run on Docker Desktop, through the project's wrappers with the local-engine verification (branch `phase-2/local-engine-verification`), on a fresh `db:reset`:
+> - Every migration applied, including this one.
+> - `db:lint`: clean.
+> - pgTAP: **971 tests in 30 files pass**, including `160_account_deletion` (41/41) and the never-run tests of #19–#21.
+> - Post-run 30/30, API 38/38, post-API 4/4, evidence 1/1, concurrency 12/12.
+> - The first run caught two problems: a regression here (the E2b `leave_pod` step that unassigns a leaver's unfinished tasks had been dropped; fixed, and test W-8 passes again) and two mistakes in the new test (fixed).
+> - **`db:types:check` reports drift, but not from this migration:** the 10 functions of #20 (Guild people) and #21 (ventures) were never added to `lib/supabase/database.types.ts`. Regenerating belongs on those branches.
+> - **Not run locally:** the real-stack browser suites (`test:*-real`) and the CI-only fixture suites.
 
 ## How an account is deleted today (confirmed from the code)
 - **No deletion flow exists.** There is no delete-account screen, server action, API call, function or background job anywhere in the app. The member-facing closure and erasure flow is L3.
 - **The only path is an operator deleting the Auth user.** That cascades to `public.members` (`ON DELETE CASCADE`) and from there to every table that references the member.
 
-| Data | Before this migration | After it (intended, unverified) |
+| Data | Before this migration | After it (verified locally by `160_account_deletion`) |
 |---|---|---|
 | Profile, onboarding, goals, evidence, skill levels, activity signals, conduct acceptance, notices, blocks | Erased (cascade) | Unchanged: erased |
 | Their messages, including in Pod conversations | Erased (cascade) | Unchanged: erased. Personal messages are not kept merely because they sit in a shared Pod. |
@@ -51,11 +58,11 @@
 - **Backups and processors:** nothing here reaches backups or providers. That is operational (Retention §10, §12).
 
 ## Still required (not done here)
-1. **Run the database tests** (Docker and Supabase CLI locally, or CI when Actions minutes return): `npm run db:test`, including `160_account_deletion`, plus `npm run db:types:check`. **This migration must not be merged until they pass.**
+1. **CI:** the database tests pass locally (above). They should also pass in CI before merge, once Actions minutes return. Before that, the generated types for #20 and #21 need regenerating on those branches.
 2. **L3:** the member-facing deletion request, identity check, confirmation and the human review of free text. Apply it to the development project, then production, only with approval.
 3. **Migration order:** it is stacked on #19 → #20 → #21 → K → L1. It deploys after them.
 
 ## Database testing approach (founder decision)
-- **Local:** Docker and the Supabase CLI, through the existing wrappers (`npm run db:start`, `db:reset`, `db:test`). They refuse any command outside their allow-list and any hosted project. **Docker is not installed on this machine**, so every database check above is unverified.
+- **Local:** Docker Desktop and the Supabase CLI, through the existing wrappers (`npm run db:start`, `db:reset`, `db:test`). They refuse any command outside their allow-list and any hosted project. This now works on a Windows machine with Docker Desktop, after the per-shell opt-in `CEEMPOD_LOCAL_ENGINE=docker-desktop` (positive local-engine verification, finding F-2, on branch `phase-2/local-engine-verification`).
 - **The separate development Supabase project, for controlled remote integration tests:** the current tooling is local-only by design. `db:guard` fails on any hosted reference in the repository, and the CLI policy refuses commands that are not allowed. Using the development project means a deliberate, reviewed change to that tooling: for example, its project reference and keys only in local environment files, never committed; an explicit allow-list of that one project; and production still refused. **This has not been changed**, because it needs approval.
 - **Production stays separate:** nothing here contacts or changes any hosted project.
