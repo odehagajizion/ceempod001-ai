@@ -210,6 +210,13 @@ jobs:
           path: test-results/mfa-real-supabase.json
           if-no-files-found: warn
           retention-days: 30
+      # The race needs a database with NO Guild lead. The Guild people and venture fixtures above each make a
+      # fixture account a Guild lead, so the stack is reset (and the fixture accounts recreated) first. Running the
+      # race earlier instead breaks the review and venture checks: it leaves a lead behind on purpose.
+      - name: Reset the local database for the bootstrap race
+        env:
+          CEEMPOD_CONFIRM_LOCAL_RESET: reset-local-database
+        run: npm run db:reset
       - name: B3 bootstrap race (two sessions; last database step, leaves a test Guild lead in this disposable stack)
         run: npm run db:test:concurrency
       - name: Keep the checklist results
