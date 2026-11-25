@@ -46,6 +46,7 @@ export function FindAndGrant() {
         className={styles.form}
         aria-label="Find a person"
         data-find-member
+        noValidate
       >
         <Outcome state={found} />
         <TextField
@@ -86,6 +87,7 @@ export function FindAndGrant() {
             className={styles.form}
             aria-label={`Grant a role to ${member.name}`}
             data-grant-role
+            noValidate
           >
             <input type="hidden" name="member" value={member.memberId} />
             <Outcome state={granted} />
@@ -137,6 +139,7 @@ export function RevokeRole({ assignmentId, label }: { assignmentId: string; labe
       className={styles.form}
       aria-label={`Revoke ${label}`}
       data-revoke-role
+      noValidate
     >
       <input type="hidden" name="assignment" value={assignmentId} />
       <Outcome state={state} />
