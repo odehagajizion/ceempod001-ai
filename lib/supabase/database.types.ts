@@ -238,6 +238,9 @@ isOneToOne: false
 "add_task":
 { Args: { "p_assignee": string,"p_description": string,"p_due": string,"p_pod": string,"p_title": string }; Returns: string
                            },
+"add_venture_note":
+{ Args: { "p_application": string,"p_note": string }; Returns: undefined
+                           },
 "archive_task":
 { Args: { "p_task": string }; Returns: undefined
                            },
@@ -283,6 +286,9 @@ isOneToOne: false
 "decide_request":
 { Args: { "p_accept": boolean,"p_reason"?: string,"p_request": string }; Returns: undefined
                            },
+"decide_venture":
+{ Args: { "p_application": string,"p_feedback": string,"p_outcome": string }; Returns: undefined
+                           },
 "declare_conflict":
 { Args: { "p_assignment": string }; Returns: undefined
                            },
@@ -297,6 +303,9 @@ isOneToOne: false
                            },
 "file_appeal":
 { Args: { "p_assignment": string,"p_reason": string }; Returns: string
+                           },
+"find_member_for_grant":
+{ Args: { "p_email": string }; Returns: Json
                            },
 "get_appeal_case":
 { Args: { "p_appeal": string }; Returns: Json
@@ -352,6 +361,9 @@ isOneToOne: false
 "get_my_safety_cases":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"get_my_ventures":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "get_pod":
 { Args: { "p_pod": string }; Returns: Json
                            },
@@ -364,8 +376,17 @@ isOneToOne: false
 "get_reviewer_options":
 { Args: { "p_evidence": string }; Returns: Json
                            },
+"get_role_holders":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "get_safety_reviewers":
 { Args: { "p_report": string }; Returns: Json
+                           },
+"get_venture_application":
+{ Args: { "p_application": string }; Returns: Json
+                           },
+"get_venture_queue":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_workspace":
 { Args: { "p_archived"?: boolean,"p_pod": string }; Returns: Json
@@ -393,6 +414,9 @@ isOneToOne: false
                            },
 "request_to_join":
 { Args: { "p_label": string,"p_note": string,"p_pod": string }; Returns: string
+                           },
+"resubmit_venture":
+{ Args: { "p_application": string,"p_proposal": Json }; Returns: undefined
                            },
 "revoke_role":
 { Args: { "p_assignment": string,"p_reason": string }; Returns: undefined
@@ -424,8 +448,14 @@ isOneToOne: false
 "start_revision":
 { Args: { "p_evidence": string }; Returns: string
                            },
+"start_venture_review":
+{ Args: { "p_application": string }; Returns: undefined
+                           },
 "submit_evidence":
 { Args: { "p_evidence": string }; Returns: undefined
+                           },
+"submit_venture":
+{ Args: { "p_proposal": Json }; Returns: string
                            },
 "unblock_member":
 { Args: { "p_member": string }; Returns: undefined
