@@ -44,7 +44,7 @@ The 8 original keys are unchanged and keep their order. New skills are only ever
 | D1 learning goals | Product and Business can be chosen as a goal's skill. | One active goal; ownership; validation. |
 | Evidence | Evidence can be submitted for both skills. | Validation, locking, RLS, reviewer assignment by the Guild lead, conflict checks. |
 | D3 reviewed levels | Both skills are listed and start at Exploring. | They rise only through a review that meets the standard, one step at a time. No automatic demotion; appeals unchanged. A self-assessed level never raises a reviewed one. |
-| Review screen | For these two skills only, a short note under "Rubric and decision" describes what evidence of the skill can look like (`SKILL_GUIDANCE` in `lib/review.ts`). | The 4 criteria, the ratings and the decision are unchanged. There is no score and no extra criterion. **Draft wording for founder review.** |
+| Review screen | For these two skills only, a short note under "Rubric and decision" describes what evidence of the skill can look like (`SKILL_GUIDANCE` in `lib/review.ts`). | The 4 criteria, the ratings and the decision are unchanged. There is no score and no extra criterion. Wording approved by the founder on 25 November 2026. |
 | Pods and Discover | Both skills can be Pod focus skills, and the Discover filter offers them. | 1 to 3 focus skills; no matching, ranking or recommendations. |
 | C2.1 self-assessment | No behaviour change: it already offered all 10. | Learn and contribute boxes; self-assessed levels; optional links; history; private by default. |
 

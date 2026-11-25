@@ -20,7 +20,7 @@ export const CRITERIA = [
 /**
  * C2.2: what evidence of a skill can look like, for the two skills whose work is mostly plans and decisions rather than a
  * built thing. Guidance for reading criterion 2 ("It shows the skill named") only: no score, no extra criterion, and the
- * decision stays the reviewer's (V-4, V-5 unchanged). DRAFT wording for founder review. Other skills: the four criteria.
+ * decision stays the reviewer's (V-4, V-5 unchanged). Wording approved by the founder, 25 November 2026. Other skills: the four criteria.
  */
 export const SKILL_GUIDANCE: Readonly<Partial<Record<string, string>>> = {
   product:
