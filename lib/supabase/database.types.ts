@@ -298,6 +298,9 @@ isOneToOne: false
 "file_appeal":
 { Args: { "p_assignment": string,"p_reason": string }; Returns: string
                            },
+"find_member_for_grant":
+{ Args: { "p_email": string }; Returns: Json
+                           },
 "get_appeal_case":
 { Args: { "p_appeal": string }; Returns: Json
                            },
@@ -363,6 +366,9 @@ isOneToOne: false
                            },
 "get_reviewer_options":
 { Args: { "p_evidence": string }; Returns: Json
+                           },
+"get_role_holders":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_safety_reviewers":
 { Args: { "p_report": string }; Returns: Json
