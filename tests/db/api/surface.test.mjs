@@ -86,6 +86,7 @@ const B2_TABLES = [
   '/rpc/get_my_skill_history',
   '/rpc/get_my_ventures',
   '/rpc/get_pod',
+  '/rpc/get_pod_skill_coverage',
   '/rpc/get_report_queue',
   '/rpc/get_review_case',
   '/rpc/get_reviewer_options',

@@ -334,7 +334,7 @@ export function ProfileScreen({
             <ProfileRows view={previews[preview]} />
           </div>
           {preview === 'my_pods' && (
-            <p className={styles.muted}>Pods are not live yet, so for now nobody else sees this view.</p>
+            <p className={styles.muted}>Current members of your Pods see this view.</p>
           )}
           <p className={styles.muted}>
             The Guild sees exactly what a signed-in member sees. Each Guild view appears in your access log.

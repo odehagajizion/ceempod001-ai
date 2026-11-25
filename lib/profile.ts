@@ -28,7 +28,7 @@ export const AUDIENCES = [
   {
     value: 'my_pods',
     label: 'My Pods',
-    hint: 'Members of Pods you belong to. Pods are not live yet, so for now this means only you.',
+    hint: 'Current members of Pods you belong to. When you leave a Pod, its members no longer can.',
   },
   { value: 'all_members', label: 'All members', hint: 'Anyone with a Ceempod account, and the Guild.' },
 ] as const;
@@ -75,7 +75,7 @@ export function widenQuestion(row: RowId, to: Audience): { title: string; body: 
       }
     : {
         title: `Share your ${what} with your Pods?`,
-        body: `Members of Pods you belong to will be able to see your ${what}. Pods are not live yet, so for now nobody else can. You can make it private again at any time.`,
+        body: `Current members of Pods you belong to will be able to see your ${what}. When you leave a Pod, its members no longer can. You can make it private again at any time.`,
         confirm: 'Share with my Pods',
       };
 }

@@ -10,7 +10,9 @@ import {
   LIMITS,
   RHYTHM,
   WEEKLY_TIME,
+  coverageLine,
   parseCard,
+  parseCoverage,
   parseCards,
   parseDetail,
   parseMyPods,
@@ -99,4 +101,33 @@ test('E-3, E-4: a Pod page reads members and (for the Founder) requests; a missi
   assert.deepEqual(d.requests, [{ requestId: ID2, name: 'A Ceempod member', note: 'Hello', label: 'learner', requestedAt: 't' }]);
   assert.equal(parseDetail({ pod_id: ID, founder_is_me: 'true' })?.founderIsMe, false);
   assert.equal(parseDetail({}), null);
+});
+
+test('E3: skill coverage is read defensively; counts only, never above the members who share', () => {
+  assert.equal(parseCoverage(null), null);
+  assert.equal(parseCoverage([]), null);
+  const c = parseCoverage({
+    members: 4,
+    sharing: 2,
+    skills: [
+      { skill: 'design', contribute: 1, learn: 2 },
+      { skill: 'business', contribute: 9, learn: -1 },
+      { skill: 'astrology', contribute: 1, learn: 1 },
+      { skill: 'product', contribute: '1', learn: 1.5, names: ['Ada'] },
+    ],
+  });
+  assert.deepEqual(c, {
+    members: 4,
+    sharing: 2,
+    skills: [
+      { skill: 'design', contribute: 1, learn: 2 },
+      { skill: 'business', contribute: 2, learn: 0 },
+      { skill: 'product', contribute: 0, learn: 0 },
+    ],
+  });
+  assert.equal(parseCoverage({ members: 1, sharing: 5, skills: [] })?.sharing, 1, 'sharing never exceeds members');
+  assert.equal(coverageLine({ skill: 'design', contribute: 1, learn: 2 }), '1 can contribute, 2 learning');
+  assert.equal(coverageLine({ skill: 'design', contribute: 0, learn: 1 }), 'No one contributes it yet, 1 learning');
+  assert.equal(coverageLine({ skill: 'design', contribute: 0, learn: 0 }), 'No one contributes it yet');
+  assert.doesNotMatch(JSON.stringify(c), /Ada|score|rank/);
 });

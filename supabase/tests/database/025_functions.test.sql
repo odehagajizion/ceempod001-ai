@@ -104,6 +104,8 @@ insert into allow_list values
   -- C2.1: the member's own skills and their history (self-assessed; never a reviewed level)
   ('public.save_my_skills(p_skills jsonb)', 'authenticated'),
   ('public.get_my_skill_history()', 'authenticated'),
+  -- E3: a Pod's skill coverage, for its members only (counts of shared self-assessments; no names)
+  ('public.get_pod_skill_coverage(p_pod uuid)', 'authenticated'),
   ('public.get_venture_queue()', 'authenticated'),
   ('public.get_venture_application(p_application uuid)', 'authenticated'),
   ('public.start_venture_review(p_application uuid)', 'authenticated'),
