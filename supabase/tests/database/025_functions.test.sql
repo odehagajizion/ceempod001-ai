@@ -98,6 +98,9 @@ insert into allow_list values
   ('public.submit_venture(p_proposal jsonb)', 'authenticated'),
   ('public.resubmit_venture(p_application uuid, p_proposal jsonb)', 'authenticated'),
   ('public.get_my_ventures()', 'authenticated'),
+  -- L2: the member's own sign-up declarations (checked by the database: confirmed email, published versions)
+  ('public.record_policy_declarations(p_age_18_plus boolean, p_terms_agreed boolean, p_privacy_acknowledged boolean, p_terms_version text, p_privacy_version text, p_age_version text)', 'authenticated'),
+  ('public.get_my_policy_status()', 'authenticated'),
   ('public.get_venture_queue()', 'authenticated'),
   ('public.get_venture_application(p_application uuid)', 'authenticated'),
   ('public.start_venture_review(p_application uuid)', 'authenticated'),

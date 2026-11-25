@@ -6,7 +6,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as playwright from 'playwright';
-import { VIEWPORTS, root, sessionCookie, startServer, testPassword, useTestSession } from './lib.mjs';
+import { VIEWPORTS, root, sessionCookie, startServer, testPassword, tickDeclarations, useTestSession } from './lib.mjs';
 
 const ENGINE = process.env.BROWSER || 'chromium';
 if (!['chromium', 'webkit', 'firefox'].includes(ENGINE)) throw new Error(`Unknown BROWSER "${ENGINE}"`);
@@ -33,7 +33,7 @@ const SIGNED_OUT = ['/', '/sign-in', '/sign-up', '/forgot-password', '/legal', '
 const SIGNED_IN = [
   '/home', '/learn', '/discover', '/pods', '/pods/new', '/inbox', '/community', '/profile', '/settings', '/settings/privacy',
   '/settings/security', '/settings/access-log', '/notices', '/help', '/onboarding', '/ventures/apply', '/ventures/applications',
-  '/guild', '/design', '/design/guild', '/settings/legal',
+  '/guild', '/design', '/design/guild', '/settings/legal', '/legal/accept',
 ];
 const nonceOf = (csp) => /'nonce-([^']+)'/.exec(csp ?? '')?.[1] ?? null;
 
@@ -131,6 +131,7 @@ try {
     await up.goto(server.url + '/sign-up', { waitUntil: 'networkidle' });
     await up.fill('#auth-email', `csp-up-${Date.now()}@example.test`);
     await up.fill('#auth-password', testPassword());
+    await tickDeclarations(up); // L2 (the test policy fixture is on for this server)
     await up.click('button[type="submit"]');
     await up.waitForSelector('main [role="status"]', { timeout: 15000 });
     record('B-5 the sign-up form posts (Check your email)', ((await up.textContent('main [role="status"]')) ?? '').includes('Check your email'));

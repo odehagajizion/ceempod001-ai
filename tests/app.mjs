@@ -2,7 +2,7 @@
 // Usage: npm run build && node tests/app.mjs
 import AxeBuilder from '@axe-core/playwright';
 import { request as httpRequest } from 'node:http';
-import { startServer, newPage, pageFor, launch, open, useTestSession, sessionCookie, signInAs, testPassword, VIEWPORTS, TARGET } from './lib.mjs';
+import { startServer, newPage, pageFor, launch, open, useTestSession, sessionCookie, signInAs, testPassword, tickDeclarations, VIEWPORTS, TARGET } from './lib.mjs';
 
 if (TARGET !== 'next') { console.log('tests/app.mjs applies to the Next.js app only (TARGET=next).'); process.exit(0); }
 
@@ -94,7 +94,7 @@ await section('account menu', async () => {
 
 // ---------- 5. Touch targets: interactive controls at least 44 px (handoff §8.9)
 await section('targets', async () => {
-  const pages = ['/legal', '/legal/terms', '/settings/legal', '/home', '/design', '/settings/privacy', '/sign-in', '/sign-up', '/onboarding', '/design/dashboard', '/discover', '/pods', '/pods/new', '/pods/00000000-0000-4000-8000-000000000001', '/ventures/apply', '/ventures/applications', '/guild', '/design/guild', '/profile', '/settings', '/settings/notifications', '/settings/access-log', '/notices', '/inbox', '/help', '/design/states', '/this-route-does-not-exist'];
+  const pages = ['/legal', '/legal/terms', '/legal/accept', '/settings/legal', '/home', '/design', '/settings/privacy', '/sign-in', '/sign-up', '/onboarding', '/design/dashboard', '/discover', '/pods', '/pods/new', '/pods/00000000-0000-4000-8000-000000000001', '/ventures/apply', '/ventures/applications', '/guild', '/design/guild', '/profile', '/settings', '/settings/notifications', '/settings/access-log', '/notices', '/inbox', '/help', '/design/states', '/this-route-does-not-exist'];
   for (const [p, vp] of pages.flatMap((p) => [[p, VIEWPORTS.desktop], [p, VIEWPORTS.mobile]])) {
     const page = await pageFor(browser, vp, p);
     await open(page, url(p));
@@ -197,7 +197,7 @@ const axeRun = async (p, vp, label) => {
   const v = r.violations;
   check(v.length === 0, `axe ${label}: no violations`, v.map((x) => `${x.id} (${x.impact}, ${x.nodes.length})`).join(', '));
 };
-for (const [p, label] of [['/legal', '/legal'], ['/legal/privacy', '/legal/privacy'], ['/settings/legal', '/settings/legal'], ['/home', '/home'], ['/design', '/design'], ['/settings/access-log', '/settings/access-log'], ['/onboarding', '/onboarding'], ['/sign-up', '/sign-up'], ['/design/dashboard', '/design/dashboard'], ['/discover', '/discover'], ['/pods', '/pods'], ['/pods/new', '/pods/new'], ['/pods/00000000-0000-4000-8000-000000000001', '/pods/[podId]'], ['/ventures/apply', '/ventures/apply'], ['/ventures/applications', '/ventures/applications'], ['/guild', '/guild'], ['/design/guild', '/design/guild'], ['/profile', '/profile'], ['/settings', '/settings'], ['/settings/privacy', '/settings/privacy'], ['/settings/notifications', '/settings/notifications'], ['/inbox', '/inbox'], ['/help', '/help'], ['/notices', '/notices'], ['/design/states', '/design/states']]) {
+for (const [p, label] of [['/legal', '/legal'], ['/legal/privacy', '/legal/privacy'], ['/legal/accept', '/legal/accept'], ['/settings/legal', '/settings/legal'], ['/home', '/home'], ['/design', '/design'], ['/settings/access-log', '/settings/access-log'], ['/onboarding', '/onboarding'], ['/sign-up', '/sign-up'], ['/design/dashboard', '/design/dashboard'], ['/discover', '/discover'], ['/pods', '/pods'], ['/pods/new', '/pods/new'], ['/pods/00000000-0000-4000-8000-000000000001', '/pods/[podId]'], ['/ventures/apply', '/ventures/apply'], ['/ventures/applications', '/ventures/applications'], ['/guild', '/guild'], ['/design/guild', '/design/guild'], ['/profile', '/profile'], ['/settings', '/settings'], ['/settings/privacy', '/settings/privacy'], ['/settings/notifications', '/settings/notifications'], ['/inbox', '/inbox'], ['/help', '/help'], ['/notices', '/notices'], ['/design/states', '/design/states']]) {
   await section(`axe ${p}`, () => axeRun(p, VIEWPORTS.desktop, `${label} @1440`));
   await section(`axe ${p} mobile`, () => axeRun(p, VIEWPORTS.mobile, `${label} @390`));
 }
@@ -225,6 +225,7 @@ const stubFromBrowser = (page) => {
 const signInWith = async (page, email, password) => {
   await page.fill('#auth-email', email);
   await page.fill('#auth-password', password);
+  await tickDeclarations(page); // L2: sign-up only (the test policy fixture is on for this server)
   // Wait for the server's answer (the action POST) and for the form to settle, never for a fixed time.
   await Promise.all([
     page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).origin === new URL(page.url()).origin),
@@ -233,6 +234,8 @@ const signInWith = async (page, email, password) => {
   await page.waitForFunction(() => !document.querySelector('form[aria-busy="true"]'));
 };
 const rand = () => Math.random().toString(36).slice(2, 10);
+/** L2: the three declaration boxes, ticked (versions come from the page's hidden fields). */
+const DECLARED = { declare_age: 'yes', declare_terms: 'yes', declare_privacy: 'yes' };
 /** Focus moves after the re-render (an effect); wait up to 3 s for it, never skip the check. */
 const focusMovesTo = (page, id) => page.waitForFunction((x) => document.activeElement?.id === x, id, { timeout: 3000 }).then(() => true, () => false);
 const unescape = (v) => v.replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
@@ -270,7 +273,7 @@ await section('c1 sign-up, sign-out and sign-in', async () => {
   const password = testPassword();
   await open(page, url('/sign-up'));
   check(!(await page.$('[data-backend-notice]')), 'with the auth service configured, sign-up no longer says accounts are closed');
-  check((await page.textContent('main')).includes('Minimum age') && (await page.textContent('main')).includes('no age check is made'), 'age rules are a marked placeholder only: no age check is built');
+  check((await page.$$('[data-declarations] input[type="checkbox"]')).length === 3, 'L2: sign-up shows the three declarations (test policy fixture on)');
   // Email confirmation on (Supabase's default, required for launch): the link in the email finishes sign-up.
   server.stub.setAutoConfirm(false);
   let checkEmail;
@@ -546,7 +549,7 @@ await section('c1 answers do not reveal accounts (findings from the real-Supabas
     const resetUnknown = await (await postForm('/forgot-password', forgot, { email: unknown })).text();
     check(resetKnown.includes('Check your email') && !resetKnown.includes('Too many attempts') && resetUnknown.includes('Check your email'), 'password reset inside the service’s email interval gets the same answer as an unknown address');
     const signUp = await pageForm('/sign-up');
-    const upKnown = await (await postForm('/sign-up', signUp, { email: known, password: testPassword() })).text();
+    const upKnown = await (await postForm('/sign-up', signUp, { email: known, password: testPassword(), ...DECLARED })).text();
     check(upKnown.includes('Check your email') && !upKnown.includes('Too many attempts'), 'sign-up inside the service’s email interval gets the neutral “check your email” answer');
   } finally {
     server.stub.emailIntervalFor(known, false);
@@ -1096,6 +1099,11 @@ await section('ui-1e interface states', async () => {
 // ---------- 8. No external font requests anywhere in the app (self-hosted, A1)
 // ---------- 7g. L1: policy publishing. Public pages, one source of truth, honest until the approved texts are added.
 await section('l1 policy pages', async () => {
+  // The REAL registry (test policy fixture off): nothing is published, so every page is honest about it and sign-up
+  // is closed (L2, fail closed). A second server, so the rest of the suite keeps the fixture.
+  const real = await startServer(3105, { policies: 'real' });
+  const url = (p) => real.url + p;
+  try {
   const POLICIES = [
     ['/legal/terms', 'Terms of Service'],
     ['/legal/privacy', 'Privacy Policy'],
@@ -1135,13 +1143,77 @@ await section('l1 policy pages', async () => {
   check((await fetch(url('/legal/terms?version=1.0'))).status === 404, 'an unknown version is 404 (no draft or invented version is reachable)');
   await open(page, url('/sign-up'));
   const signUpLinks = await page.$$eval('[data-signup-policies] a', (as) => as.map((a) => a.getAttribute('href')));
-  check(JSON.stringify(signUpLinks) === JSON.stringify(['/legal/terms', '/legal/privacy', '/legal/age-eligibility', '/legal']), 'sign-up links to the Terms, Privacy and Age policies (reading only; acceptance is L2)', signUpLinks.join(', '));
-  const age = await page.textContent('main');
-  check(age.includes('18 and over') && !age.includes('Age rules have not been decided') && !(await page.$('input[name*="age" i]')), 'sign-up states the approved 18+ rule and builds no age check yet');
+  check(JSON.stringify(signUpLinks) === JSON.stringify(['/legal/terms', '/legal/privacy', '/legal/age-eligibility', '/legal']), 'sign-up links to the Terms, Privacy and Age policies', signUpLinks.join(', '));
+  check(((await page.textContent('[data-signup-closed]')) ?? '').includes('Sign-up is not open yet') && !(await page.$('#auth-email')) && !(await page.$('[data-declarations]')),
+    'L2 fail closed: with the required policies unpublished, sign-up is closed (no form, no declarations)');
   check(!!(await page.$('footer a[href="/legal"]')), 'the sign-in and sign-up frame links to the policies');
   await page.close();
   const r = await fetch(url('/settings/legal'), { redirect: 'manual' });
   check(r.status >= 300 && r.status < 400 && (r.headers.get('location') ?? '').includes('/sign-in'), '/settings/legal needs a session');
+  } finally {
+    real.stop();
+  }
+});
+
+await section('l2 sign-up declarations', async () => {
+  // With the TEST policy fixture on (versions 0.1 of the Terms, Privacy and Age policies; never a real policy).
+  const LABELS = [
+    'I confirm that I am 18 years of age or older.',
+    'I have read and agree to Ceempod’s Terms of Service.',
+    'I have read Ceempod’s Privacy Policy and understand how my personal data is processed.',
+  ];
+  const page = await visitorPage();
+  await open(page, url('/sign-up'));
+  const labels = await page.$$eval('[data-declarations] label', (ls) => ls.map((l) => l.textContent.trim()));
+  check(JSON.stringify(labels) === JSON.stringify(LABELS), 'L2: three separate declarations, word for word', labels.join(' | '));
+  const ticked = await page.$$eval('[data-declarations] input[type="checkbox"]', (bs) => bs.map((b) => b.checked));
+  check(ticked.length === 3 && ticked.every((t) => !t), 'L2: none is ticked for you');
+  const links = await page.$$eval('[data-declarations] a', (as) => as.map((a) => a.getAttribute('href')));
+  check(JSON.stringify(links) === JSON.stringify(['/legal/age-eligibility?version=0.1', '/legal/terms?version=0.1', '/legal/privacy?version=0.1']),
+    'L2: each policy is linked with the version in force', links.join(', '));
+
+  // In the browser: a box left unticked stops the form, with a message for each, and nothing is sent.
+  const email = `decl-${rand()}@example.test`;
+  await page.fill('#auth-email', email);
+  await page.fill('#auth-password', testPassword());
+  await page.check('input[name="declare_age"]');
+  await page.click('button[type="submit"]');
+  const errs = await page.$$eval('[data-declarations] [id$="-error"]', (ps) => ps.map((p) => p.id));
+  check(JSON.stringify(errs) === JSON.stringify(['declare_terms-error', 'declare_privacy-error']) && !server.stub.mailTo(email),
+    'L2: each unticked declaration gets its own message; no account email is sent', errs.join(', '));
+  check((await page.evaluate(() => document.activeElement?.getAttribute('name'))) === 'declare_terms', 'L2: focus moves to the first unticked declaration');
+
+  // On the server: a direct request cannot skip the declarations or use a version that is no longer in force.
+  const form = await pageForm('/sign-up');
+  const direct = `direct-${rand()}@example.test`;
+  const none = await (await postForm('/sign-up', form, { email: direct, password: testPassword() })).text();
+  check(none.includes('Agree to the Terms of Service') && !none.includes('Check your email') && !server.stub.mailTo(direct),
+    'L2 server side: a direct POST without the declarations creates no account');
+  const forged = await (await postForm('/sign-up', form, { email: direct, password: testPassword(), declare_age: 'on', declare_terms: 'on', declare_privacy: 'on' })).text();
+  check(!forged.includes('Check your email') && !server.stub.mailTo(direct), 'L2 server side: only the form\'s own "yes" counts as ticked');
+  const staleForm = form.map(([n, v]) => [n, n === 'version_terms' ? '0.0' : v]);
+  const stale = await (await postForm('/sign-up', staleForm, { email: direct, password: testPassword(), ...DECLARED })).text();
+  check(stale.includes('A policy changed') && !server.stub.mailTo(direct), 'L2 server side: a version that is not in force is refused');
+  // The stand-in auto-confirms email here, so a successful sign-up has a session at once and is sent to onboarding
+  // (303), where the declarations are recorded; with confirmation on, it answers "Check your email" instead.
+  const okRes = await postForm('/sign-up', form, { email: direct, password: testPassword(), ...DECLARED });
+  const ok = await okRes.text();
+  const toOnboarding = okRes.status === 303 && (okRes.headers.get('location') ?? '').includes('/onboarding');
+  check(toOnboarding || ok.includes('Check your email'), 'L2: with the three declarations, sign-up goes ahead (they are recorded after the email is confirmed)',
+    `${okRes.status} ${okRes.headers.get('location') ?? ''} ${['Too many attempts', 'not open', 'Agree to', 'policy changed'].filter((k) => ok.includes(k)).join(', ')}`);
+  await page.close();
+
+  // Existing members: the confirmation page; the app is not blocked when the status cannot be read (no database here:
+  // the database itself refuses member actions without the declarations).
+  const member = await newPage(browser, VIEWPORTS.desktop);
+  await open(member, url('/legal/accept'));
+  check((await member.textContent('h1'))?.trim() === 'Confirm your declarations' && (await member.$$('[data-accept-form] input[type="checkbox"]')).length === 3,
+    '/legal/accept: the three declarations for an existing member');
+  const robots = await member.$eval('meta[name="robots"]', (m) => m.getAttribute('content')).catch(() => '');
+  check(/noindex/.test(robots), '/legal/accept is not indexed', robots);
+  await open(member, url('/home'));
+  check(new URL(member.url()).pathname === '/home', 'the app is not blocked when the declaration status cannot be read (the database enforces)');
+  await member.close();
 });
 
 await section('l1 settings legal', async () => {
@@ -1151,7 +1223,11 @@ await section('l1 settings legal', async () => {
   const rows = await page.$$eval('[data-policy]', (ls) => ls.map((l) => l.getAttribute('data-policy')));
   check(rows.join(',') === 'terms,privacy,age_eligibility,data_retention,community_safety', '/settings/legal shows the five policies', rows.join(','));
   const text = await page.textContent('main');
-  check(text.includes('Ceempod does not record policy acceptance yet') && (text.match(/Your acceptance: not recorded yet/g) ?? []).length === 5, 'acceptance is honestly "not recorded yet" (records arrive with L2)');
+  // L2: the member's own declaration records. The stand-in has no database, so they honestly "could not be checked";
+  // the two policies that ask for no declaration say so.
+  check(text.includes('recorded on your account') && (text.match(/Your declaration: could not be checked just now/g) ?? []).length === 3
+    && (text.match(/No declaration is asked for this policy/g) ?? []).length === 2,
+    'L2: declaration records per policy (three that ask for one; honest when they cannot be read)');
   await open(page, url('/settings'));
   check(!!(await page.$('a[href="/settings/legal"]')), 'the settings hub links to Legal');
   await page.close();

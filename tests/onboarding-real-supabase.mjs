@@ -12,6 +12,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { LOCAL_ONLY_FIXTURE_PASSWORD } from '../scripts/db/seed-test-users.mjs';
+import { tickDeclarations } from './lib.mjs';
 
 const AUTH = process.env.C1_LOCAL_AUTH_URL ?? '';
 const KEY = process.env.C1_LOCAL_AUTH_KEY ?? '';
@@ -211,6 +212,7 @@ try {
       );
       stage = 'finish';
       await second.getByRole('checkbox', { name: /I have read the conduct code/ }).check();
+      await tickDeclarations(second); // L2: shown when the TEST policy fixture is published (local stack only)
       await second.click('button:has-text("Finish")');
       await second.waitForFunction(
         () => document.querySelector('h1')?.textContent?.startsWith('You are in'),

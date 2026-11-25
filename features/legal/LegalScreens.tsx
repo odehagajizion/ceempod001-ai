@@ -3,6 +3,7 @@ import { Fragment } from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { StatusChip } from '@/components/ui/Display';
 import { POLICY_CONTENT } from '@/lib/legal/content';
+import { DECLARATIONS, type DeclarationRecord } from '@/lib/legal/declarations';
 import { parsePolicy, type Inline } from '@/lib/legal/markdown';
 import {
   POLICY_LIST,
@@ -324,7 +325,41 @@ export function PolicyPage({
 }
 
 /** /settings/legal: the policies that apply to the member's account (L1). Acceptance records arrive with L2. */
-export function SettingsLegal({ now = new Date() }: { now?: Date }) {
+/** One policy's line in the member's own declaration history (L2). */
+function DeclarationLine({
+  policyId,
+  history,
+}: {
+  policyId: string;
+  history: readonly DeclarationRecord[] | null;
+}) {
+  if (!DECLARATIONS.some((d) => d.policy === policyId))
+    return <p className={styles.muted}>No declaration is asked for this policy.</p>;
+  if (history === null)
+    return <p className={styles.muted}>Your declaration: could not be checked just now.</p>;
+  const mine = history.filter((h) => h.policy === policyId);
+  if (mine.length === 0)
+    return <p className={styles.muted}>Your declaration: none recorded yet.</p>;
+  return (
+    <p className={styles.muted} data-declaration-record>
+      {mine
+        .map(
+          (h) =>
+            `You ${h.kind === 'acknowledged' ? 'acknowledged' : 'agreed to'} version ${h.version} on ${fmtPolicyDate(h.recordedAt.slice(0, 10))}${h.source === 'reacceptance' ? ' (renewed)' : ''}.`,
+        )
+        .join(' ')}
+    </p>
+  );
+}
+
+export function SettingsLegal({
+  now = new Date(),
+  history = null,
+}: {
+  now?: Date;
+  /** The member's own declaration records (L2); null when they could not be read. */
+  history?: readonly DeclarationRecord[] | null;
+}) {
   return (
     <div className={styles.settings}>
       <header className={styles.head}>
@@ -335,8 +370,9 @@ export function SettingsLegal({ now = new Date() }: { now?: Date }) {
         <p className={styles.notice} data-backend-notice>
           <AppIcon name="info" size={18} />
           <span>
-            Ceempod does not record policy acceptance yet. When it does, this page will show what
-            you accepted or acknowledged, and when. Nothing is recorded today.
+            Your declarations for the Terms of Service, the Privacy Policy and the Age and
+            Eligibility Policy are recorded on your account, with the version and the time, when you
+            make them. Nothing can be recorded while those policies are not published.
           </span>
         </p>
       </header>
@@ -375,7 +411,7 @@ export function SettingsLegal({ now = new Date() }: { now?: Date }) {
                   {next.materialChanges} <Link href={policyHref(p, next.version)}>Read it</Link>
                 </p>
               )}
-              <p className={styles.muted}>Your acceptance: not recorded yet.</p>
+              <DeclarationLine policyId={p.id} history={history} />
               {older.length > 0 && (
                 <p className={styles.muted}>
                   Previous versions:{' '}

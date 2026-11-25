@@ -34,6 +34,8 @@ export const ROUTES = {
   legalAge: { href: '/legal/age-eligibility', title: 'Age and Eligibility Policy', area: 'legal', status: 'live', purpose: 'Age and Eligibility Policy.' },
   legalRetention: { href: '/legal/data-retention', title: 'Data Retention and Erasure Policy', area: 'legal', status: 'live', purpose: 'Data Retention and Erasure Policy.' },
   legalCommunity: { href: '/legal/community-safety', title: 'Community and Safety Policy', area: 'legal', status: 'live', purpose: 'Community and Safety Policy.' },
+  // L2: an existing member confirms the sign-up declarations (first publication, or a change that asks members to act).
+  legalAccept: { href: '/legal/accept', title: 'Confirm your declarations', area: 'legal', status: 'live', purpose: 'Confirm the sign-up declarations against the policies in force (L2).' },
   resetPassword: { href: '/reset-password', title: 'Choose a new password', area: 'auth', status: 'live', purpose: 'Set a new password from a reset link.' },
   onboarding: { href: '/onboarding', title: 'Onboarding', area: 'onboarding', status: 'live', purpose: 'A five-step onboarding after you sign up, saved to your account as you go. Your answers stay private.' },
 

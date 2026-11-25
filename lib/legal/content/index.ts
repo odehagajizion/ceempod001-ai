@@ -15,6 +15,12 @@ import { COMMUNITY_SAFETY_0_1 } from './community_safety-0.1.ts';
 import { DATA_RETENTION_1_0 } from './data_retention-1.0.ts';
 import { PRIVACY_1_0 } from './privacy-1.0.ts';
 import { TERMS_1_0 } from './terms-1.0.ts';
+import {
+  FIXTURE_POLICY_IDS,
+  FIXTURE_TEXT,
+  fixtureContentKey,
+  testFixtureEnabled,
+} from '../test-fixture.ts';
 
 export const POLICY_CONTENT: Readonly<Record<string, string>> = {
   'terms-1.0': TERMS_1_0,
@@ -22,6 +28,10 @@ export const POLICY_CONTENT: Readonly<Record<string, string>> = {
   'age_eligibility-1.0': AGE_ELIGIBILITY_1_0,
   'data_retention-1.0': DATA_RETENTION_1_0,
   'community_safety-0.1': COMMUNITY_SAFETY_0_1,
+  // TEST-ONLY texts, present only when the local test fixture is switched on (see ../test-fixture.ts).
+  ...(testFixtureEnabled()
+    ? Object.fromEntries(FIXTURE_POLICY_IDS.map((id) => [fixtureContentKey(id), FIXTURE_TEXT[id]]))
+    : {}),
 };
 
 export const hasPolicyContent = (key: string) =>
