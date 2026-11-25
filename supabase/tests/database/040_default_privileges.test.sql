@@ -164,7 +164,9 @@ select is(
                    'public.add_venture_note(p_application uuid, p_note text)',
                    'public.decide_venture(p_application uuid, p_outcome text, p_feedback text)',
                    'public.record_policy_declarations(p_age_18_plus boolean, p_terms_agreed boolean, p_privacy_acknowledged boolean, p_terms_version text, p_privacy_version text, p_age_version text)',
-                   'public.get_my_policy_status()'))),
+                   'public.get_my_policy_status()',
+                   'public.save_my_skills(p_skills jsonb)',
+                   'public.get_my_skill_history()'))),
   '', 'T9 1(d) 3a: no existing product function in public, private or audit is executable by PUBLIC, anon or authenticated');
 
 -- 1(e) unchangeable entries and remaining privileges: other owners' defaults in the managed schemas.

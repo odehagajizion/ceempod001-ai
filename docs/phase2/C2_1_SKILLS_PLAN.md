@@ -31,6 +31,8 @@ The 8 existing skill keys stay exactly as they are: learning goals, evidence, re
 
 That's 10 skills: no duplicates and nothing too granular. The 5 old "learning" keys map onto the catalogue as shown, so any existing answers carry over as *I want to learn this*. Adding `product` and `business` to `private.onboarding_list('skills')` also makes them available to learning goals, evidence, reviews and Pod focus skills.
 
+> **As built (C2.1):** not done this way. The C2.1 instruction keeps D3's review, evidence, appeal and progression rules unchanged, and `onboarding_list('skills')` feeds D1 goals and evidence, D3 levels and Pod focus skills. So C2.1 adds its own `private.skill_catalogue()` (the 8 keys plus `product` and `business`) and leaves the shared list at 8. Making the two new skills available to goals, evidence, reviews or Pods is a separate decision. See `C2_1_SKILL_ASSESSMENT.md`.
+
 ## Data model (one migration)
 - **`public.member_skills`:**
   - member, skill, `wants_to_learn`, `can_contribute`, `self_level` (exploring / practising / demonstrated, or none), `links` (up to 3 https addresses, only with a level), `updated_at`;

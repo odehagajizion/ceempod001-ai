@@ -11,8 +11,6 @@ import {
   HOURS_OPTIONS,
   INTENT_OPTIONS,
   INTEREST_OPTIONS,
-  LEARNING_OPTIONS,
-  SKILL_OPTIONS,
   formatInZone,
   type Option,
 } from '@/lib/onboarding';
@@ -27,6 +25,8 @@ import {
   type ProfileForm,
   type ProfileView,
 } from '@/lib/profile';
+import type { SkillChange } from '@/lib/skills';
+import { SkillsPanel } from '../skills/SkillsPanel';
 import { saveProfileAction, type ProfileState } from './profile-actions';
 import styles from './settings.module.css';
 
@@ -93,11 +93,13 @@ export function ProfileScreen({
   previews,
   conduct,
   countries,
+  skillHistory = [],
 }: {
   own: OwnProfile;
   previews: { all_members: ProfileView; my_pods: ProfileView };
   conduct: { version: string; acceptedAt: string } | null;
   countries: Option[];
+  skillHistory?: readonly SkillChange[];
 }) {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<ProfileForm>(own.values);
@@ -179,8 +181,8 @@ export function ProfileScreen({
             <>
               <ProfileRows view={own} ownerAudiences={own.visibility} />
               <p className={styles.muted}>
-                Skills here are self-declared. A skill is marked as demonstrated only after someone reviews
-                your work.
+                Skill levels in the Skills row are self-assessed: your own view. Reviewed skill levels come only
+                from someone reviewing your work, and are shown separately.
               </p>
               <div className={styles.saveRow}>
                 <Button
@@ -282,8 +284,13 @@ export function ProfileScreen({
                 error={errors.experience}
               />
               {choices('intents', 'How you want to take part', INTENT_OPTIONS)}
-              {choices('skills', 'Skills you have', SKILL_OPTIONS)}
-              {choices('learning', 'What you want to learn', LEARNING_OPTIONS)}
+              {/* C2.1: skills are edited per skill in "Your skills"; the earlier answers are kept unchanged. */}
+              {form.skills.map((v) => (
+                <input key={`s-${v}`} type="hidden" name="skills" value={v} />
+              ))}
+              {form.learning.map((v) => (
+                <input key={`l-${v}`} type="hidden" name="learning" value={v} />
+              ))}
               {choices('interests', 'Interests', INTEREST_OPTIONS)}
               <RadioGroup
                 legend="Hours a week (optional)"
@@ -334,6 +341,8 @@ export function ProfileScreen({
           </p>
         </aside>
       </div>
+
+      <SkillsPanel skills={own.selfAssessed} history={skillHistory} timeZone={own.timeZone} />
     </div>
   );
 }
