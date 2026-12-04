@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { ButtonLink } from '@/components/ui/Button';
 import { EmptyState, ErrorState, StatusChip } from '@/components/ui/Display';
 import { AskToJoin, PodFilters } from '@/features/pods/PodLive';
-import { FOCUS_SKILLS, WEEKLY_TIME, rhythmName, skillName, weeklyTimeName } from '@/lib/pod';
+import { FOCUS_SKILLS, WEEKLY_TIME, interestName, rhythmName, skillName, weeklyTimeName } from '@/lib/pod';
 import { loadMyPods, loadOpenPods } from '@/lib/pod-data';
 import { ROUTES } from '@/lib/routes';
 import { requireViewer } from '@/lib/viewer';
@@ -57,6 +57,7 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
                 <p>{p.purpose}</p>
                 <p className={styles.muted}>
                   {p.focusSkills.map(skillName).join(', ')} · {weeklyTimeName(p.weeklyTime)} · {rhythmName(p.rhythm)}
+                  {p.interests.length > 0 && ` · Interests: ${p.interests.map(interestName).join(', ')}`}
                 </p>
                 <p className={styles.muted}>
                   Founder: {p.founder} ·{' '}

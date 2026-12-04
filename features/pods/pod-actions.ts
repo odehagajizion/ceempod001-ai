@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { authThrottle } from '@/lib/auth/throttle';
-import { LIMITS, validatePod, type PodErrors, type PodForm } from '@/lib/pod';
+import { LIMITS, interestsOk, validatePod, type PodErrors, type PodForm } from '@/lib/pod';
 import { createAuthClient } from '@/lib/supabase/server';
 import { requireViewer } from '@/lib/viewer';
 
@@ -144,4 +144,27 @@ export async function leavePodAction(_: PodState, form: FormData): Promise<PodSt
   revalidatePath('/pods');
   revalidatePath('/discover');
   redirect('/pods');
+}
+
+/**
+ * E3a (PE-4, PE-6): the Founder's "Open to suggested members" setting and the Pod's interests, saved together from one
+ * form. The database checks the Founder, the list and the limit again, and audits only what changed.
+ */
+export async function savePodSuggestionSettingsAction(_: PodState, form: FormData): Promise<PodState> {
+  const viewer = await requireViewer('/pods');
+  const pod = id(form, 'pod');
+  const open = form.get('openToSuggestions') === 'on';
+  const interests = form.getAll('interests').filter((s): s is string => typeof s === 'string').slice(0, 10);
+  if (!pod) return fail(M.invalid);
+  if (!interestsOk(interests)) return fail(`Choose up to ${LIMITS.interests} interests from the list.`);
+  const supabase = await client(viewer.userId);
+  if (isState(supabase)) return supabase;
+  const first = await supabase.rpc('set_pod_suggestions' as never, { p_pod: pod, p_open: open } as never);
+  if (first.error) {
+    if (first.error.code === '55000' && first.error.message?.includes('onboarding')) redirect('/onboarding');
+    return failure(first.error);
+  }
+  const second = await supabase.rpc('set_pod_interests' as never, { p_pod: pod, p_interests: interests } as never);
+  if (second.error) return failure(second.error);
+  return done('Saved.', `/pods/${pod}`, '/pods', '/discover');
 }

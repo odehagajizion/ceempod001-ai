@@ -162,7 +162,11 @@ select is(
                    'public.get_venture_application(p_application uuid)',
                    'public.start_venture_review(p_application uuid)',
                    'public.add_venture_note(p_application uuid, p_note text)',
-                   'public.decide_venture(p_application uuid, p_outcome text, p_feedback text)'))),
+                   'public.decide_venture(p_application uuid, p_outcome text, p_feedback text)',
+                   'public.set_matching_consent(p_on boolean)',
+                   'public.get_my_matching_consent()',
+                   'public.set_pod_suggestions(p_pod uuid, p_open boolean)',
+                   'public.set_pod_interests(p_pod uuid, p_interests text[])'))),
   '', 'T9 1(d) 3a: no existing product function in public, private or audit is executable by PUBLIC, anon or authenticated');
 
 -- 1(e) unchangeable entries and remaining privileges: other owners' defaults in the managed schemas.

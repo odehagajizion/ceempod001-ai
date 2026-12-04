@@ -1,5 +1,5 @@
 // Explicit .ts extensions: the unit tests run this module directly with Node's type stripping.
-import { SKILL_OPTIONS, type Option } from './onboarding.ts';
+import { INTEREST_OPTIONS, SKILL_OPTIONS, type Option } from './onboarding.ts';
 
 /**
  * Pods and membership (batch E2a; E2a spec v1, approved 19 Nov 2026: E-1 to E-10; R-19, R-20, R-23). Pure.
@@ -26,12 +26,20 @@ export const LABELS: readonly Option[] = [
   { value: 'learner', label: 'Learner' },
   { value: 'builder', label: 'Builder' },
 ];
-export const LIMITS = { name: 60, purposeMin: 20, purpose: 400, skills: 3, seatsMin: 3, seatsMax: 6, note: 500 } as const;
+export const LIMITS = { name: 60, purposeMin: 20, purpose: 400, skills: 3, seatsMin: 3, seatsMax: 6, note: 500, interests: 2 } as const;
+/** E3a (PE-6): optional Pod interests, from the onboarding interest list. */
+export const POD_INTERESTS = INTEREST_OPTIONS;
+const INTERESTS = new Set(POD_INTERESTS.map((o) => o.value));
 const label = (o: readonly Option[], v: string) => o.find((x) => x.value === v)?.label ?? '';
 export const skillName = (v: string) => label(FOCUS_SKILLS, v);
 export const weeklyTimeName = (v: string) => label(WEEKLY_TIME, v);
 export const rhythmName = (v: string) => label(RHYTHM, v);
 export const labelName = (v: string) => label(LABELS, v);
+export const interestName = (v: string) => label(POD_INTERESTS, v);
+
+/** PE-6: up to 2 interests from the list, no repeats. The database checks the same. */
+export const interestsOk = (v: string[]) =>
+  v.length <= LIMITS.interests && v.every((x) => INTERESTS.has(x)) && new Set(v).size === v.length;
 
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 
@@ -84,6 +92,8 @@ export interface PodCard {
   openSeats: number;
   weeklyTime: string;
   rhythm: string;
+  /** E3a (PE-6): may be empty. */
+  interests: string[];
   founder: string;
 }
 export function parseCard(raw: unknown): PodCard | null {
@@ -98,6 +108,9 @@ export function parseCard(raw: unknown): PodCard | null {
     openSeats: Math.max(0, num(c.open_seats)),
     weeklyTime: str(c.weekly_time, 10),
     rhythm: str(c.rhythm, 10),
+    interests: Array.isArray(c.interests)
+      ? c.interests.filter((s): s is string => typeof s === 'string' && INTERESTS.has(s)).slice(0, LIMITS.interests)
+      : [],
     founder: str(c.founder, 50) || 'A Ceempod member',
   };
 }
@@ -131,6 +144,8 @@ export function parseMyPods(raw: unknown): { pods: MyPod[]; requests: MyRequest[
 export interface PodDetail extends PodCard {
   status: 'open' | 'closed';
   founderIsMe: boolean;
+  /** E3a (PE-4): the Founder's own setting; null for everyone else. */
+  openToSuggestions: boolean | null;
   members: { name: string; role: string; label: string; isMe: boolean }[];
   requests: { requestId: string; name: string; note: string; label: string; requestedAt: string }[];
 }
@@ -142,6 +157,7 @@ export function parseDetail(raw: unknown): PodDetail | null {
     ...card,
     status: o.status === 'closed' ? 'closed' : 'open',
     founderIsMe: o.founder_is_me === true,
+    openToSuggestions: o.founder_is_me === true && typeof o.open_to_suggestions === 'boolean' ? o.open_to_suggestions : null,
     members: (Array.isArray(o.members) ? o.members : []).map(obj).map((m) => ({
       name: str(m.name, 50) || 'A Ceempod member',
       role: m.role === 'founder' ? 'founder' : 'member',

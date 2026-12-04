@@ -2,6 +2,7 @@
 import { SKILL_OPTIONS } from './onboarding.ts';
 import { audienceLabel, isAudience, isRow, rowLabel, CHANGED_FIELD_LABELS } from './profile.ts';
 import { categoryName, outcomeName } from './reports.ts';
+import { interestName } from './pod.ts';
 
 /**
  * The member's access log (batch C4; C4 spec v1, approved 19 Nov 2026: L-1 to L-10; R-06, R-11). Pure.
@@ -165,6 +166,21 @@ export function describe(e: LogEntry): Described {
       return { ...base, what: 'Closed a Pod', detail: '' };
     case 'pod.task_deleted':
       return { ...base, what: 'Deleted a Pod task', detail: '' };
+    // E3a: consent for Pod suggestions, and the Founder's Pod settings. Only the new value, never more.
+    case 'matching.consent_given':
+      return { ...base, what: 'Turned on Pod suggestions', detail: '' };
+    case 'matching.consent_withdrawn':
+      return { ...base, what: 'Turned off Pod suggestions', detail: '' };
+    case 'pod.suggestions_changed':
+      return {
+        ...base,
+        what: d.open === true ? 'Opened a Pod to suggested members' : 'Closed a Pod to suggested members',
+        detail: '',
+      };
+    case 'pod.interests_changed': {
+      const names = list(d.interests).map(interestName).filter(Boolean);
+      return { ...base, what: `Changed a Pod's interests`, detail: names.length ? `Interests: ${names.join(', ')}` : 'Interests: none' };
+    }
     // R-26: the last member left a Pod whose Founder had left Ceempod, so the Pod was erased.
     case 'pod.erased':
       return { ...base, what: 'A Pod you were the last member of was erased', detail: '' };

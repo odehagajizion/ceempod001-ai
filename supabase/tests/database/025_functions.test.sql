@@ -102,7 +102,12 @@ insert into allow_list values
   ('public.get_venture_application(p_application uuid)', 'authenticated'),
   ('public.start_venture_review(p_application uuid)', 'authenticated'),
   ('public.add_venture_note(p_application uuid, p_note text)', 'authenticated'),
-  ('public.decide_venture(p_application uuid, p_outcome text, p_feedback text)', 'authenticated');
+  ('public.decide_venture(p_application uuid, p_outcome text, p_feedback text)', 'authenticated'),
+  -- E3a: consent for Pod suggestions (the member's own choice; the Pod setting and interests are Founder only)
+  ('public.set_matching_consent(p_on boolean)', 'authenticated'),
+  ('public.get_my_matching_consent()', 'authenticated'),
+  ('public.set_pod_suggestions(p_pod uuid, p_open boolean)', 'authenticated'),
+  ('public.set_pod_interests(p_pod uuid, p_interests text[])', 'authenticated');
 select diag(format('T6 allow-list: %s %s:EXECUTE', signature, grantee)) from allow_list order by 1;
 
 select diag(format('T6: extension-owned function excluded: %s.%s(%s) (extension %s)', n.nspname, p.proname,
