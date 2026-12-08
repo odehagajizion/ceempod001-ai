@@ -11,8 +11,8 @@ export function SiteFooter() {
             <a className="logo" href="#top" aria-label="Ceempod home">
               <Logo tone="dark" />
             </a>
-            <p className="tagl">Turn what you want to learn into what you can build.</p>
-            <p>A collaborative ecosystem for learning, capability development, venture building and meaningful contribution.</p>
+            <p className="tagl">Real-world experience. Built together.</p>
+            <p>A real-world experience ecosystem connecting people, capabilities, projects and meaningful contribution.</p>
           </div>
           {FOOTER_NAV.map((group) => (
             <nav key={group.title} aria-label={group.title}>
@@ -25,7 +25,7 @@ export function SiteFooter() {
             </nav>
           ))}
         </div>
-        <div className="foot-bar"><b>Learn. Collaborate. Build. Grow.</b><span>© Ceempod Technologies Limited. All rights reserved.</span></div>
+        <div className="foot-bar"><b>Experience. Collaborate. Contribute. Build.</b><span>© Ceempod Technologies Limited. All rights reserved.</span></div>
       </div>
     </footer>
   );

@@ -7,31 +7,31 @@ export function PathsSection() {
       <div className="wrap">
         <div className="sec-head">
           <span className="eyebrow">One ecosystem. Different starting points.</span>
-          <h2>Wherever you are in your journey, there's room to grow.</h2>
+          <h2>Different starting points. Shared experience. Room to grow.</h2>
         </div>
         <div className="aud">
           <article className="card aud-card">
             <span className="ic"><Icon name="book" /></span>
             <h3>For Learners</h3>
-            <p className="p">Develop practical skills, learn through guided activities, collaborate on projects and build evidence of your capabilities.</p>
+            <p className="p">Develop practical skills, take part in shared projects, learn through feedback and build evidence of what you can contribute.</p>
             <a className="tlink" href="#start">Start Learning <Icon name="arrow" /></a>
           </article>
           <article className="card aud-card">
             <span className="ic"><Icon name="brief" /></span>
             <h3>For Aspiring Professionals</h3>
-            <p className="p">Move beyond theoretical knowledge. Gain practical exposure, develop a portfolio and learn to collaborate in real project environments.</p>
+            <p className="p">Move beyond theory. Experience team responsibilities, communication, coordination, feedback and deliverables while building a record of your contributions.</p>
             <a className="tlink" href="#start">Build Your Experience <Icon name="arrow" /></a>
           </article>
           <article className="card aud-card">
             <span className="ic"><Icon name="bulb" /></span>
             <h3>For Founders</h3>
-            <p className="p">Bring your ideas forward, define meaningful projects, discover complementary collaborators and work toward venture outcomes.</p>
+            <p className="p">Bring an idea forward, define a shared objective, find complementary collaborators and organise the work needed to move it toward an outcome.</p>
             <a className="tlink" href="#start">Bring Your Idea <Icon name="arrow" /></a>
           </article>
           <article className="card aud-card">
             <span className="ic"><Icon name="users" /></span>
             <h3>For Experienced Contributors</h3>
-            <p className="p">Share your expertise, collaborate with emerging talent, support meaningful work and explore new opportunities to contribute.</p>
+            <p className="p">Share your expertise, collaborate with emerging contributors, exchange feedback and help teams deliver meaningful work.</p>
             <a className="tlink" href="#start">Contribute Your Skills <Icon name="arrow" /></a>
           </article>
           <article className="card aud-card wide">

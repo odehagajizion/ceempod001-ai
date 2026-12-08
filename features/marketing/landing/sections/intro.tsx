@@ -5,7 +5,7 @@ export function IntroSection() {
   return (
     <section className="sec" id="intro">
       <div className="wrap split">
-        <svg className="venn" viewBox="0 0 520 470" role="img" aria-label="Ceempod connects people, learning and meaningful work">
+        <svg className="venn" viewBox="0 0 520 470" role="img" aria-label="Ceempod connects people, capabilities and meaningful work">
           <circle cx="260" cy="170" r="130" fill="#4338E8" fillOpacity=".10" stroke="#4338E8" strokeOpacity=".55" strokeWidth="1.5" />
           <circle cx="175" cy="315" r="130" fill="#4338E8" fillOpacity=".10" stroke="#4338E8" strokeOpacity=".55" strokeWidth="1.5" />
           <circle cx="345" cy="315" r="130" fill="#4338E8" fillOpacity=".10" stroke="#4338E8" strokeOpacity=".55" strokeWidth="1.5" />
@@ -19,11 +19,11 @@ export function IntroSection() {
           <text className="vc" x="260" y="296" textAnchor="middle">Ceempod</text>
         </svg>
         <div className="col">
-          <span className="eyebrow">Meet Ceempod</span>
-          <h2>An ecosystem where learning meets real-world collaboration.</h2>
-          <p className="lead">Ceempod connects people, learning and meaningful work in one collaborative environment.</p>
-          <p className="p">Discover projects. Identify the skills you want to develop. Find people with complementary capabilities. Work together, learn through practice, and build a record of your contributions.</p>
-          <p className="p">Whether you're developing your first skill, exploring an idea, or contributing to a venture, there's a path to meaningful participation.</p>
+          <span className="eyebrow">Meet Ceempod · A real-world experience ecosystem</span>
+          <h2>An environment to experience what it means to work, contribute and build together.</h2>
+          <p className="lead">Ceempod connects people, skills, ideas and projects in one environment for practical, collaborative experience.</p>
+          <p className="p">Work with people who bring complementary capabilities. Understand shared goals, take on responsibilities, coordinate tasks, exchange feedback and contribute to tangible project outcomes.</p>
+          <p className="p">Whether you're developing your first capability, exploring an idea or contributing to a venture, Ceempod gives you room to learn by doing and grow through meaningful participation.</p>
           <div className="btn-row" style={{ marginTop: '8px' }}><a className="btn btn-primary" href="#start">Find Your Starting Point <Icon name="arrow" /></a></div>
         </div>
       </div>
