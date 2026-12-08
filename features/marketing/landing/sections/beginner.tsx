@@ -9,7 +9,7 @@ export function BeginnerSection() {
           <span className="eyebrow">You can start from zero</span>
           <h2>No experience? You still have a place to begin.</h2>
           <p className="lead">You don't have to arrive as an expert to become a valuable contributor.</p>
-          <p className="p">Ceempod is designed to help people grow into meaningful participation—not simply reward those who already know how to do everything.</p>
+          <p className="p">Ceempod is designed to help people grow into meaningful participation, not simply reward those who already know how to do everything.</p>
           <p className="p">Start with an interest. Discover what you need to learn. Practise through guided activities. Take on manageable responsibilities, work with others and grow through feedback and support.</p>
           <div className="btn-row" style={{ marginTop: '8px' }}><a className="btn btn-primary" href="#start">Start Where You Are <Icon name="arrow" /></a></div>
           <p className="say" style={{ fontSize: '16px' }}>You don't have to be ready for everything. You need a place to learn, contribute and grow.</p>
