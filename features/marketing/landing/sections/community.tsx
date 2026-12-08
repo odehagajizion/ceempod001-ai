@@ -10,7 +10,7 @@ export function CommunitySection() {
           <h2>Your next breakthrough might begin with a conversation.</h2>
           <p className="lead">Ceempod brings people together to exchange ideas, share knowledge, ask questions and discover opportunities to collaborate.</p>
           <p className="p">Learn from the experiences of others. Share your progress. Ask for feedback. Discover projects and resources relevant to your interests.</p>
-          <p className="p">The community is designed around constructive interaction and meaningful participation—not popularity contests.</p>
+          <p className="p">The community is designed around constructive interaction and meaningful participation, not popularity contests.</p>
           <p className="p" style={{ color: '#10152D', fontWeight: '500' }}>Here, your questions can matter. Your ideas can find collaborators. Your progress can inspire someone else.</p>
           <div className="btn-row" style={{ marginTop: '8px' }}><a className="btn btn-primary" href="#community">Explore the Community <Icon name="arrow" /></a></div>
         </div>

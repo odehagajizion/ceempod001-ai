@@ -26,7 +26,7 @@ export function ProblemSection() {
         <div className="bridge">
           <div className="col" style={{ gap: '16px' }}>
             <p className="p">The missing piece isn't always another course, another certificate, or another opportunity to apply.</p>
-            <p className="p" style={{ color: '#10152D', fontWeight: '500' }}>Sometimes, it's the right environment to learn by doing—with people who are growing alongside you.</p>
+            <p className="p" style={{ color: '#10152D', fontWeight: '500' }}>Sometimes, it's the right environment to learn by doing, with people who are growing alongside you.</p>
           </div>
           <div className="bridge-big">
             <span>That's where Ceempod comes in.</span>

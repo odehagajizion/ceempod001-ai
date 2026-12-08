@@ -13,7 +13,7 @@ export function EcosystemSection() {
         <div className="sys">
           <article className="card sys-card">
             <span className="ic"><Icon name="book" /></span>
-            <h3>Capability-Building System</h3>
+            <h3>Capability Building System</h3>
             <p className="sys-tag">Build the capability to take part.</p>
             <p className="p">Develop skills and confidence through guided learning, practice, feedback and supported participation.</p>
             <ul className="checks">
@@ -47,7 +47,7 @@ export function EcosystemSection() {
 
           <article className="card sys-card">
             <span className="ic"><Icon name="layers" /></span>
-            <h3>Venture-Building System</h3>
+            <h3>Venture Building System</h3>
             <p className="sys-tag">Experience coordinated work toward shared outcomes.</p>
             <p className="p">A collaborative environment where people work toward shared project and venture objectives, with responsibilities, tasks and deliverables.</p>
             <ul className="checks">
