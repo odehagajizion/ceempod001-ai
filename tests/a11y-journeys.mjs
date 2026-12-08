@@ -7,7 +7,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as playwright from 'playwright';
-import { VIEWPORTS, root, sessionCookie, startServer, testPassword, useTestSession } from './lib.mjs';
+import { VIEWPORTS, root, startServer, testPassword, useTestSession, signInAs } from './lib.mjs';
 
 const ENGINE = process.env.BROWSER || 'chromium';
 const results = [];
@@ -44,13 +44,8 @@ const ctx = async (signedIn, extra = {}) => {
   return c.newPage();
 };
 try {
-  await useTestSession(browser, server);
-  {
-    const c = await browser.newContext();
-    await c.addCookies(sessionCookie().split('; ').filter(Boolean).map((kv) => ({ name: kv.slice(0, kv.indexOf('=')), value: kv.slice(kv.indexOf('=') + 1), url: server.url })));
-    state = await c.storageState();
-    await c.close();
-  }
+  const session = await useTestSession(browser, server);
+  state = session?.state;
 
   // Sign-in: empty submit, then a wrong password.
   let page = await ctx(false);
@@ -80,6 +75,8 @@ try {
     await page.fill('#auth-password', testPassword());
     await page.click('button[type="submit"]');
     await page.waitForSelector('main [role="status"]', { timeout: 15000 });
+    // Dynamic metadata can stream after the form's confirmation state, especially in WebKit.
+    await page.waitForFunction(() => document.title.trim().length > 0, null, { timeout: 15000 });
     await axe(page, 'sign-up: check your email');
     await page.goto(server.url + '/forgot-password', { waitUntil: 'networkidle' });
     await page.fill('#reset-email', 'someone@example.test');
@@ -91,10 +88,23 @@ try {
     server.stub.setAutoConfirm(true);
   }
 
+  // Refresh the shared test session immediately before protected journeys. This avoids carrying
+  // a browser-engine-specific session across the preceding sign-up and recovery flows.
+  const ventureSession = await signInAs(browser, server, 'member@example.test');
+  state = ventureSession.state;
+
   // Venture application: every step, the error summary and the "not sent" state (no database here).
   page = await ctx(true);
   await page.goto(server.url + '/ventures/apply', { waitUntil: 'networkidle' });
-  await page.click('button:has-text("Continue")');
+  try {
+    await page.waitForSelector('h1#app-step-title', { timeout: 15000 });
+  } catch (error) {
+    const diagnostic = await page.evaluate(() => ({ title: document.title, url: location.href, heading: document.querySelector('main h1')?.textContent ?? null, body: document.querySelector('main')?.textContent?.slice(0, 500) ?? document.body.textContent?.slice(0, 500) }));
+    const cookieNames = (await page.context().cookies(server.url)).map((cookie) => ({ name: cookie.name, httpOnly: cookie.httpOnly, secure: cookie.secure, sameSite: cookie.sameSite }));
+    const authRequests = server.stub.requests().slice(-30);
+    throw new Error(`venture application did not render in ${ENGINE}: ${JSON.stringify({ diagnostic, cookieNames, authRequests })}; ${String(error)}`);
+  }
+  await page.getByRole('button', { name: 'Continue' }).click();
   await page.waitForSelector('#app-errors');
   await axe(page, 'venture step 1: error summary');
   await page.getByLabel('Venture name').fill('Map for all');

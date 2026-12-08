@@ -439,6 +439,15 @@ isOneToOne: false
 "send_review":
 { Args: { "p_assignment": string,"p_decision": string,"p_feedback": string,"p_ratings": (string)[] }; Returns: undefined
                            },
+"set_matching_consent":
+{ Args: { "p_on": boolean }; Returns: Json
+                           },
+"set_pod_interests":
+{ Args: { "p_interests": (string)[],"p_pod": string }; Returns: undefined
+                           },
+"set_pod_suggestions":
+{ Args: { "p_open": boolean,"p_pod": string }; Returns: undefined
+                           },
 "set_profile_visibility":
 { Args: { "p_audience": string,"p_field": string }; Returns: undefined
                            },
