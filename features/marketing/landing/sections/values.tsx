@@ -14,7 +14,7 @@ export function ValuesSection() {
           <li className="val"><h3>Contribution</h3><p>We value purposeful work, responsibility and tangible progress.</p></li>
           <li className="val"><h3>Inclusion</h3><p>We believe beginners and experienced contributors alike deserve meaningful pathways to participate.</p></li>
           <li className="val"><h3>Integrity</h3><p>We value honest representation of skills, work and demonstrated outcomes.</p></li>
-          <li className="val"><h3>Growth</h3><p>We believe development is a journey—and every meaningful step counts.</p></li>
+          <li className="val"><h3>Growth</h3><p>We believe development is a journey, and every meaningful step counts.</p></li>
         </ul>
       </div>
     </section>
