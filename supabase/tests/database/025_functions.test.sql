@@ -90,7 +90,24 @@ insert into allow_list values
   ('public.assign_report(p_report uuid, p_reviewer uuid)', 'authenticated'),
   ('public.get_my_safety_cases()', 'authenticated'),
   ('public.get_assigned_report(p_report uuid)', 'authenticated'),
-  ('public.close_report(p_report uuid, p_outcome text, p_note text)', 'authenticated');
+  ('public.close_report(p_report uuid, p_outcome text, p_note text)', 'authenticated'),
+  -- Guild people: a Guild lead at aal2 looks people up (exact email, audited) and lists role holders
+  ('public.find_member_for_grant(p_email text)', 'authenticated'),
+  ('public.get_role_holders()', 'authenticated'),
+  -- E1 + H3: venture proposals and Guild review (the functions check the caller themselves)
+  ('public.submit_venture(p_proposal jsonb)', 'authenticated'),
+  ('public.resubmit_venture(p_application uuid, p_proposal jsonb)', 'authenticated'),
+  ('public.get_my_ventures()', 'authenticated'),
+  ('public.get_venture_queue()', 'authenticated'),
+  ('public.get_venture_application(p_application uuid)', 'authenticated'),
+  ('public.start_venture_review(p_application uuid)', 'authenticated'),
+  ('public.add_venture_note(p_application uuid, p_note text)', 'authenticated'),
+  ('public.decide_venture(p_application uuid, p_outcome text, p_feedback text)', 'authenticated'),
+  -- E3a: consent for Pod suggestions (the member's own choice; the Pod setting and interests are Founder only)
+  ('public.set_matching_consent(p_on boolean)', 'authenticated'),
+  ('public.get_my_matching_consent()', 'authenticated'),
+  ('public.set_pod_suggestions(p_pod uuid, p_open boolean)', 'authenticated'),
+  ('public.set_pod_interests(p_pod uuid, p_interests text[])', 'authenticated');
 select diag(format('T6 allow-list: %s %s:EXECUTE', signature, grantee)) from allow_list order by 1;
 
 select diag(format('T6: extension-owned function excluded: %s.%s(%s) (extension %s)', n.nspname, p.proname,

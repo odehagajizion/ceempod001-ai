@@ -81,7 +81,7 @@ await section('account menu', async () => {
   check((await btn.getAttribute('aria-expanded')) === 'false', 'account menu closed by default');
   await btn.click();
   const links = await page.$$eval('header [id] a', (as) => as.filter((a) => a.offsetParent).map((a) => a.textContent.trim()));
-  check((await btn.getAttribute('aria-expanded')) === 'true' && links.join('|') === 'Profile|Settings|Privacy settings|Security|Access log|Notices|Help and support', 'opens with Profile, Settings, Privacy settings, Security, Access log, Notices, Help and support', links.join(', '));
+  check((await btn.getAttribute('aria-expanded')) === 'true' && links.join('|') === 'Profile|Settings|Privacy settings|Security|Legal|Access log|Notices|Help and support', 'opens with Profile, Settings, Privacy settings, Security, Access log, Notices, Help and support', links.join(', '));
   await page.keyboard.press('Escape');
   const focusedIsButton = await page.evaluate(() => document.activeElement?.getAttribute('aria-expanded') === 'false');
   check(focusedIsButton, 'Escape closes the menu and returns focus to its button');
@@ -94,7 +94,7 @@ await section('account menu', async () => {
 
 // ---------- 5. Touch targets: interactive controls at least 44 px (handoff §8.9)
 await section('targets', async () => {
-  const pages = ['/home', '/design', '/settings/privacy', '/sign-in', '/sign-up', '/onboarding', '/design/dashboard', '/discover', '/pods', '/pods/new', '/pods/00000000-0000-4000-8000-000000000001', '/ventures/apply', '/ventures/applications', '/guild', '/design/guild', '/profile', '/settings', '/settings/notifications', '/settings/access-log', '/notices', '/inbox', '/help', '/design/states', '/this-route-does-not-exist'];
+  const pages = ['/legal', '/legal/terms', '/settings/legal', '/home', '/design', '/settings/privacy', '/sign-in', '/sign-up', '/onboarding', '/design/dashboard', '/discover', '/pods', '/pods/new', '/pods/00000000-0000-4000-8000-000000000001', '/ventures/apply', '/ventures/applications', '/guild', '/design/guild', '/profile', '/settings', '/settings/notifications', '/settings/access-log', '/notices', '/inbox', '/help', '/design/states', '/this-route-does-not-exist'];
   for (const [p, vp] of pages.flatMap((p) => [[p, VIEWPORTS.desktop], [p, VIEWPORTS.mobile]])) {
     const page = await pageFor(browser, vp, p);
     await open(page, url(p));
@@ -197,7 +197,7 @@ const axeRun = async (p, vp, label) => {
   const v = r.violations;
   check(v.length === 0, `axe ${label}: no violations`, v.map((x) => `${x.id} (${x.impact}, ${x.nodes.length})`).join(', '));
 };
-for (const [p, label] of [['/home', '/home'], ['/design', '/design'], ['/settings/access-log', '/settings/access-log'], ['/onboarding', '/onboarding'], ['/sign-up', '/sign-up'], ['/design/dashboard', '/design/dashboard'], ['/discover', '/discover'], ['/pods', '/pods'], ['/pods/new', '/pods/new'], ['/pods/00000000-0000-4000-8000-000000000001', '/pods/[podId]'], ['/ventures/apply', '/ventures/apply'], ['/ventures/applications', '/ventures/applications'], ['/guild', '/guild'], ['/design/guild', '/design/guild'], ['/profile', '/profile'], ['/settings', '/settings'], ['/settings/privacy', '/settings/privacy'], ['/settings/notifications', '/settings/notifications'], ['/inbox', '/inbox'], ['/help', '/help'], ['/notices', '/notices'], ['/design/states', '/design/states']]) {
+for (const [p, label] of [['/legal', '/legal'], ['/legal/privacy', '/legal/privacy'], ['/settings/legal', '/settings/legal'], ['/home', '/home'], ['/design', '/design'], ['/settings/access-log', '/settings/access-log'], ['/onboarding', '/onboarding'], ['/sign-up', '/sign-up'], ['/design/dashboard', '/design/dashboard'], ['/discover', '/discover'], ['/pods', '/pods'], ['/pods/new', '/pods/new'], ['/pods/00000000-0000-4000-8000-000000000001', '/pods/[podId]'], ['/ventures/apply', '/ventures/apply'], ['/ventures/applications', '/ventures/applications'], ['/guild', '/guild'], ['/design/guild', '/design/guild'], ['/profile', '/profile'], ['/settings', '/settings'], ['/settings/privacy', '/settings/privacy'], ['/settings/notifications', '/settings/notifications'], ['/inbox', '/inbox'], ['/help', '/help'], ['/notices', '/notices'], ['/design/states', '/design/states']]) {
   await section(`axe ${p}`, () => axeRun(p, VIEWPORTS.desktop, `${label} @1440`));
   await section(`axe ${p} mobile`, () => axeRun(p, VIEWPORTS.mobile, `${label} @390`));
 }
@@ -913,7 +913,7 @@ await section('ui-1d apply with a venture', async () => {
   const links = await page.$$eval('section[aria-labelledby="venture-title"] a', (as) => as.map((a) => a.getAttribute('href')));
   check(JSON.stringify(links) === JSON.stringify(['/ventures/apply', '/ventures/applications']), 'Discover links to the venture application and My applications', links.join(', '));
   await open(page, url('/ventures/apply'));
-  check((await h1()) === 'Your venture' && !!(await page.$('[data-backend-notice]')), 'application starts with the venture step and a "cannot be sent yet" notice');
+  check((await h1()) === 'Your venture', 'application starts with the venture step');
   await cont();
   check(await focusMovesTo(page, 'app-errors'), 'missing answers: the error summary appears and receives focus');
   await page.getByLabel('Venture name').fill('Map for all');
@@ -940,21 +940,24 @@ await section('ui-1d apply with a venture', async () => {
   check((await page.textContent('#app-errors'))?.includes('accurate'), 'submitting needs both confirmations');
   await page.getByRole('checkbox', { name: /accurate/ }).check();
   await page.getByRole('checkbox', { name: /I understand the Guild reviews applications/ }).check();
+  check(writes.length === 0, 'nothing is sent before Submit: no non-GET requests while filling in', writes.slice(0, 3).join(', '));
+  // E1: Submit sends the application. This suite's auth stand-in has no database, so sending fails honestly and
+  // the answers stay on screen; sending, Guild review and resubmission run against the real local stack
+  // (tests/ventures-real-supabase.mjs; database rules in supabase/tests/database/150).
   await page.click('button:has-text("Submit application")');
-  check((await h1()) === 'Your application is ready to send' && (await page.textContent('main')).includes('Nothing was sent or saved'), 'submitting ends on an honest "ready, not sent" screen');
-  const statuses = await page.$$eval('#guide-title + ol li', (ls) => ls.length);
-  check(statuses === 5, 'what happens next: all five statuses are explained');
-  await page.click('button:has-text("Edit application")');
-  check((await h1()) === 'Your venture' && (await page.getByLabel('Venture name').inputValue()) === 'Map for all', 'Edit application returns to the start with answers kept');
-  check(writes.length === 0, 'nothing is sent: no non-GET requests while applying', writes.slice(0, 3).join(', '));
+  await page.waitForFunction(() => document.querySelector('#app-errors')?.textContent?.includes('Nothing was lost'), null, { timeout: 15000 });
+  check((await h1()) === 'Review and submit' && (await page.textContent('#app-errors')).includes('Not sent'), 'without a data source, Submit says plainly it was not sent and keeps the answers');
+  check(writes.length === 1, 'Submit sends exactly one request', writes.slice(0, 3).join(', '));
   await page.close();
 });
 
 await section('ui-1d my applications and Guild gate', async () => {
   const page = await newPage(browser, VIEWPORTS.desktop);
   await open(page, url('/ventures/applications'));
-  check((await page.textContent('h1'))?.trim() === 'My applications' && !!(await page.$('[data-backend-notice]')) && !!(await page.$('#guide-title')), 'My applications: honest notice and the status guide');
-  for (const p of ['/guild', '/guild/applications/app-1']) {
+  check((await page.textContent('h1'))?.trim() === 'My applications' && !!(await page.$('[data-backend-notice]')) && !!(await page.$('#guide-title')), 'My applications: honest "could not be loaded" notice and the status guide');
+  const statuses = await page.$$eval('#guide-title + ol li', (ls) => ls.length);
+  check(statuses === 5, 'what happens next: all five statuses are explained');
+  for (const p of ['/guild', '/guild/applications/00000000-0000-4000-8000-000000000001']) {
     await open(page, url(p));
     const text = await page.textContent('main');
     check(text.includes('You need a Guild role to see this') && text.includes('GAP-13') && !(await page.$('main form')), `${p}: signed in without a Guild role: permission state, role-granting marked undecided, no forms`);
@@ -1051,7 +1054,7 @@ await section('ui-1e notifications, inbox, settings, help', async () => {
 
   await open(page, url('/settings'));
   const hub = await page.$$eval('main ul a', (as) => as.map((a) => a.getAttribute('href')));
-  check(JSON.stringify(hub) === JSON.stringify(['/profile', '/settings/privacy', '/settings/notifications', '/settings/access-log', '/notices', '/help']), 'settings hub links every account page', hub.join(', '));
+  check(JSON.stringify(hub) === JSON.stringify(['/profile', '/settings/privacy', '/settings/notifications', '/settings/access-log', '/notices', '/settings/legal', '/help']), 'settings hub links every account page', hub.join(', '));
   // C4: the access log reads the database; this suite's stand-in has none, so it must say it could not be
   // loaded (the log itself is checked against the real local stack: tests/profile-real-supabase.mjs, PR-6, PR-7).
   await open(page, url('/settings/access-log'));
@@ -1083,7 +1086,7 @@ await section('ui-1e interface states', async () => {
     await page.click('button:has-text("Account")');
     return page.$$eval('[id] > ul a', (as) => as.map((a) => a.textContent.trim()));
   })();
-  check(menu.join('|') === 'Profile|Settings|Privacy settings|Security|Access log|Notices|Help and support', 'account menu includes Settings and Help', menu.join(', '));
+  check(menu.join('|') === 'Profile|Settings|Privacy settings|Security|Legal|Access log|Notices|Help and support', 'account menu includes Settings and Help', menu.join(', '));
   await open(page, url('/design/states'));
   check(!!(await page.$('[aria-busy="true"]')) && !!(await page.$('button:has-text("Try again")')) && (await page.textContent('main')).includes('Your session ended'), 'states preview: loading, error with retry, session ended');
   check(!(await page.textContent('main')).match(/stack|TypeError|at \w+ \(/), 'the error state shows no raw error details');
@@ -1091,6 +1094,69 @@ await section('ui-1e interface states', async () => {
 });
 
 // ---------- 8. No external font requests anywhere in the app (self-hosted, A1)
+// ---------- 7g. L1: policy publishing. Public pages, one source of truth, honest until the approved texts are added.
+await section('l1 policy pages', async () => {
+  const POLICIES = [
+    ['/legal/terms', 'Terms of Service'],
+    ['/legal/privacy', 'Privacy Policy'],
+    ['/legal/age-eligibility', 'Age and Eligibility Policy'],
+    ['/legal/data-retention', 'Data Retention and Erasure Policy'],
+    ['/legal/community-safety', 'Community and Safety Policy'],
+  ];
+  const page = await visitorPage();
+  await open(page, url('/legal'));
+  check((await page.textContent('h1'))?.trim() === 'Ceempod policies', '/legal: readable without signing in');
+  const cards = await page.$$eval('[data-policy]', (as) => as.map((a) => a.getAttribute('href')));
+  check(JSON.stringify(cards) === JSON.stringify(POLICIES.map((p) => p[0])), '/legal lists the five policies in order', cards.join(', '));
+  check(!!(await page.$('[data-policy-status="unpublished"]')), '/legal says plainly that the approved texts are not published yet');
+  for (const [p, title] of POLICIES) {
+    const res = await fetch(url(p));
+    const html = await res.text();
+    const robots = /<meta name="robots" content="noindex/.test(html);
+    check(res.status === 200 && html.includes(title) && html.includes('Not yet published') && robots && !/<form/i.test(html),
+      `${p}: public, titled, honestly "not yet published", not indexed, no form`);
+    check(['Version', 'Effective'].every((w) => !html.includes(`<dt>${w}</dt>`)), `${p}: no version or date is shown for text that is not published`);
+  }
+  // The registered working drafts (Terms, Privacy, Age, Retention 1.0; Community and Safety 0.1) must not leak: none
+  // of their wording appears anywhere.
+  const DRAFT_PHRASES = ['Ceempod is restricted to individuals aged 18 or older at launch', 'Ceempod is an 18+ platform at launch', 'PROPOSED RETENTION APPROACH', 'Founder-approved working draft', 'Founder-review draft', 'Founder review —', 'Ceempod is built around collaborative, project-based learning', 'is committed to protecting the privacy, personal data'];
+  const leaks = [];
+  for (const p of ['/legal', ...POLICIES.map((x) => x[0]), '/legal/terms?version=1.0', '/legal/privacy?version=1.0', '/legal/age-eligibility?version=1.0', '/legal/data-retention?version=1.0', '/legal/community-safety?version=0.1', '/sign-up']) {
+    const html = await (await fetch(url(p))).text();
+    for (const phrase of DRAFT_PHRASES) if (html.includes(phrase)) leaks.push(`${p}: ${phrase}`);
+  }
+  check(leaks.length === 0, 'no working-draft text is shown on any public page or by ?version= (drafts are registered, not published)', leaks.join(' | '));
+  for (const [slug, v] of [['privacy', '1.0'], ['age-eligibility', '1.0'], ['data-retention', '1.0'], ['community-safety', '0.1']])
+    check((await fetch(url(`/legal/${slug}?version=${v}`))).status === 404, `/legal/${slug}?version=${v}: the registered draft is 404`);
+  await open(page, url('/legal/terms'));
+  const related = await page.$$eval('#related-title + ul a', (as) => as.map((a) => a.getAttribute('href')));
+  check(related.length === 5 && related.includes('/legal') && !related.includes('/legal/terms'), 'a policy page links to the other four and to all policies', related.join(', '));
+  check((await fetch(url('/legal/cookies'))).status === 404, 'an unknown policy is 404');
+  check((await fetch(url('/legal/terms?version=1.0'))).status === 404, 'an unknown version is 404 (no draft or invented version is reachable)');
+  await open(page, url('/sign-up'));
+  const signUpLinks = await page.$$eval('[data-signup-policies] a', (as) => as.map((a) => a.getAttribute('href')));
+  check(JSON.stringify(signUpLinks) === JSON.stringify(['/legal/terms', '/legal/privacy', '/legal/age-eligibility', '/legal']), 'sign-up links to the Terms, Privacy and Age policies (reading only; acceptance is L2)', signUpLinks.join(', '));
+  const age = await page.textContent('main');
+  check(age.includes('18 and over') && !age.includes('Age rules have not been decided') && !(await page.$('input[name*="age" i]')), 'sign-up states the approved 18+ rule and builds no age check yet');
+  check(!!(await page.$('footer a[href="/legal"]')), 'the sign-in and sign-up frame links to the policies');
+  await page.close();
+  const r = await fetch(url('/settings/legal'), { redirect: 'manual' });
+  check(r.status >= 300 && r.status < 400 && (r.headers.get('location') ?? '').includes('/sign-in'), '/settings/legal needs a session');
+});
+
+await section('l1 settings legal', async () => {
+  const page = await newPage(browser, VIEWPORTS.desktop);
+  await open(page, url('/settings/legal'));
+  check((await page.textContent('h1'))?.trim() === 'Legal', '/settings/legal: heading');
+  const rows = await page.$$eval('[data-policy]', (ls) => ls.map((l) => l.getAttribute('data-policy')));
+  check(rows.join(',') === 'terms,privacy,age_eligibility,data_retention,community_safety', '/settings/legal shows the five policies', rows.join(','));
+  const text = await page.textContent('main');
+  check(text.includes('Ceempod does not record policy acceptance yet') && (text.match(/Your acceptance: not recorded yet/g) ?? []).length === 5, 'acceptance is honestly "not recorded yet" (records arrive with L2)');
+  await open(page, url('/settings'));
+  check(!!(await page.$('a[href="/settings/legal"]')), 'the settings hub links to Legal');
+  await page.close();
+});
+
 await section('fonts', async () => {
   const page = await browser.newPage();
   const ext = [];

@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useActionState } from 'react';
+import { startTransition, useActionState, type ReactNode } from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { StatusChip } from '@/components/ui/Display';
@@ -32,9 +32,10 @@ const IDLE_P: ProfileState = { status: 'idle' };
  * Privacy settings (/settings/privacy, C3): who can see each of the eight profile rows (R-08), saved to the
  * account and audited by the database. Widening asks first (R-10); narrowing and "Make everything private"
  * apply at once (P-5). Also the member's time zone, which nobody else sees (P-11), and the last five
- * visibility changes (P-14; the full access log is C4).
+ * visibility changes (P-14; the full access log is C4). `suggestions` is the Pod suggestions setting (E3a), shown
+ * after the profile rows.
  */
-export function PrivacyPanel({ own, zones }: { own: OwnProfile; zones: Option[] }) {
+export function PrivacyPanel({ own, zones, suggestions }: { own: OwnProfile; zones: Option[]; suggestions?: ReactNode }) {
   const [vState, setVisibility, vPending] = useActionState(setVisibilityAction, IDLE_V);
   const [allState, makeAllPrivate, allPending] = useActionState(makeAllPrivateAction, IDLE_V);
   const [tzState, saveTimeZone, tzPending] = useActionState(saveTimeZoneAction, IDLE_P);
@@ -131,6 +132,8 @@ export function PrivacyPanel({ own, zones }: { own: OwnProfile; zones: Option[] 
           Edit your profile
         </ButtonLink>
       </section>
+
+      {suggestions}
 
       <section className={styles.panel} aria-labelledby="privacy-history">
         <h2 id="privacy-history" className={styles.panelTitle}>

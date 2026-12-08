@@ -4,7 +4,7 @@
 -- session, not an API response.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(32);
 
 select ok(to_regclass('public._rls_probe') is null, 'run 2: T3 probe public._rls_probe was rolled back');
 select ok(to_regclass('public._t8_probe') is null, 'run 2: T8 self-test probe public._t8_probe was rolled back');
@@ -54,6 +54,13 @@ select is(pg_temp.rows_in('private.conversations') + pg_temp.rows_in('private.me
   'run 2: no conversation, message, read position or block persists (130 rolled back)');
 select is(pg_temp.rows_in('private.reports') + pg_temp.rows_in('private.report_notes') + pg_temp.rows_in('private.member_notices'), 0,
   'run 2: no report, note or notice persists (135 rolled back)');
+select is(pg_temp.rows_in('private.venture_applications') + pg_temp.rows_in('private.venture_versions')
+           + pg_temp.rows_in('private.venture_events') + pg_temp.rows_in('private.venture_notes'), 0,
+  'run 2: no venture application, version, event or note persists (150 rolled back)');
+select is(pg_temp.rows_in('private.matching_consent'), 0,
+  'run 2: no consent for Pod suggestions persists (170 rolled back)');
+select is((select string_agg(key || '=' || enabled::text, ',') from private.feature_settings), 'pod_suggestions=false',
+  'run 2: the master switch for Pod suggestions is still off (170 rolled back)');
 
 select * from finish();
 rollback;

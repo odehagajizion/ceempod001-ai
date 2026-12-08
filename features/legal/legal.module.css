@@ -1,0 +1,299 @@
+/* Policy pages (L1). Same tokens and patterns as the account settings screens; long text gets a reading measure. */
+
+.page,
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-6);
+  width: 100%;
+  max-width: 760px;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-3);
+}
+
+.kicker {
+  margin: 0;
+  font-size: 15px;
+}
+
+.kicker a,
+.related a,
+.settings > p > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cp-target);
+  color: var(--cp-primary);
+  font-weight: 600;
+}
+
+.title {
+  margin: 0;
+  font: 700 36px/1.15 var(--cp-font-display);
+  letter-spacing: -0.02em;
+  color: var(--cp-navy);
+  overflow-wrap: anywhere;
+}
+
+.lead {
+  margin: 0;
+  color: var(--cp-ink-2);
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+.muted {
+  display: block;
+  margin: 0;
+  color: var(--cp-text-muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.muted a {
+  color: var(--cp-primary);
+  font-weight: 600;
+}
+
+.notice {
+  display: flex;
+  gap: var(--cp-space-2);
+  align-items: flex-start;
+  margin: 0;
+  padding: var(--cp-space-3);
+  border-radius: var(--cp-radius-md);
+  background: var(--cp-info-bg);
+  color: var(--cp-info-text);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.notice svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.notice a {
+  color: inherit;
+  font-weight: 600;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cp-space-3) var(--cp-space-6);
+  margin: 0;
+}
+
+.meta div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.meta dt {
+  color: var(--cp-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.meta dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.changes {
+  margin: 0;
+  color: var(--cp-ink-2);
+}
+
+.document {
+  max-width: 72ch;
+  color: var(--cp-text);
+  font-size: 17px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.document h2,
+.document h3,
+.document h4 {
+  margin: var(--cp-space-6) 0 var(--cp-space-2);
+  font-family: var(--cp-font-display);
+  color: var(--cp-navy);
+  line-height: 1.3;
+  scroll-margin-top: var(--cp-space-6);
+}
+
+.document h2 {
+  font-size: 24px;
+}
+
+.document h3 {
+  font-size: 20px;
+}
+
+.document h4 {
+  font-size: 17px;
+}
+
+.document p,
+.document ul,
+.document ol {
+  margin: 0 0 var(--cp-space-3);
+}
+
+.document ul,
+.document ol {
+  padding-left: 24px;
+}
+
+/* Policy tables (for example a retention schedule): two columns that wrap; they never scroll the page sideways. */
+.tableWrap {
+  margin: 0 0 var(--cp-space-4);
+}
+
+.document table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.document th,
+.document td {
+  padding: var(--cp-space-2) var(--cp-space-3);
+  border-bottom: 1px solid var(--cp-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.document thead th {
+  font-weight: 700;
+  color: var(--cp-navy);
+  border-bottom-width: 2px;
+}
+
+.document tbody th {
+  width: 34%;
+  font-weight: 600;
+}
+
+@media (max-width: 560px) {
+  .document table,
+  .document tbody,
+  .document tr,
+  .document th,
+  .document td {
+    display: block;
+    width: auto;
+  }
+
+  .document thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .document tbody th {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+}
+
+.sectionTitle {
+  margin: 0 0 var(--cp-space-2);
+  font: 700 18px/1.3 var(--cp-font-display);
+  color: var(--cp-navy);
+}
+
+.related ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cards,
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--cp-space-3);
+  align-items: center;
+  min-height: 72px;
+  padding: var(--cp-space-4);
+  border: 1px solid var(--cp-border);
+  border-radius: var(--cp-radius-lg);
+  background: #fff;
+  color: var(--cp-text);
+  text-decoration: none;
+}
+
+.card:hover {
+  border-color: var(--cp-primary);
+}
+
+.card:focus-visible,
+.page a:focus-visible,
+.settings a:focus-visible {
+  outline: 3px solid var(--cp-focus);
+  outline-offset: 2px;
+}
+
+.cardTitle {
+  display: block;
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-2);
+  padding: var(--cp-space-4);
+  border: 1px solid var(--cp-border);
+  border-radius: var(--cp-radius-lg);
+  background: #fff;
+}
+
+.rowHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cp-space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rowTitle {
+  margin: 0;
+  font: 600 18px/1.3 var(--cp-font-display);
+}
+
+.rowTitle a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cp-target);
+  color: var(--cp-navy);
+}
+
+@media (max-width: 599px) {
+  .title {
+    font-size: 28px;
+  }
+}

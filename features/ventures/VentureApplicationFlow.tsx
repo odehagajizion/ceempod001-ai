@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { startTransition, useActionState, useEffect, useRef, useState } from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Checkbox, RadioGroup, TextField, TextareaField } from '@/components/ui/Field';
@@ -19,8 +19,10 @@ import {
   type ApplicationStepId,
 } from '@/lib/ventures';
 import o from '../onboarding/onboarding.module.css';
-import { StatusGuide } from './StatusGuide';
+import { submitVentureAction, type VentureState } from './venture-actions';
 import styles from './ventures.module.css';
+
+const IDLE: VentureState = { status: 'idle' };
 
 const LABELS: Record<keyof ApplicationDraft, string> = {
   name: 'Venture name',
@@ -49,14 +51,29 @@ function FieldError({ error }: { error?: string }) {
 }
 
 /**
- * Apply with a venture (UI-1D): a venture proposal reviewed by the Guild. Applications cannot be sent yet
- * (accounts C1, database B1), so "Submit" ends on an honest "ready, not sent" screen. In memory only.
+ * Apply with a venture (UI-1D screens, E1): a venture proposal sent to the Guild. "Submit application" sends it
+ * (the database checks every value again) and continues to My applications. With `applicationId`, it resubmits an
+ * application the Guild asked to change, starting from the applicant's latest answers and showing the feedback.
  */
-export function VentureApplicationFlow() {
+export function VentureApplicationFlow({
+  initial,
+  applicationId,
+  feedback,
+}: {
+  initial?: ApplicationDraft;
+  applicationId?: string;
+  feedback?: string;
+} = {}) {
   const [step, setStep] = useState(0);
-  const [d, setD] = useState<ApplicationDraft>(EMPTY_APPLICATION);
+  const [d, setD] = useState<ApplicationDraft>(initial ?? EMPTY_APPLICATION);
   const [errors, setErrors] = useState<ApplicationErrors>({});
-  const [done, setDone] = useState(false);
+  const [sent, send, sending] = useActionState(submitVentureAction, IDLE);
+  const [seen, setSeen] = useState(sent);
+  const [sendError, setSendError] = useState('');
+  if (sent !== seen) {
+    setSeen(sent);
+    if (sent.status === 'error') setSendError(sent.message);
+  }
   const heading = useRef<HTMLHeadingElement>(null);
   const first = useRef(true);
 
@@ -66,63 +83,41 @@ export function VentureApplicationFlow() {
       return;
     }
     heading.current?.focus();
-  }, [step, done]);
+  }, [step]);
+  useEffect(() => {
+    if (sendError) document.getElementById('app-errors')?.focus();
+  }, [sendError]);
 
   const current = APPLICATION_STEPS[step] ?? APPLICATION_STEPS[0];
   const last = step === APPLICATION_STEPS.length - 1;
   const update = (patch: Partial<ApplicationDraft>) => {
     const next = { ...d, ...patch };
     setD(next);
+    setSendError('');
     if (Object.keys(errors).length) setErrors(validateApplication(current.id, next));
   };
   const go = (id: ApplicationStepId) => {
     setErrors({});
+    setSendError('');
     setStep(APPLICATION_STEPS.findIndex((s) => s.id === id));
   };
   const next = () => {
     const e = validateApplication(current.id, d);
     setErrors(e);
+    setSendError('');
     if (Object.keys(e).length) {
       requestAnimationFrame(() => document.getElementById('app-errors')?.focus());
       return;
     }
-    if (last) setDone(true);
-    else setStep(step + 1);
+    if (!last) {
+      setStep(step + 1);
+      return;
+    }
+    const form = new FormData();
+    form.set('draft', JSON.stringify(d));
+    if (applicationId) form.set('applicationId', applicationId);
+    startTransition(() => send(form));
   };
-
-  if (done) {
-    return (
-      <div className={styles.page}>
-        <header className={styles.head}>
-          <h1 ref={heading} tabIndex={-1} className={`${styles.title} ${o.title}`}>
-            Your application is ready to send
-          </h1>
-          <p className={styles.notice} data-backend-notice>
-            <AppIcon name="info" size={18} />
-            <span>
-              Applications cannot be sent to the Guild yet: they are not connected to a database.
-              Nothing was sent or saved, and leaving this page discards it.
-            </span>
-          </p>
-          <div className={styles.actions}>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setDone(false);
-                go('venture');
-              }}
-            >
-              Edit application
-            </Button>
-            <ButtonLink href="/ventures/applications" variant="ghost">
-              My applications
-            </ButtonLink>
-          </div>
-        </header>
-        <StatusGuide />
-      </div>
-    );
-  }
 
   const errorList = Object.entries(errors) as [keyof ApplicationDraft, string][];
   return (
@@ -148,16 +143,24 @@ export function VentureApplicationFlow() {
       <h1 id="app-step-title" ref={heading} tabIndex={-1} className={o.title}>
         {current.title}
       </h1>
-      <p className={o.notice} data-backend-notice>
-        <AppIcon name="info" size={18} />
-        <span>Applications cannot be sent yet. You can prepare yours here; nothing is sent.</span>
-      </p>
-      {errorList.length > 0 && (
+      {applicationId && (
+        <div className={styles.feedback}>
+          <h2 className={styles.feedbackTitle}>The Guild asked for changes</h2>
+          {feedback && <p className={styles.wrapText}>{feedback}</p>}
+          <p className={styles.muted}>
+            Update your answers and submit again. Your earlier version is kept.
+          </p>
+        </div>
+      )}
+      {(errorList.length > 0 || sendError) && (
         <div id="app-errors" className={o.errors} role="alert" tabIndex={-1}>
           <h2 className={o.errorsTitle}>
-            Check {errorList.length === 1 ? 'this answer' : 'these answers'}
+            {sendError
+              ? 'Not sent'
+              : `Check ${errorList.length === 1 ? 'this answer' : 'these answers'}`}
           </h2>
           <ul>
+            {sendError && <li>{sendError}</li>}
             {errorList.map(([f, m]) => (
               <li key={f}>
                 {LABELS[f]}: {m}
@@ -391,7 +394,15 @@ export function VentureApplicationFlow() {
             Cancel
           </ButtonLink>
         )}
-        <Button onClick={next}>{last ? 'Submit application' : 'Continue'}</Button>
+        <Button onClick={next} disabled={sending}>
+          {last
+            ? sending
+              ? 'Sending…'
+              : applicationId
+                ? 'Submit updated application'
+                : 'Submit application'
+            : 'Continue'}
+        </Button>
       </div>
     </section>
   );

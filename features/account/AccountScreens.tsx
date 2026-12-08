@@ -63,6 +63,12 @@ const SETTINGS: { href: string; title: string; body: string; icon: AppIconName }
     icon: 'shield',
   },
   {
+    href: '/settings/legal',
+    title: 'Legal',
+    body: 'The policies that apply to your account, and their versions.',
+    icon: 'list',
+  },
+  {
     href: '/help',
     title: 'Help and support',
     body: 'How Ceempod works and how to get help.',

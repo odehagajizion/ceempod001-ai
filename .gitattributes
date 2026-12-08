@@ -4,3 +4,5 @@
 *.sql text eol=lf
 *.toml text eol=lf
 *.mjs text eol=lf
+# L1: policy texts are pinned by SHA-256 in tests/unit/legal.test.ts; CRLF would change the text and its hash
+lib/legal/content/*.ts text eol=lf

@@ -5,7 +5,7 @@ import { notFound, redirect } from 'next/navigation';
 import { authThrottle } from '@/lib/auth/throttle';
 import { isUuid, validateMessage } from '@/lib/messaging';
 import { createAuthClient } from '@/lib/supabase/server';
-import { requireViewer } from '@/lib/viewer';
+import { getViewer, requireViewer } from '@/lib/viewer';
 
 /**
  * Messaging actions (Fa). The database takes the member from auth.uid() and decides everything: participation,
@@ -88,6 +88,12 @@ export async function startDirectAction(_: InboxState, form: FormData): Promise<
 
 export async function markReadAction(conversation: string, seq: number): Promise<void> {
   if (!isUuid(conversation) || !Number.isInteger(seq) || seq < 1) return;
+  // K security review: signed-in members only, with its own limit (fire-and-forget: no redirect, no message).
+  const viewer = await getViewer();
+  if (!viewer.signedIn) return;
+  const key = `read:${viewer.userId ?? ''}`;
+  if (authThrottle.blocked('readMarksPerAccount', key)) return;
+  authThrottle.record('readMarksPerAccount', key);
   const supabase = await createAuthClient();
   if (!supabase) return;
   await supabase.rpc('mark_read' as never, { p_conversation: conversation, p_seq: seq } as never);

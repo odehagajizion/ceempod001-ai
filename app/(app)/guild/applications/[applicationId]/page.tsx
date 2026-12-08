@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { GuildApplicationReview, GuildGate } from '@/features/guild/GuildScreens';
-import { getGuildApplication } from '@/lib/ventures';
+import { getGuildApplication } from '@/lib/ventures-data';
 import { getViewer } from '@/lib/viewer';
 
 export const metadata: Metadata = { title: 'Guild review' };

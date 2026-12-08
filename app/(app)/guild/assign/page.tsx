@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { EmptyState, ErrorState } from '@/components/ui/Display';
 import { AppealQueue } from '@/features/review/AppealParts';
+import { GuildToolsNav } from '@/features/guild/GuildToolsNav';
 import { AssignScreen } from '@/features/review/AssignScreen';
 import { loadAppealQueue, loadQueue, loadReviewerOptions } from '@/lib/review-data';
 import { ROUTES } from '@/lib/routes';
@@ -42,6 +43,7 @@ export default async function Page() {
   const appeals = await loadAppealQueue();
   return (
     <>
+      <GuildToolsNav roles={viewer.roles} current="/guild/assign" />
       <AssignScreen items={items} timeZone={viewer.timeZone} />
       {appeals.kind === 'ready' && <AppealQueue items={appeals.data} timeZone={viewer.timeZone} />}
     </>

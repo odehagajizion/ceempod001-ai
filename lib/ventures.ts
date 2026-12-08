@@ -1,21 +1,18 @@
 import type { Role } from './routes';
-import type { Viewer } from './viewer';
 // Explicit .ts extension: the unit tests run this module directly with Node's type stripping.
 import { INTEREST_OPTIONS, type Option } from './legacy-setup.ts';
 import type { Loaded } from './pods.ts';
 
 /**
- * Ventures and Guild operations (UI-1D).
+ * Ventures and Guild review (UI-1D screens; E1 + H3 spec v1, R-18). Pure: no network, no secrets.
  *
- * Product decision (from the UI-1 brief; resolves readiness-plan GAP-12 for this batch): a venture
- * application is a member's venture proposal, reviewed by the Guild, with a decision and feedback the
+ * A venture application is a member's venture proposal, reviewed by the Guild, with a decision and feedback the
  * applicant sees. Confidential notes stay inside the Guild and are never part of the applicant's view.
  *
- * Still unresolved and therefore NOT built (placeholders only): how Guild roles are granted (GAP-13),
- * analytics scoping (GAP-07), removing or pausing members (GAP-08) and reviewer operations.
- *
- * No data source exists yet (accounts C1, database B1, roles B2). Loaders never return applications, and
- * nothing here invents applicants, decisions or notes.
+ * The database is the authority (migration 20261204120000): it checks every value, who may read or decide, and
+ * independence (review_conflict). This module validates forms early, maps the database's answers defensively and
+ * shapes the screens; lib/ventures-data.ts loads on the server. Still NOT built (placeholders only): analytics
+ * scoping (GAP-07) and removing or pausing members (GAP-08). "Mentoring" is not offered (R-05).
  */
 
 /* ------------------------------------------------------------------ application form */
@@ -35,7 +32,6 @@ export const TEAM_OPTIONS: readonly Option[] = [
 
 export const SUPPORT_OPTIONS: readonly Option[] = [
   { value: 'teammates', label: 'Teammates to build with' },
-  { value: 'mentoring', label: 'Mentoring from experienced builders' },
   { value: 'feedback', label: 'Honest feedback on the idea' },
   { value: 'technical', label: 'Technical help' },
   { value: 'design', label: 'Design help' },
@@ -201,11 +197,15 @@ export interface ApplicationEvent {
 /** What the applicant sees. It has no field for confidential notes. */
 export interface ApplicantApplication {
   id: string;
+  /** The reference shown to people (for example V-2001); 0 for previews. */
+  ref?: number;
   name: string;
   summary: string;
   status: ApplicationStatus;
   submittedAt: string;
   history: ApplicationEvent[];
+  /** The applicant's own latest answers (their own data; used to resubmit after changes are requested). */
+  draft?: ApplicationDraft;
 }
 
 export interface ConfidentialNote {
@@ -220,6 +220,8 @@ export interface GuildApplication extends ApplicantApplication {
   applicantName: string;
   draft: ApplicationDraft;
   confidentialNotes: ConfidentialNote[];
+  /** The database's answer: a Guild lead at aal2 may decide. Absent in previews. */
+  canDecide?: boolean;
 }
 
 /**
@@ -282,31 +284,187 @@ export function validateNote(text: string): string {
     : `Write the note in ${min} to ${max} characters.`;
 }
 
-/* ------------------------------------------------------------------ loaders */
+/* ------------------------------------------------------------------ data (E1 + H3) */
 
-export type GuildLoaded<T> = Loaded<T> | { kind: 'forbidden' };
+/**
+ * What a page receives (loaded on the server by lib/ventures-data.ts). The database decides who may see what;
+ * `forbidden` and `unavailable` are shown honestly, never as empty lists.
+ */
+export type GuildLoaded<T> = Loaded<T> | { kind: 'forbidden' } | { kind: 'unavailable' };
 
-export async function getMyApplications(viewer: Viewer): Promise<Loaded<ApplicantApplication[]>> {
-  if (!viewer.signedIn) return { kind: 'signed-out' };
-  return { kind: 'not-connected' };
+/** One row of the Guild queue (V-5): content only when the reviewer may work on it, otherwise why not. */
+export interface QueueItem {
+  id: string;
+  ref: number;
+  status: ApplicationStatus;
+  submittedAt: string;
+  name?: string;
+  summary?: string;
+  // No applicant name in the queue: it is shown, and logged, only when an application is opened (R-09).
+  conflict?: string;
 }
 
-/** The Guild application queue. Checked in this order: signed in, permitted, data source. */
-export async function getGuildQueue(viewer: Viewer): Promise<GuildLoaded<GuildApplication[]>> {
-  if (!viewer.signedIn) return { kind: 'signed-out' };
-  if (!guildCan(viewer.roles, 'view-applications')) return { kind: 'forbidden' };
-  return { kind: 'not-connected' };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
+
+/** Database statuses use underscores; the screens use the UI-1D names. */
+const FROM_DB: Record<string, ApplicationStatus> = {
+  submitted: 'submitted',
+  in_review: 'in-review',
+  changes_requested: 'changes-requested',
+  accepted: 'accepted',
+  declined: 'declined',
+};
+export const statusFromDb = (s: unknown): ApplicationStatus | null =>
+  typeof s === 'string' && s in FROM_DB ? (FROM_DB[s] ?? null) : null;
+/** The database's name for a decision outcome. */
+export const outcomeToDb = (o: DecisionOutcome) =>
+  o === 'changes-requested' ? 'changes_requested' : o;
+
+/** Why a reviewer cannot see an application (review_conflict). */
+export const CONFLICT_NAMES: Record<string, string> = {
+  self: 'your own application',
+  declared_link: 'someone you declared a link with',
+  same_pod: 'someone in a Pod with you',
+};
+
+const obj = (v: unknown): Record<string, unknown> =>
+  v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+const str = (v: unknown, max = 2000) => (typeof v === 'string' ? v.slice(0, max) : '');
+const strs = (v: unknown, max = 10) =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, max) : [];
+
+/** The form's answers from the database's proposal JSON (the confirmations are the applicant's own). */
+export function draftFromDb(raw: unknown): ApplicationDraft {
+  const p = obj(raw);
+  const links = strs(p.links, APP_LIMITS.links);
+  return {
+    name: str(p.name, APP_LIMITS.name[1]),
+    summary: str(p.summary, APP_LIMITS.summary[1]),
+    areas: strs(p.areas, APP_LIMITS.areas).filter((a) => AREAS.has(a)),
+    problem: str(p.problem, APP_LIMITS.longText[1]),
+    approach: str(p.approach, APP_LIMITS.longText[1]),
+    stage: STAGES.has(str(p.stage)) ? str(p.stage) : '',
+    team: TEAMS.has(str(p.team)) ? str(p.team) : '',
+    support: strs(p.support).filter((s) => SUPPORT.has(s)),
+    links: links.length ? links : [''],
+    accurate: false,
+    understandsReview: false,
+  };
 }
 
-const APP_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
-export async function getGuildApplication(
-  viewer: Viewer,
-  id: string,
-): Promise<GuildLoaded<GuildApplication>> {
-  if (!APP_ID.test(id)) return { kind: 'not-found' };
-  if (!viewer.signedIn) return { kind: 'signed-out' };
-  if (!guildCan(viewer.roles, 'view-applications')) return { kind: 'forbidden' };
-  return { kind: 'not-connected' };
+/** The proposal JSON submit_venture and resubmit_venture expect: only the database's keys. */
+export function proposalPayload(d: ApplicationDraft) {
+  return {
+    name: d.name.trim(),
+    summary: d.summary.trim(),
+    areas: d.areas,
+    problem: d.problem.trim(),
+    approach: d.approach.trim(),
+    stage: d.stage,
+    team: d.team,
+    support: d.support,
+    links: d.links.map((l) => l.trim()).filter(Boolean),
+  };
+}
+
+function historyFromDb(raw: unknown): ApplicationEvent[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((h) => {
+    const e = obj(h);
+    const status = statusFromDb(e.status);
+    if (!isUuid(e.id) || !status) return [];
+    const feedback = str(e.feedback, DECISION_LIMITS.feedback[1]);
+    return [{ id: e.id, at: str(e.at, 40), status, ...(feedback ? { feedback } : {}) }];
+  });
+}
+
+/** get_my_ventures(): the applicant's own applications. There is no field for notes. */
+export function parseMyVentures(raw: unknown): ApplicantApplication[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((r) => {
+    const a = obj(r);
+    const status = statusFromDb(a.status);
+    if (!isUuid(a.application_id) || !status) return [];
+    const draft = draftFromDb(a.proposal);
+    return [
+      {
+        id: a.application_id,
+        ref: typeof a.ref === 'number' ? a.ref : 0,
+        name: draft.name,
+        summary: draft.summary,
+        status,
+        submittedAt: str(a.created_at, 40),
+        history: historyFromDb(a.history),
+        draft,
+      },
+    ];
+  });
+}
+
+/** get_venture_queue(): rows the reviewer may open carry content; the others only say why not. */
+export function parseQueue(raw: unknown): QueueItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((r) => {
+    const a = obj(r);
+    const status = statusFromDb(a.status);
+    if (!isUuid(a.application_id) || !status) return [];
+    const base = {
+      id: a.application_id,
+      ref: typeof a.ref === 'number' ? a.ref : 0,
+      status,
+      submittedAt: str(a.created_at, 40),
+    };
+    const conflict = str(a.conflict, 40);
+    return [
+      conflict
+        ? { ...base, conflict }
+        : {
+            ...base,
+            name: str(a.name, APP_LIMITS.name[1]),
+            summary: str(a.summary, APP_LIMITS.summary[1]),
+          },
+    ];
+  });
+}
+
+const NOTE_AUTHORS: Record<string, string> = {
+  you: 'You',
+  guild_lead: 'A Guild lead',
+  guild_reviewer: 'A Guild reviewer',
+};
+
+/** get_venture_application(): the Guild's record, or null when the answer is malformed. */
+export function parseGuildApplication(raw: unknown): GuildApplication | null {
+  const a = obj(raw);
+  const status = statusFromDb(a.status);
+  if (!isUuid(a.application_id) || !status) return null;
+  const draft = draftFromDb(a.proposal);
+  const notes = Array.isArray(a.notes) ? a.notes : [];
+  return {
+    id: a.application_id,
+    ref: typeof a.ref === 'number' ? a.ref : 0,
+    name: draft.name,
+    summary: draft.summary,
+    status,
+    submittedAt: str(a.created_at, 40),
+    history: historyFromDb(a.history),
+    applicantName: str(a.applicant, 80) || 'A Ceempod member',
+    draft,
+    confidentialNotes: notes.flatMap((n) => {
+      const x = obj(n);
+      if (!isUuid(x.id)) return [];
+      return [
+        {
+          id: x.id,
+          at: str(x.at, 40),
+          author: NOTE_AUTHORS[str(x.author, 20)] ?? 'A Guild member',
+          text: str(x.text, DECISION_LIMITS.note[1]),
+        },
+      ];
+    }),
+    canDecide: a.can_decide === true,
+  };
 }
 
 /** Counts per status for the queue header, from the records given (no estimates). */

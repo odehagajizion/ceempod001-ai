@@ -3,10 +3,11 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ButtonLink } from '@/components/ui/Button';
 import { EmptyState, ErrorState, StatusChip } from '@/components/ui/Display';
-import { DecideRequest, LeaveOrClose } from '@/features/pods/PodLive';
+import { DecideRequest, LeaveOrClose, PodSuggestionSettings } from '@/features/pods/PodLive';
 import { AddTask, CheckInFormPanel, OverviewPanel, TaskCard } from '@/features/pods/WorkspaceParts';
 import { formatInZone } from '@/lib/onboarding';
-import { labelName, rhythmName, skillName, weeklyTimeName, type PodDetail } from '@/lib/pod';
+import { loadMatchingConsent } from '@/lib/matching-data';
+import { interestName, labelName, rhythmName, skillName, weeklyTimeName, type PodDetail } from '@/lib/pod';
 import { loadPod } from '@/lib/pod-data';
 import { requireViewer } from '@/lib/viewer';
 import {
@@ -41,9 +42,10 @@ export default async function Page({
   const sp = await searchParams;
   const viewer = await requireViewer(`/pods/${podId}`);
   const tab = tabOf(one(sp.tab));
-  const [pod, ws] = await Promise.all([
+  const [pod, ws, consent] = await Promise.all([
     loadPod(podId),
     loadWorkspace(podId, one(sp.archived) === '1'),
+    loadMatchingConsent(),
   ]);
   if (pod.kind === 'not-found' || ws.kind === 'not-found') notFound();
   if (pod.kind === 'unavailable' || ws.kind === 'unavailable')
@@ -76,7 +78,14 @@ export default async function Page({
           </Link>
         ))}
       </nav>
-      {tab === 'overview' && <OverviewTab p={p} ws={ws.data} timeZone={viewer.timeZone} />}
+      {tab === 'overview' && (
+        <OverviewTab
+          p={p}
+          ws={ws.data}
+          timeZone={viewer.timeZone}
+          live={consent.kind === 'ready' && consent.data.live}
+        />
+      )}
       {tab === 'tasks' && (
         <TasksTab ws={ws.data} mine={one(sp.mine) === '1'} archived={one(sp.archived) === '1'} />
       )}
@@ -91,7 +100,17 @@ export default async function Page({
   );
 }
 
-function OverviewTab({ p, ws, timeZone }: { p: PodDetail; ws: Workspace; timeZone?: string }) {
+function OverviewTab({
+  p,
+  ws,
+  timeZone,
+  live,
+}: {
+  p: PodDetail;
+  ws: Workspace;
+  timeZone?: string;
+  live: boolean;
+}) {
   const alone = p.members.length <= 1;
   return (
     <>
@@ -106,6 +125,7 @@ function OverviewTab({ p, ws, timeZone }: { p: PodDetail; ws: Workspace; timeZon
           {p.openSeats > 0
             ? `${p.openSeats} of ${p.seats} seats open`
             : `All ${p.seats} seats taken`}
+          {p.interests.length > 0 && ` · Interests: ${p.interests.map(interestName).join(', ')}`}
         </p>
       </section>
       <section className={styles.panel} aria-labelledby="members-title">
@@ -153,6 +173,19 @@ function OverviewTab({ p, ws, timeZone }: { p: PodDetail; ws: Workspace; timeZon
               ))}
             </ul>
           )}
+        </section>
+      )}
+      {p.founderIsMe && p.status === 'open' && p.openToSuggestions !== null && (
+        <section className={styles.panel} aria-labelledby="suggestions-title">
+          <h2 id="suggestions-title" className={styles.panelTitle}>
+            Suggestions and interests
+          </h2>
+          <PodSuggestionSettings
+            podId={p.podId}
+            open={p.openToSuggestions}
+            interests={p.interests}
+            live={live}
+          />
         </section>
       )}
       <section className={styles.panel} aria-labelledby="leave-title">

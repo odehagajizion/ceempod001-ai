@@ -62,6 +62,13 @@ export const PILOT_LIMITS = {
    * day); this is the per-instance guard in front of it.
    */
   messagingPerAccount: { max: 20, windowMs: MINUTE },
+  /**
+   * Venture writes for one account (E1 + H3): submissions, notes, review steps and decisions. The database's own
+   * limit (3 submissions a day) still applies behind it. Per instance until the shared-limiter decision.
+   */
+  venturesPerAccount: { max: 30, windowMs: 15 * MINUTE },
+  /** Read positions (Inbox): one per conversation view; generous, separate from sending (K security review). */
+  readMarksPerAccount: { max: 120, windowMs: MINUTE },
 } satisfies Record<string, Limit>;
 
 export type LimitName = keyof typeof PILOT_LIMITS;

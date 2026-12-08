@@ -6,12 +6,14 @@ import { Button, ButtonLink } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { keepFields } from './keep-fields';
 import { Checkbox, RadioGroup, SelectField, TextField, TextareaField } from '@/components/ui/Field';
-import { FOCUS_SKILLS, LABELS, LIMITS, RHYTHM, WEEKLY_TIME, type PodForm } from '@/lib/pod';
+import { POD_SETTING_COPY } from '@/lib/matching';
+import { FOCUS_SKILLS, LABELS, LIMITS, POD_INTERESTS, RHYTHM, WEEKLY_TIME, type PodForm } from '@/lib/pod';
 import {
   createPodAction,
   decideRequestAction,
   leavePodAction,
   requestJoinAction,
+  savePodSuggestionSettingsAction,
   withdrawRequestAction,
   type PodState,
 } from './pod-actions';
@@ -192,6 +194,59 @@ export function LeaveOrClose({ podId, kind }: { podId: string; kind: 'leave' | '
           <p>The Pod stops appearing in Discover and any pending requests are declined. This cannot be undone.</p>
         )}
       </ConfirmDialog>
+    </form>
+  );
+}
+
+/* ------------------------------------------------------------------------------- suggestions (E3a) */
+
+/**
+ * The Founder's Pod settings for suggestions (PE-4) and the Pod's interests (PE-6), in one form. Both start empty
+ * and off. While suggestions are not live (R-19) the form says so.
+ */
+export function PodSuggestionSettings({
+  podId,
+  open,
+  interests,
+  live,
+}: {
+  podId: string;
+  open: boolean;
+  interests: string[];
+  live: boolean;
+}) {
+  const [state, act, pending] = useActionState(savePodSuggestionSettingsAction, IDLE);
+  const [chosen, setChosen] = useState<string[]>(interests);
+  const toggle = (v: string, on: boolean) => setChosen((x) => (on ? [...x, v] : x.filter((i) => i !== v)));
+  return (
+    <form action={act} className={styles.form} aria-label="Suggestions and interests" data-pod-suggestions>
+      <input type="hidden" name="pod" value={podId} />
+      <PodOutcome state={state} />
+      <Checkbox
+        label={POD_SETTING_COPY.label}
+        hint={POD_SETTING_COPY.body}
+        name="openToSuggestions"
+        defaultChecked={open}
+      />
+      {!live && <p className={styles.muted}>{POD_SETTING_COPY.notLive}</p>}
+      <fieldset className={styles.fieldset}>
+        <legend className={styles.legend}>Interests (optional, up to {LIMITS.interests})</legend>
+        <p className={styles.muted}>Shown on the Pod card in Discover.</p>
+        {POD_INTERESTS.map((o) => (
+          <Checkbox
+            key={o.value}
+            label={o.label}
+            name="interests"
+            value={o.value}
+            checked={chosen.includes(o.value)}
+            disabled={!chosen.includes(o.value) && chosen.length >= LIMITS.interests}
+            onChange={(e) => toggle(o.value, e.target.checked)}
+          />
+        ))}
+      </fieldset>
+      <Button type="submit" variant="secondary" disabled={pending}>
+        Save
+      </Button>
     </form>
   );
 }

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { EmptyState, ErrorState, StatusChip } from '@/components/ui/Display';
+import { GuildToolsNav } from '@/features/guild/GuildToolsNav';
 import { AssignReport } from '@/features/inbox/ReportParts';
 import { formatInZone } from '@/lib/onboarding';
 import { categoryName, statusName } from '@/lib/reports';
@@ -38,6 +39,7 @@ export default async function Page() {
           Reports of single messages. The queue shows the concern and how long it has waited, never
           the message. Only the assigned safety reviewer reads the one reported message.
         </p>
+        <GuildToolsNav roles={viewer.roles} current="/guild/safety" />
       </header>
       {!lead && !reviewer && (queue.kind === 'unavailable' || cases.kind === 'unavailable') ? (
         <ErrorState title="Reports could not be loaded">

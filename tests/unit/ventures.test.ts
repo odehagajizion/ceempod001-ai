@@ -4,9 +4,6 @@ import assert from 'node:assert/strict';
 import {
   EMPTY_APPLICATION,
   applicationComplete,
-  getGuildApplication,
-  getGuildQueue,
-  getMyApplications,
   guildCan,
   latestFeedback,
   statusCounts,
@@ -15,6 +12,14 @@ import {
   validateApplication,
   validateDecision,
   validateNote,
+  SUPPORT_OPTIONS,
+  draftFromDb,
+  outcomeToDb,
+  parseGuildApplication,
+  parseMyVentures,
+  parseQueue,
+  proposalPayload,
+  statusFromDb,
   type ApplicationDraft,
   type GuildApplication,
 } from '../../lib/ventures.ts';
@@ -27,7 +32,7 @@ const draft: ApplicationDraft = {
   approach: 'Start with audio-first routes for one neighbourhood, tested weekly with real users.',
   stage: 'prototype',
   team: 'pod',
-  support: ['mentoring', 'feedback'],
+  support: ['teammates', 'feedback'],
   links: ['https://github.com/example/map-for-all', ''],
   accurate: true,
   understandsReview: true,
@@ -93,19 +98,138 @@ test('links must be https and openable; empty link rows are ignored', () => {
   assert.deepEqual(validateApplication('support', { ...draft, links: ['', '  '] }), {});
 });
 
-test('loaders: signed in, then permitted, then data source; never data', async () => {
-  const out = { signedIn: false, roles: [] as const };
-  const member = { signedIn: true, roles: [] as const };
-  const reviewer = { signedIn: true, roles: ['guild_reviewer'] as const };
-  const safety = { signedIn: true, roles: ['guild_safety_reviewer'] as const };
-  assert.deepEqual(await getMyApplications(out), { kind: 'signed-out' });
-  assert.deepEqual(await getMyApplications(member), { kind: 'not-connected' });
-  assert.deepEqual(await getGuildQueue(out), { kind: 'signed-out' });
-  assert.deepEqual(await getGuildQueue(member), { kind: 'forbidden' });
-  assert.deepEqual(await getGuildQueue(safety), { kind: 'forbidden' });
-  assert.deepEqual(await getGuildQueue(reviewer), { kind: 'not-connected' });
-  assert.deepEqual(await getGuildApplication(reviewer, '../x'), { kind: 'not-found' });
-  assert.deepEqual(await getGuildApplication(member, 'app-1'), { kind: 'forbidden' });
+test('R-05: no mentoring support option', () => {
+  assert.ok(!SUPPORT_OPTIONS.some((o) => /mentor/i.test(o.value + o.label)));
+});
+
+const ID = '11111111-2222-4333-8444-555555555555';
+const ID2 = '66666666-7777-4888-9999-000000000000';
+
+test('database statuses and outcomes map both ways; unknown values are refused', () => {
+  assert.equal(statusFromDb('in_review'), 'in-review');
+  assert.equal(statusFromDb('changes_requested'), 'changes-requested');
+  assert.equal(statusFromDb('approved'), null);
+  assert.equal(statusFromDb(7), null);
+  assert.equal(outcomeToDb('changes-requested'), 'changes_requested');
+  assert.equal(outcomeToDb('accepted'), 'accepted');
+});
+
+test('the proposal payload holds only the database keys, trimmed, without empty links or confirmations', () => {
+  const p = proposalPayload({
+    ...draft,
+    name: '  Map for all  ',
+    links: [' https://x.example/a ', ''],
+  });
+  assert.deepEqual(Object.keys(p).sort(), [
+    'approach',
+    'areas',
+    'links',
+    'name',
+    'problem',
+    'stage',
+    'summary',
+    'support',
+    'team',
+  ]);
+  assert.equal(p.name, 'Map for all');
+  assert.deepEqual(p.links, ['https://x.example/a']);
+});
+
+test('database answers are read defensively', () => {
+  const d = draftFromDb({
+    name: 'X'.repeat(500),
+    areas: ['software', 'hacking', 3],
+    stage: 'nope',
+    support: ['mentoring', 'feedback'],
+  });
+  assert.equal(d.name.length, 60);
+  assert.deepEqual(d.areas, ['software']);
+  assert.equal(d.stage, '');
+  assert.deepEqual(d.support, ['feedback']);
+  assert.deepEqual(d.links, ['']);
+  assert.deepEqual(parseMyVentures('nope'), []);
+  assert.deepEqual(parseMyVentures([{ application_id: 'x', status: 'submitted' }]), []);
+  assert.equal(parseGuildApplication({ application_id: ID, status: 'weird' }), null);
+});
+
+test('my applications carry history and feedback, and no notes', () => {
+  const [a] = parseMyVentures([
+    {
+      application_id: ID,
+      ref: 2001,
+      status: 'changes_requested',
+      created_at: '2026-11-20T10:00:00Z',
+      proposal: { ...draft, notes: 'CONFIDENTIAL_MARKER' },
+      history: [
+        {
+          id: ID2,
+          status: 'changes_requested',
+          feedback: 'Tell us who tested the prototype.',
+          at: '2026-11-21T10:00:00Z',
+        },
+      ],
+      notes: [{ text: 'CONFIDENTIAL_MARKER' }],
+    },
+  ]);
+  assert.equal(a?.status, 'changes-requested');
+  assert.equal(a?.ref, 2001);
+  assert.equal(a?.history[0]?.feedback, 'Tell us who tested the prototype.');
+  assert.equal(JSON.stringify(a).includes('CONFIDENTIAL_MARKER'), false);
+});
+
+test('V-5: a queue row with a conflict carries no name, summary or applicant', () => {
+  const rows = parseQueue([
+    {
+      application_id: ID,
+      ref: 2001,
+      status: 'submitted',
+      created_at: 'x',
+      conflict: 'same_pod',
+      name: 'LEAK',
+      summary: 'LEAK',
+      applicant: 'LEAK',
+    },
+    {
+      application_id: ID2,
+      ref: 2002,
+      status: 'in_review',
+      created_at: 'x',
+      name: 'Map for all',
+      summary: 'S',
+      applicant: 'Ada',
+    },
+  ]);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0]?.conflict, 'same_pod');
+  assert.equal(JSON.stringify(rows[0]).includes('LEAK'), false);
+  assert.equal(rows[1]?.name, 'Map for all');
+  assert.equal(
+    JSON.stringify(rows[1]).includes('Ada'),
+    false,
+    'no applicant name in the queue (R-09)',
+  );
+});
+
+test('Guild record: notes are labelled by role, never by name; canDecide comes from the database', () => {
+  const g = parseGuildApplication({
+    application_id: ID,
+    status: 'in_review',
+    proposal: draft,
+    notes: [
+      { id: ID2, author: 'guild_lead', text: 'Strong team', at: 'x' },
+      { id: ID, author: 'you', text: 'Mine', at: 'x' },
+    ],
+    can_decide: true,
+  });
+  assert.deepEqual(
+    g?.confidentialNotes.map((n) => n.author),
+    ['A Guild lead', 'You'],
+  );
+  assert.equal(g?.canDecide, true);
+  assert.equal(
+    parseGuildApplication({ application_id: ID, status: 'submitted' })?.canDecide,
+    false,
+  );
 });
 
 test('provisional permissions: only Guild leads decide; safety reviewers do not see applications', () => {

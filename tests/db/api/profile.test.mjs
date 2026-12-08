@@ -614,3 +614,18 @@ describe('Fb reports through the real local API', () => {
     expect((await h.c.rpc('close_pod', { p_pod: pod.data })).error).toBeNull();
   });
 });
+
+// Guild people (spec v1 §4): without the Guild lead role at aal2, nobody can look people up or list role holders.
+describe('Guild people through the real local API', () => {
+  test('E-A5 lookup and role holders refused for members; no partial matching leaks', async () => {
+    const h = await onboarded(HALIMA, 'Halima');
+    expect((await h.c.rpc('find_member_for_grant', { p_email: OUTSIDER })).error?.code).toBe(
+      '42501',
+    );
+    expect((await h.c.rpc('find_member_for_grant', { p_email: 'example.test' })).error?.code).toBe(
+      '42501',
+    );
+    expect((await h.c.rpc('get_role_holders')).error?.code).toBe('42501');
+    expect((await h.c.from('role_assignments').select('member_id, role')).data ?? []).toEqual([]);
+  });
+});

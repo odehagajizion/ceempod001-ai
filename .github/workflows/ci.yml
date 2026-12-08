@@ -191,6 +191,28 @@ jobs:
           path: test-results/reports-real-supabase.json
           if-no-files-found: warn
           retention-days: 30
+      - name: Guild people browser checks (real local API and Auth; a fixture account enrols an authenticator app and, by a CI-only fixture, is a Guild lead in this disposable stack)
+        if: always()
+        run: npm run test:people-real
+      - name: Keep the Guild people check results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: people-real-supabase-results
+          path: test-results/people-real-supabase.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: E1 + H3 venture browser checks (real local API and Auth; a fixture account enrols an authenticator app and, by a CI-only fixture, is a Guild lead in this disposable stack)
+        if: always()
+        run: npm run test:ventures-real
+      - name: Keep the venture check results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ventures-real-supabase-results
+          path: test-results/ventures-real-supabase.json
+          if-no-files-found: warn
+          retention-days: 30
       - name: Keep the MFA check results
         if: always()
         uses: actions/upload-artifact@v4
@@ -223,10 +245,30 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit firefox
       - run: npm run build
       - run: npm run test:app
       - run: npm run test:checks
+      # K release readiness: the Content-Security-Policy and security headers in all three engines.
+      - name: CSP and security headers (Chromium)
+        if: always()
+        run: npm run test:csp
+      - name: CSP and security headers (WebKit)
+        if: always()
+        run: npm run test:csp
+        env:
+          BROWSER: webkit
+      - name: CSP and security headers (Firefox)
+        if: always()
+        run: npm run test:csp
+        env:
+          BROWSER: firefox
+      - name: Accessibility journeys, WCAG 2.2 AA (Chromium, WebKit, Firefox)
+        if: always()
+        run: |
+          npm run test:a11y
+          BROWSER=webkit npm run test:a11y
+          BROWSER=firefox npm run test:a11y
 
   # Negative evidence (B1 handoff rev 8 §6.4: T9 item 2(d) positive control; run-2 mutation check). The
   # control fixtures replace the migrations in this runner's workspace only; they are never migrations.

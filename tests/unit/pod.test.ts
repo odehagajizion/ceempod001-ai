@@ -8,12 +8,15 @@ import {
   FOCUS_SKILLS,
   LABELS,
   LIMITS,
+  POD_INTERESTS,
   RHYTHM,
   WEEKLY_TIME,
   parseCard,
   parseCards,
   parseDetail,
   parseMyPods,
+  interestName,
+  interestsOk,
   validatePod,
   type PodForm,
 } from '../../lib/pod.ts';
@@ -65,7 +68,7 @@ test('E-3, E-7: a card is read field by field; anything extra (such as fit label
   });
   assert.deepEqual(c, {
     podId: ID, name: 'Maps', purpose: 'Build maps.', focusSkills: ['design'], seats: 4, openSeats: 0,
-    weeklyTime: '3-6', rhythm: 'weekly', founder: 'A Ceempod member',
+    weeklyTime: '3-6', rhythm: 'weekly', interests: [], founder: 'A Ceempod member',
   });
   assert.equal(parseCard({ pod_id: 'not-an-id' }), null);
   assert.deepEqual(parseCards([{ pod_id: ID }, null, 'x', { pod_id: 'bad' }]).map((p) => p.podId), [ID]);
@@ -97,4 +100,45 @@ test('E-3, E-4: a Pod page reads members and (for the Founder) requests; a missi
   assert.deepEqual(d.requests, [{ requestId: ID2, name: 'A Ceempod member', note: 'Hello', label: 'learner', requestedAt: 't' }]);
   assert.equal(parseDetail({ pod_id: ID, founder_is_me: 'true' })?.founderIsMe, false);
   assert.equal(parseDetail({}), null);
+});
+
+// E3a (PE-4, PE-6): Pod interests and the Founder's "Open to suggested members" setting.
+const E3A = readFileSync(
+  join(import.meta.dirname, '..', '..', 'supabase', 'migrations', '20261206120000_e3a_matching_consent.sql'),
+  'utf8',
+);
+const C2 = readFileSync(
+  join(import.meta.dirname, '..', '..', 'supabase', 'migrations', '20261122120000_c2_onboarding.sql'),
+  'utf8',
+);
+
+test('PE-6: Pod interests are the onboarding interest list, up to 2, as the database checks', () => {
+  const list = POD_INTERESTS.map((x) => `'${x.value}'`).join(', ');
+  assert.ok(C2.includes(`when 'interests' then array[${list}]`));
+  assert.equal(LIMITS.interests, 2);
+  assert.ok(E3A.includes("check (cardinality(interests) <= 2 and private.choices_ok(interests, 'interests'))"));
+  assert.equal(interestsOk([]), true);
+  assert.equal(interestsOk(['health', 'farming']), true);
+  assert.equal(interestsOk(['health', 'farming', 'climate']), false);
+  assert.equal(interestsOk(['space']), false);
+  assert.equal(interestsOk(['health', 'health']), false);
+  assert.equal(interestName('health'), 'Health');
+  assert.equal(interestName('space'), '');
+});
+
+test('PE-6: a card keeps only listed interests, at most 2; anything else reads as none', () => {
+  const card = (interests: unknown) => parseCard({ pod_id: ID, interests })?.interests;
+  assert.deepEqual(card(['health', 'space', 3, 'farming', 'climate']), ['health', 'farming']);
+  assert.deepEqual(card('health'), []);
+  assert.deepEqual(card(undefined), []);
+});
+
+test("PE-4: only the Founder's page carries the suggestion setting; anything else is null", () => {
+  const d = (o: Record<string, unknown>) => parseDetail({ pod_id: ID, ...o })?.openToSuggestions;
+  assert.equal(d({ founder_is_me: true, open_to_suggestions: true }), true);
+  assert.equal(d({ founder_is_me: true, open_to_suggestions: false }), false);
+  assert.equal(d({ founder_is_me: true, open_to_suggestions: 'true' }), null);
+  assert.equal(d({ founder_is_me: true }), null);
+  assert.equal(d({ founder_is_me: false, open_to_suggestions: true }), null);
+  assert.ok(E3A.includes("'open_to_suggestions', case when p.founder_id = me then p.open_to_suggestions end"));
 });
