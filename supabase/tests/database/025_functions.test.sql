@@ -93,7 +93,16 @@ insert into allow_list values
   ('public.close_report(p_report uuid, p_outcome text, p_note text)', 'authenticated'),
   -- Guild people: a Guild lead at aal2 looks people up (exact email, audited) and lists role holders
   ('public.find_member_for_grant(p_email text)', 'authenticated'),
-  ('public.get_role_holders()', 'authenticated');
+  ('public.get_role_holders()', 'authenticated'),
+  -- E1 + H3: venture proposals and Guild review (the functions check the caller themselves)
+  ('public.submit_venture(p_proposal jsonb)', 'authenticated'),
+  ('public.resubmit_venture(p_application uuid, p_proposal jsonb)', 'authenticated'),
+  ('public.get_my_ventures()', 'authenticated'),
+  ('public.get_venture_queue()', 'authenticated'),
+  ('public.get_venture_application(p_application uuid)', 'authenticated'),
+  ('public.start_venture_review(p_application uuid)', 'authenticated'),
+  ('public.add_venture_note(p_application uuid, p_note text)', 'authenticated'),
+  ('public.decide_venture(p_application uuid, p_outcome text, p_feedback text)', 'authenticated');
 select diag(format('T6 allow-list: %s %s:EXECUTE', signature, grantee)) from allow_list order by 1;
 
 select diag(format('T6: extension-owned function excluded: %s.%s(%s) (extension %s)', n.nspname, p.proname,

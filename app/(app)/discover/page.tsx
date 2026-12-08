@@ -96,7 +96,7 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
           Have a venture idea?
         </h2>
         <p className={styles.muted}>
-          Propose it to the Guild. If it is accepted, you can build it with a Pod and get mentoring and reviews.
+          Propose it to the Guild. If it is accepted, you can build it with a Pod and get feedback and reviews.
         </p>
         <div className={styles.saveRow}>
           <ButtonLink href="/ventures/apply">Apply with a venture</ButtonLink>
