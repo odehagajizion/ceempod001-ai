@@ -1,6 +1,7 @@
 // Explicit .ts extensions: the unit tests run this module directly with Node's type stripping.
 import { SKILL_OPTIONS } from './onboarding.ts';
 import { audienceLabel, isAudience, isRow, rowLabel, CHANGED_FIELD_LABELS } from './profile.ts';
+import { categoryName, outcomeName } from './reports.ts';
 
 /**
  * The member's access log (batch C4; C4 spec v1, approved 19 Nov 2026: L-1 to L-10; R-06, R-11). Pure.
@@ -149,6 +150,40 @@ export function describe(e: LogEntry): Described {
       const rows = list(d.fields).filter(isRow).map((r) => rowLabel(r));
       return { ...base, what: 'Viewed your profile', detail: rows.length ? `Could see: ${rows.join(', ')}` : '' };
     }
+    // E2a, E2b: Pods and the workspace.
+    case 'pod.created':
+      return { ...base, what: 'Started a Pod', detail: '' };
+    case 'pod.join_requested':
+      return { ...base, what: 'Asked to join a Pod', detail: '' };
+    case 'pod.join_withdrawn':
+      return { ...base, what: 'Withdrew a request to join a Pod', detail: '' };
+    case 'pod.join_decided':
+      return { ...base, what: d.outcome === 'accepted' ? 'Accepted your request to join a Pod' : 'Declined your request to join a Pod', detail: '' };
+    case 'pod.left':
+      return { ...base, what: 'Left a Pod', detail: '' };
+    case 'pod.closed':
+      return { ...base, what: 'Closed a Pod', detail: '' };
+    case 'pod.task_deleted':
+      return { ...base, what: 'Deleted a Pod task', detail: '' };
+    // Fa, Fb, Guild people: block, reports and lookups. Never message or note text.
+    case 'member.blocked':
+      return { ...base, what: 'Blocked a member', detail: '' };
+    case 'member.unblocked':
+      return { ...base, what: 'Unblocked a member', detail: '' };
+    case 'member.looked_up':
+      return { ...base, what: 'Looked up your account to manage roles', detail: '' };
+    case 'report.filed':
+      return { ...base, what: 'Reported a message', detail: d.category ? `Concern: ${categoryName(str(d.category, 20))}` : '' };
+    case 'report.assigned':
+      return { ...base, what: 'Gave your report to a safety reviewer', detail: '' };
+    case 'report.message_viewed':
+      return { ...base, what: 'Read the one message you reported', detail: '' };
+    case 'report.closed':
+      return {
+        ...base,
+        what: 'Closed a report',
+        detail: d.outcome ? `Outcome: ${outcomeName(str(d.outcome, 20))}${d.category ? ` (${categoryName(str(d.category, 20))})` : ''}` : '',
+      };
     default:
       return { who, what: 'Other activity', detail: '', why: e.reason, known: false };
   }

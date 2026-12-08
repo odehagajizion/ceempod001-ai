@@ -191,6 +191,17 @@ jobs:
           path: test-results/reports-real-supabase.json
           if-no-files-found: warn
           retention-days: 30
+      - name: Guild people browser checks (real local API and Auth; a fixture account enrols an authenticator app and, by a CI-only fixture, is a Guild lead in this disposable stack)
+        if: always()
+        run: npm run test:people-real
+      - name: Keep the Guild people check results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: people-real-supabase-results
+          path: test-results/people-real-supabase.json
+          if-no-files-found: warn
+          retention-days: 30
       - name: Keep the MFA check results
         if: always()
         uses: actions/upload-artifact@v4
