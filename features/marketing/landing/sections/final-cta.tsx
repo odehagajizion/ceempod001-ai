@@ -8,15 +8,15 @@ export function FinalCtaSection() {
         <div className="cta on-ind">
           <div className="col" style={{ gap: '20px' }}>
             <span className="eyebrow">Your next chapter starts here</span>
-            <h2>You have something to learn. Something to contribute. Something to build.</h2>
+            <h2>Turn what you know into experience you can demonstrate.</h2>
             <p className="lead">You don't need to have everything figured out.</p>
-            <p className="p">Start with your interests. Develop your capabilities. Find your people. Work on something meaningful.</p>
-            <p className="p" style={{ color: '#fff', fontWeight: '600' }}>Let your growth become something you can demonstrate.</p>
+            <p className="p">Start with your interests. Develop your capabilities. Find your people. Take on responsibilities, contribute to shared work and build something meaningful together.</p>
+            <p className="p" style={{ color: '#fff', fontWeight: '600' }}>Let your contributions become evidence of what you can do.</p>
             <div className="btn-row" style={{ marginTop: '8px' }}>
               <a className="btn btn-light" href="#start">Get Started with Ceempod <Icon name="arrow" /></a>
               <a className="btn btn-outline-w" href="#how">Explore How It Works</a>
             </div>
-            <p className="micro">Start where you are. Build toward what you can become.</p>
+            <p className="micro">Start where you are. Experience what you can become.</p>
           </div>
           <svg className="cta-art" viewBox="0 0 380 380" aria-hidden="true">
             <circle cx="190" cy="190" r="140" fill="none" stroke="#fff" strokeOpacity=".28" strokeWidth="2" />

@@ -8,13 +8,13 @@ export function AiSection() {
         <div className="col">
           <span className="eyebrow">Intelligence with purpose</span>
           <h2>AI should help people become more capable—not replace their growth.</h2>
-          <p className="lead">Ceempod integrates AI to support the journey from learning to collaboration and practical contribution.</p>
-          <p className="p">AI is a support system—not a substitute for human judgment, meaningful work, feedback or demonstrated competence.</p>
+          <p className="lead">AI support within Ceempod is intended to make learning, collaboration and practical contribution more contextual and accessible.</p>
+          <p className="p">Where available, AI can support members as they understand project needs and prepare for meaningful contributions. It is not a substitute for human judgment, meaningful work, feedback or demonstrated competence.</p>
           <p className="p" style={{ color: '#10152D', fontWeight: '500' }}>The goal is to make collaboration more accessible, learning more contextual and progress more intentional.</p>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div className="aipanel a">
-            <p className="mk">AI can help members:</p>
+            <p className="mk">AI support can help members:</p>
             <ul className="ailist">
               <li><Icon name="spark" />Understand project requirements.</li>
               <li><Icon name="spark" />Identify relevant skills and learning needs.</li>
