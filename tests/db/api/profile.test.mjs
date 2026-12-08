@@ -299,6 +299,7 @@ describe('E2a Pods through the real local API', () => {
     expect(Object.keys(card).sort()).toEqual([
       'focus_skills',
       'founder',
+      'interests',
       'name',
       'open_seats',
       'pod_id',
@@ -307,6 +308,7 @@ describe('E2a Pods through the real local API', () => {
       'seats',
       'weekly_time',
     ]);
+    expect(card.interests).toEqual([]);
 
     const hidden = await o.c.rpc('get_pod', { p_pod: pod.data });
     expect(hidden.error?.code).toBe('P0002');
