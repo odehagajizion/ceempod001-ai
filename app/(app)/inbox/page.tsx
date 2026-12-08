@@ -3,8 +3,11 @@ import Link from 'next/link';
 import { ButtonLink } from '@/components/ui/Button';
 import { EmptyState, ErrorState, StatusChip } from '@/components/ui/Display';
 import { BlockControl, NewMessage } from '@/features/inbox/InboxParts';
+import { AddReportNote } from '@/features/inbox/ReportParts';
 import { FILTERS, filterOf, inFilter } from '@/lib/messaging';
 import { loadBlocks, loadInbox, loadPeople } from '@/lib/messaging-data';
+import { categoryName, noticeText, outcomeName, statusName } from '@/lib/reports';
+import { loadMyReports, loadNotices } from '@/lib/reports-data';
 import { formatInZone } from '@/lib/onboarding';
 import { ROUTES } from '@/lib/routes';
 import { requireViewer } from '@/lib/viewer';
@@ -24,7 +27,13 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
   const viewer = await requireViewer('/inbox');
   const sp = await searchParams;
   const filter = filterOf(typeof sp.show === 'string' ? sp.show : '');
-  const [inbox, people, blocks] = await Promise.all([loadInbox(), loadPeople(), loadBlocks()]);
+  const [inbox, people, blocks, reports, notices] = await Promise.all([
+    loadInbox(),
+    loadPeople(),
+    loadBlocks(),
+    loadMyReports(),
+    loadNotices(),
+  ]);
   const rows = inbox.kind === 'ready' ? inbox.data : [];
   const shown = inFilter(rows, filter);
   const firstUse = inbox.kind === 'ready' && rows.every((r) => !r.lastMessageAt);
@@ -124,6 +133,47 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
                   <li key={b.memberId} className={styles.logRow}>
                     <p className={styles.rowTitle}>{b.name}</p>
                     <BlockControl memberId={b.memberId} name={b.name} blocked />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {notices.kind === 'ready' && notices.data.length > 0 && (
+            <section className={styles.panel} aria-labelledby="notices-title">
+              <h2 id="notices-title" className={styles.panelTitle}>
+                Notices
+              </h2>
+              <ul className={styles.log} data-notices>
+                {notices.data.map((n, i) => (
+                  <li key={i} className={styles.logRow}>
+                    <p>{noticeText(n)}</p>
+                    <p className={styles.muted}>{formatInZone(n.createdAt, viewer.timeZone)}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {reports.kind === 'ready' && reports.data.length > 0 && (
+            <section className={styles.panel} aria-labelledby="reports-title">
+              <h2 id="reports-title" className={styles.panelTitle}>
+                Your reports
+              </h2>
+              <ul className={styles.log} data-my-reports>
+                {reports.data.map((r) => (
+                  <li key={r.reportId} className={styles.logRow}>
+                    <p className={styles.rowTitle}>
+                      {r.ref} · {categoryName(r.category)}{' '}
+                      <StatusChip tone={r.status === 'closed' ? 'neutral' : 'info'}>
+                        {statusName(r.status)}
+                      </StatusChip>
+                    </p>
+                    <p className={styles.muted}>
+                      Sent {formatInZone(r.createdAt, viewer.timeZone)}
+                      {r.outcome && ` · Outcome: ${outcomeName(r.outcome)}`}
+                    </p>
+                    {r.status !== 'closed' && (
+                      <AddReportNote reportId={r.reportId} refLabel={r.ref} />
+                    )}
                   </li>
                 ))}
               </ul>

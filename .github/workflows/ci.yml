@@ -180,6 +180,17 @@ jobs:
           path: test-results/messaging-real-supabase.json
           if-no-files-found: warn
           retention-days: 30
+      - name: Fb report browser checks (real local API and Auth; a fixture account enrols an authenticator app and, by a CI-only fixture, reviews one report, in this disposable stack)
+        if: always()
+        run: npm run test:reports-real
+      - name: Keep the report check results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-real-supabase-results
+          path: test-results/reports-real-supabase.json
+          if-no-files-found: warn
+          retention-days: 30
       - name: Keep the MFA check results
         if: always()
         uses: actions/upload-artifact@v4
