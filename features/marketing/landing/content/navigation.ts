@@ -1,13 +1,11 @@
 /**
- * Landing-page link targets. All are in-page anchors, exactly as on the Phase 0 page.
+ * Landing-page link targets. In-page links stay on this site; participation links open the Ceempod app.
  *
  * Approved Phase 0 repoints (F-06), preserved here:
  *   #capability -> #ecosystem, #venture -> #ecosystem, #guild -> #paths, #about -> #why
  *
- * Known placeholders with no target yet (see docs/phase0/F-06-dead-links-proposal.md and
- * tests/known-placeholder-links.json): #signin, #idea, #opportunities, #guidelines, #help,
- * #privacy, #terms, #cookies. They are deliberately NOT pointed at the new placeholder routes:
- * repointing them needs a separate decision.
+ * Public policy pages and community guidelines are not linked until their public routes are
+ * implemented. Participation links use confirmed app routes.
  */
 export interface NavLink { label: string; href: string }
 
@@ -33,10 +31,10 @@ export const FOOTER_NAV: readonly { title: string; links: readonly NavLink[] }[]
   {
     title: 'Participate',
     links: [
-      { label: 'Get Started', href: '#start' },
-      { label: 'Sign In', href: '#signin' },
-      { label: 'Bring an Idea', href: '#idea' },
-      { label: 'Explore Opportunities', href: '#opportunities' },
+      { label: 'Get Started', href: 'https://app.ceempod.com/sign-up' },
+      { label: 'Sign In', href: 'https://app.ceempod.com/sign-in' },
+      { label: 'Bring an Idea', href: 'https://app.ceempod.com/discover' },
+      { label: 'Explore Opportunities', href: 'https://app.ceempod.com/discover' },
     ],
   },
   {
@@ -45,7 +43,7 @@ export const FOOTER_NAV: readonly { title: string; links: readonly NavLink[] }[]
       { label: 'About Ceempod', href: '#why' },
       { label: 'Guild', href: '#paths' },
       { label: 'Community Guidelines', href: '#guidelines' },
-      { label: 'Help & Support', href: '#help' },
+      { label: 'Help & Support', href: 'https://app.ceempod.com/help' },
     ],
   },
   {

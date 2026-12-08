@@ -58,8 +58,8 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="nav-actions">
-          <a className="nav-signin" href="#signin">Sign In</a>
-          <a className="btn btn-primary btn-sm" href="#start">Get Started</a>
+          <a className="nav-signin" href="https://app.ceempod.com/sign-in">Sign In</a>
+          <a className="btn btn-primary btn-sm" href="https://app.ceempod.com/sign-up">Get Started</a>
           <button
             ref={buttonRef}
             className="nav-menu"
