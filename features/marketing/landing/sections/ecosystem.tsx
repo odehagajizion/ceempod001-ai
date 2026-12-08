@@ -8,14 +8,14 @@ export function EcosystemSection() {
         <div className="sec-head">
           <span className="eyebrow">Two pathways. One ecosystem.</span>
           <h2>Grow your capabilities. Put them to work.</h2>
-          <p className="lead">Ceempod is built around two connected systems that reinforce one another.</p>
+          <p className="lead">Two connected systems create a continuous path: develop your capabilities, then put them into practice with others.</p>
         </div>
         <div className="sys">
           <article className="card sys-card">
             <span className="ic"><Icon name="book" /></span>
             <h3>Capability-Building System</h3>
-            <p className="sys-tag">Develop the skills to contribute.</p>
-            <p className="p">A structured environment for learning through practical participation.</p>
+            <p className="sys-tag">Build the capability to take part.</p>
+            <p className="p">Develop skills and confidence through guided learning, practice, feedback and supported participation.</p>
             <ul className="checks">
               <li><span className="tick"><Icon name="check" /></span>Discover skills relevant to your interests and goals.</li>
               <li><span className="tick"><Icon name="check" /></span>Identify gaps between your current capabilities and project needs.</li>
@@ -48,14 +48,14 @@ export function EcosystemSection() {
           <article className="card sys-card">
             <span className="ic"><Icon name="layers" /></span>
             <h3>Venture-Building System</h3>
-            <p className="sys-tag">Collaborate to turn ideas into outcomes.</p>
-            <p className="p">An environment for people to work together on projects and ventures.</p>
+            <p className="sys-tag">Experience coordinated work toward shared outcomes.</p>
+            <p className="p">A collaborative environment where people work toward shared project and venture objectives, with responsibilities, tasks and deliverables.</p>
             <ul className="checks">
               <li><span className="tick"><Icon name="check" /></span>Discover meaningful projects.</li>
               <li><span className="tick"><Icon name="check" /></span>Shape ideas into defined objectives.</li>
               <li><span className="tick"><Icon name="check" /></span>Form complementary teams.</li>
-              <li><span className="tick"><Icon name="check" /></span>Organize tasks and responsibilities.</li>
-              <li><span className="tick"><Icon name="check" /></span>Collaborate and track progress.</li>
+              <li><span className="tick"><Icon name="check" /></span>Agree on tasks, responsibilities and ways of working.</li>
+              <li><span className="tick"><Icon name="check" /></span>Coordinate work, communicate progress and review contributions.</li>
               <li><span className="tick"><Icon name="check" /></span>Produce work, outcomes and contribution evidence.</li>
             </ul>
             <a className="tlink" href="#ecosystem">Explore Venture Building <Icon name="arrow" /></a>

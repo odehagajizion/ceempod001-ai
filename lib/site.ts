@@ -1,7 +1,7 @@
 export const SITE = {
   name: 'Ceempod',
   /** Exact landing-page title from the Phase 0 page. */
-  landingTitle: 'Ceempod — Learn. Build. Launch. Together.',
+  landingTitle: 'Ceempod — Real-world experience. Built together.',
   description:
-    'Ceempod is a project-based learning and venture-building community where learners form pods, build real projects and launch together.',
+    'Ceempod is a real-world experience ecosystem where people develop capabilities, collaborate on practical projects and build experience through meaningful contribution.',
 } as const;

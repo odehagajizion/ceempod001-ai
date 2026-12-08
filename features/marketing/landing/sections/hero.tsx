@@ -6,15 +6,15 @@ export function Hero() {
     <section className="hero">
       <div className="wrap hero-grid">
         <div className="hero-copy">
-          <span className="eyebrow">Learn · Collaborate · Build · Grow</span>
-          <h1>Turn what you want to learn into <span className="ind">what you can build.</span></h1>
-          <p className="lead">Ceempod brings people together to develop skills, collaborate on meaningful projects, and build real-world experience—whether you're starting with skills or an idea.</p>
-          <p className="p">You don't need to know everything before you begin. Find your learning path, work with complementary people, contribute to real projects, and build evidence of what you can do.</p>
+          <span className="eyebrow">Experience · Collaborate · Contribute · Build</span>
+          <h1>Real-world experience. <span className="ind">Built together.</span></h1>
+          <p className="lead">Ceempod is a real-world experience ecosystem where people develop capabilities, work with others on practical projects, and experience the responsibilities, coordination and shared outcomes that shape professional work.</p>
+          <p className="p">Start with what you know. Take on meaningful responsibilities, work with people who bring different capabilities, contribute to shared deliverables and build evidence of what you can do.</p>
           <div className="btn-row">
             <a className="btn btn-primary" href="#start">Get Started <Icon name="arrow" /></a>
             <a className="btn btn-secondary" href="#how">Explore How It Works</a>
           </div>
-          <p className="micro">Start with what you know. Grow through what you do.</p>
+          <p className="micro">The experience between learning and working.</p>
         </div>
 
         <figure className="hv" aria-label="Illustration: a pod of people with complementary skills working around one shared project">
