@@ -13,7 +13,7 @@ export function FinalCtaSection() {
             <p className="p">Start with your interests. Develop your capabilities. Find your people. Take on responsibilities, contribute to shared work and build something meaningful together.</p>
             <p className="p" style={{ color: '#fff', fontWeight: '600' }}>Let your contributions become evidence of what you can do.</p>
             <div className="btn-row" style={{ marginTop: '8px' }}>
-              <a className="btn btn-light" href="#start">Get Started with Ceempod <Icon name="arrow" /></a>
+              <a className="btn btn-light" href="https://app.ceempod.com/sign-up">Get Started with Ceempod <Icon name="arrow" /></a>
               <a className="btn btn-outline-w" href="#how">Explore How It Works</a>
             </div>
             <p className="micro">Start where you are. Experience what you can become.</p>
