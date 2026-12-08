@@ -12,7 +12,7 @@ export function SiteFooter() {
               <Logo tone="dark" />
             </a>
             <p className="tagl">Real-world experience. Built together.</p>
-            <p>A real-world experience ecosystem connecting people, capabilities, projects and meaningful contribution.</p>
+            <p>A real world experience ecosystem connecting people, capabilities, projects and meaningful contribution.</p>
           </div>
           {FOOTER_NAV.map((group) => (
             <nav key={group.title} aria-label={group.title}>
