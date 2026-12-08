@@ -34,7 +34,7 @@ export function MembersSection() {
         </div>
         <div className="col">
           <span className="eyebrow">Your growth, made visible</span>
-          <h2>Build a profile that reflects your journey—not just your résumé.</h2>
+          <h2>Build a profile that reflects your journey, not just your résumé.</h2>
           <p className="lead">Your Ceempod profile can evolve as you do.</p>
           <p className="p">Showcase your interests, learning goals, developing skills, project contributions and work.</p>
           <p className="p">Whether you're starting out or building on years of experience, your profile can help others understand:</p>
