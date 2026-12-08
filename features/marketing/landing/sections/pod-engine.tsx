@@ -21,7 +21,7 @@ export function PodEngineSection() {
           </ul>
           <p className="p" style={{ marginTop: '8px' }}>The aim isn't to place everyone into a team and hope for the best.</p>
           <p className="p" style={{ color: '#10152D', fontWeight: '500' }}>It's to help create teams where people can contribute meaningfully, learn from one another and move projects forward.</p>
-          <p className="say">Your potential matters—not just your current skill level.</p>
+          <p className="say">Your potential matters, not just your current skill level.</p>
           <div className="btn-row" style={{ marginTop: '8px' }}><a className="btn btn-primary" href="#engine">Discover Intelligent Collaboration <Icon name="arrow" /></a></div>
         </div>
         <div className="mock">
