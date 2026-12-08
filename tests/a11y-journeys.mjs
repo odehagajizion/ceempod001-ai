@@ -7,7 +7,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as playwright from 'playwright';
-import { VIEWPORTS, root, sessionCookie, startServer, testPassword, useTestSession } from './lib.mjs';
+import { VIEWPORTS, root, startServer, testPassword, useTestSession } from './lib.mjs';
 
 const ENGINE = process.env.BROWSER || 'chromium';
 const results = [];
@@ -44,13 +44,8 @@ const ctx = async (signedIn, extra = {}) => {
   return c.newPage();
 };
 try {
-  await useTestSession(browser, server);
-  {
-    const c = await browser.newContext();
-    await c.addCookies(sessionCookie().split('; ').filter(Boolean).map((kv) => ({ name: kv.slice(0, kv.indexOf('=')), value: kv.slice(kv.indexOf('=') + 1), url: server.url })));
-    state = await c.storageState();
-    await c.close();
-  }
+  const session = await useTestSession(browser, server);
+  state = session?.state;
 
   // Sign-in: empty submit, then a wrong password.
   let page = await ctx(false);
@@ -80,6 +75,8 @@ try {
     await page.fill('#auth-password', testPassword());
     await page.click('button[type="submit"]');
     await page.waitForSelector('main [role="status"]', { timeout: 15000 });
+    // Dynamic metadata can stream after the form's confirmation state, especially in WebKit.
+    await page.waitForFunction(() => document.title.trim().length > 0, null, { timeout: 15000 });
     await axe(page, 'sign-up: check your email');
     await page.goto(server.url + '/forgot-password', { waitUntil: 'networkidle' });
     await page.fill('#reset-email', 'someone@example.test');
@@ -94,7 +91,8 @@ try {
   // Venture application: every step, the error summary and the "not sent" state (no database here).
   page = await ctx(true);
   await page.goto(server.url + '/ventures/apply', { waitUntil: 'networkidle' });
-  await page.click('button:has-text("Continue")');
+  await page.waitForSelector('h1#app-step-title', { timeout: 15000 });
+  await page.getByRole('button', { name: 'Continue' }).click();
   await page.waitForSelector('#app-errors');
   await axe(page, 'venture step 1: error summary');
   await page.getByLabel('Venture name').fill('Map for all');
