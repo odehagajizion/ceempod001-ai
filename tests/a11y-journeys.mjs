@@ -100,7 +100,9 @@ try {
     await page.waitForSelector('h1#app-step-title', { timeout: 15000 });
   } catch (error) {
     const diagnostic = await page.evaluate(() => ({ title: document.title, url: location.href, heading: document.querySelector('main h1')?.textContent ?? null, body: document.querySelector('main')?.textContent?.slice(0, 500) ?? document.body.textContent?.slice(0, 500) }));
-    throw new Error(`venture application did not render in ${ENGINE}: ${JSON.stringify(diagnostic)}; ${String(error)}`);
+    const cookieNames = (await page.context().cookies(server.url)).map((cookie) => ({ name: cookie.name, httpOnly: cookie.httpOnly, secure: cookie.secure, sameSite: cookie.sameSite }));
+    const authRequests = server.stub.requests().slice(-30);
+    throw new Error(`venture application did not render in ${ENGINE}: ${JSON.stringify({ diagnostic, cookieNames, authRequests })}; ${String(error)}`);
   }
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.waitForSelector('#app-errors');
