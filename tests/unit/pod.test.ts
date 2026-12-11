@@ -11,7 +11,9 @@ import {
   POD_INTERESTS,
   RHYTHM,
   WEEKLY_TIME,
+  coverageLine,
   parseCard,
+  parseCoverage,
   parseCards,
   parseDetail,
   parseMyPods,
@@ -143,4 +145,33 @@ test("PE-4: only the Founder's page carries the suggestion setting; anything els
   assert.equal(d({ founder_is_me: true }), null);
   assert.equal(d({ founder_is_me: false, open_to_suggestions: true }), null);
   assert.ok(E3A.includes("'open_to_suggestions', case when p.founder_id = me then p.open_to_suggestions end"));
+});
+
+test('E3: skill coverage is read defensively; counts only, never above the members who share', () => {
+  assert.equal(parseCoverage(null), null);
+  assert.equal(parseCoverage([]), null);
+  const c = parseCoverage({
+    members: 4,
+    sharing: 2,
+    skills: [
+      { skill: 'design', contribute: 1, learn: 2 },
+      { skill: 'business', contribute: 9, learn: -1 },
+      { skill: 'astrology', contribute: 1, learn: 1 },
+      { skill: 'product', contribute: '1', learn: 1.5, names: ['Ada'] },
+    ],
+  });
+  assert.deepEqual(c, {
+    members: 4,
+    sharing: 2,
+    skills: [
+      { skill: 'design', contribute: 1, learn: 2 },
+      { skill: 'business', contribute: 2, learn: 0 },
+      { skill: 'product', contribute: 0, learn: 0 },
+    ],
+  });
+  assert.equal(parseCoverage({ members: 1, sharing: 5, skills: [] })?.sharing, 1, 'sharing never exceeds members');
+  assert.equal(coverageLine({ skill: 'design', contribute: 1, learn: 2 }), '1 can contribute, 2 learning');
+  assert.equal(coverageLine({ skill: 'design', contribute: 0, learn: 1 }), 'No one contributes it yet, 1 learning');
+  assert.equal(coverageLine({ skill: 'design', contribute: 0, learn: 0 }), 'No one contributes it yet');
+  assert.doesNotMatch(JSON.stringify(c), /Ada|score|rank/);
 });

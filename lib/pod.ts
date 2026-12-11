@@ -141,6 +141,37 @@ export function parseMyPods(raw: unknown): { pods: MyPod[]; requests: MyRequest[
   return { pods, requests };
 }
 
+/**
+ * E3: a Pod's skill coverage (get_pod_skill_coverage), for its members. Per focus skill, how many current members can
+ * contribute it and how many are learning it, counted ONLY among members who share their Skills row with My Pods or
+ * All members (`sharing` of `members`). Counts only: never names, levels or a score.
+ */
+export interface SkillCoverage {
+  members: number;
+  sharing: number;
+  skills: { skill: string; contribute: number; learn: number }[];
+}
+const count = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : 0);
+export function parseCoverage(raw: unknown): SkillCoverage | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const o = raw as Record<string, unknown>;
+  const members = count(o.members);
+  const sharing = Math.min(count(o.sharing), members);
+  const skills = (Array.isArray(o.skills) ? o.skills : []).flatMap((r) => {
+    if (!r || typeof r !== 'object') return [];
+    const x = r as Record<string, unknown>;
+    if (typeof x.skill !== 'string' || !SKILLS.has(x.skill)) return [];
+    return [{ skill: x.skill, contribute: Math.min(count(x.contribute), sharing), learn: Math.min(count(x.learn), sharing) }];
+  });
+  return { members, sharing, skills };
+}
+/** One focus skill in plain words, e.g. "1 can contribute, 2 learning" or "No one contributes it yet". */
+export function coverageLine(s: SkillCoverage['skills'][number]): string {
+  return [s.contribute === 0 ? 'No one contributes it yet' : `${s.contribute} can contribute`, s.learn === 0 ? '' : `${s.learn} learning`]
+    .filter(Boolean)
+    .join(', ');
+}
+
 export interface PodDetail extends PodCard {
   status: 'open' | 'closed';
   founderIsMe: boolean;

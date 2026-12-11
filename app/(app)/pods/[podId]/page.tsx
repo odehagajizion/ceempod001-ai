@@ -7,8 +7,17 @@ import { DecideRequest, LeaveOrClose, PodSuggestionSettings } from '@/features/p
 import { AddTask, CheckInFormPanel, OverviewPanel, TaskCard } from '@/features/pods/WorkspaceParts';
 import { formatInZone } from '@/lib/onboarding';
 import { loadMatchingConsent } from '@/lib/matching-data';
-import { interestName, labelName, rhythmName, skillName, weeklyTimeName, type PodDetail } from '@/lib/pod';
-import { loadPod } from '@/lib/pod-data';
+import {
+  coverageLine,
+  interestName,
+  labelName,
+  rhythmName,
+  skillName,
+  weeklyTimeName,
+  type PodDetail,
+  type SkillCoverage,
+} from '@/lib/pod';
+import { loadPod, loadPodCoverage, type PodResult } from '@/lib/pod-data';
 import { requireViewer } from '@/lib/viewer';
 import {
   TABS,
@@ -42,10 +51,11 @@ export default async function Page({
   const sp = await searchParams;
   const viewer = await requireViewer(`/pods/${podId}`);
   const tab = tabOf(one(sp.tab));
-  const [pod, ws, consent] = await Promise.all([
+  const [pod, ws, consent, coverage] = await Promise.all([
     loadPod(podId),
     loadWorkspace(podId, one(sp.archived) === '1'),
     loadMatchingConsent(),
+    tab === 'overview' ? loadPodCoverage(podId) : Promise.resolve(null),
   ]);
   if (pod.kind === 'not-found' || ws.kind === 'not-found') notFound();
   if (pod.kind === 'unavailable' || ws.kind === 'unavailable')
@@ -84,6 +94,7 @@ export default async function Page({
           ws={ws.data}
           timeZone={viewer.timeZone}
           live={consent.kind === 'ready' && consent.data.live}
+          coverage={coverage}
         />
       )}
       {tab === 'tasks' && (
@@ -105,11 +116,13 @@ function OverviewTab({
   ws,
   timeZone,
   live,
+  coverage,
 }: {
   p: PodDetail;
   ws: Workspace;
   timeZone?: string;
   live: boolean;
+  coverage: PodResult<SkillCoverage> | null;
 }) {
   const alone = p.members.length <= 1;
   return (
@@ -150,6 +163,7 @@ function OverviewTab({
           visible to Pod members only.
         </p>
       </section>
+      <CoveragePanel coverage={coverage} />
       {p.founderIsMe && (
         <section className={styles.panel} aria-labelledby="requests-title">
           <h2 id="requests-title" className={styles.panelTitle}>
@@ -371,5 +385,40 @@ function CheckInsTab({
         </div>
       </section>
     </>
+  );
+}
+
+/**
+ * E3: which focus skills the Pod's members can contribute or are learning, from the members who share their Skills
+ * row. Counts only; no names, levels, scores or suggestions (R-19).
+ */
+function CoveragePanel({ coverage }: { coverage: PodResult<SkillCoverage> | null }) {
+  return (
+    <section className={styles.panel} aria-labelledby="coverage-title" data-pod-coverage>
+      <h2 id="coverage-title" className={styles.panelTitle}>
+        Skills in this Pod
+      </h2>
+      {coverage?.kind !== 'ready' ? (
+        <p className={styles.muted}>Skill coverage could not be loaded. Nothing is lost; try again shortly.</p>
+      ) : (
+        <>
+          <dl className={styles.previewList}>
+            {coverage.data.skills.map((s) => (
+              <div key={s.skill} data-coverage-skill={s.skill}>
+                <dt>{skillName(s.skill)}</dt>
+                <dd>{coverageLine(s)}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className={styles.muted} data-coverage-basis>
+            {coverage.data.sharing === 0
+              ? 'No member shares their skills with this Pod yet, so nothing is counted.'
+              : `Counted from the ${coverage.data.sharing} of ${coverage.data.members} members who share their Skills row with their Pods or all members.`}{' '}
+            Members who keep their skills private are not counted. You can share yours from{' '}
+            <Link href="/settings/privacy">your privacy settings</Link>.
+          </p>
+        </>
+      )}
+    </section>
   );
 }

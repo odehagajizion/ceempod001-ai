@@ -179,11 +179,19 @@ try {
     const rows = await joiner.locator('[data-pod-members] li').allTextContents();
     const both = rows.length === 2 && rows.some((r) => r.includes('(you)') && r.includes('Learner')) && rows.some((r) => r.includes('Founder'));
     const noRequests = !(await joiner.$('[data-pod-requests]')) && !(await mainText(joiner)).includes('Requests to join');
+    // E3: the skill coverage panel, counts only, from members who share their Skills row.
+    const coverage = joiner.locator('[data-pod-coverage]');
+    const coverageText = ((await coverage.textContent()) ?? '').replace(/\s+/g, ' ');
+    const coverageOk = coverageText.includes('Skills in this Pod') && (await coverage.locator('[data-coverage-skill="design"] dt').textContent()) === 'Design' &&
+      /Counted from the \d of 2 members|No member shares their skills with this Pod yet/.test(coverageText) &&
+      coverageText.includes('Members who keep their skills private are not counted.') && !/Kojo|Halima|score|suggest/i.test(coverageText);
+    const coverageAxe = await axeSerious(joiner);
     stage = 'sign in as outsider';
     await signIn(outsider, OUTSIDER);
     const res = await outsider.goto(SITE + podPath, { waitUntil: 'networkidle' });
     const hidden = res?.status() === 404 && !(await mainText(outsider)).includes(POD);
-    return [both && noRequests && hidden, `members: ${JSON.stringify(rows.map((r) => r.replace(/\s+/g, ' ').trim()))}; no requests for a member: ${noRequests}; outsider: HTTP ${res?.status()}`];
+    return [both && noRequests && hidden && coverageOk && coverageAxe.length === 0,
+      `members: ${JSON.stringify(rows.map((r) => r.replace(/\s+/g, ' ').trim()))}; no requests for a member: ${noRequests}; coverage: ${coverageOk} ("${coverageText.slice(0, 140)}"); axe serious: ${coverageAxe.length}; outsider: HTTP ${res?.status()}`];
   }, outsider);
 
   // PD-5: the member leaves after confirming; the Pod is then "not found" for them.

@@ -413,6 +413,9 @@ isOneToOne: false
 "get_pod":
 { Args: { "p_pod": string }; Returns: Json
                            },
+"get_pod_skill_coverage":
+{ Args: { "p_pod": string }; Returns: Json
+                           },
 "get_report_queue":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
