@@ -14,6 +14,7 @@ import {
   type StepNumber,
 } from '@/lib/onboarding';
 import { openDeclarations, readDeclarations } from '@/lib/legal/declarations';
+import { skillsFromForm, skillsPayload, validateMemberSkills, type SkillErrors } from '@/lib/skills';
 import { createAuthClient } from '@/lib/supabase/server';
 import { requireViewer } from '@/lib/viewer';
 
@@ -26,7 +27,7 @@ import { requireViewer } from '@/lib/viewer';
 export type OnboardingState =
   | { status: 'idle' }
   | { status: 'saved'; next: StepNumber; at: number }
-  | { status: 'error'; message: string; errors?: StepErrors; at: number }
+  | { status: 'error'; message: string; errors?: StepErrors; skillErrors?: SkillErrors; at: number }
   | { status: 'done'; completedAt: string; timeZone: string; displayName: string };
 
 const MESSAGES = {
@@ -62,12 +63,21 @@ export async function saveStepAction(_: OnboardingState, form: FormData): Promis
   if (step !== 1 && step !== 2 && step !== 3 && step !== 4) return fail(MESSAGES.invalid);
   const answers: Answers = answersFromForm(form);
   const errors = validateStep(step, answers);
+  // C2.1: step 3 also carries the per-skill list (self-assessed levels, optional links).
+  const skills = step === 3 ? skillsFromForm(form) : null;
+  const skillErrors = skills ? validateMemberSkills(skills) : {};
+  if (Object.keys(skillErrors).length)
+    return { ...fail(MESSAGES.invalid, errors), skillErrors } as OnboardingState;
   if (Object.keys(errors).length) return fail(MESSAGES.invalid, errors);
   if (authThrottle.blocked('onboardingPerAccount', key(viewer.userId)))
     return fail(MESSAGES.limited);
   authThrottle.record('onboardingPerAccount', key(viewer.userId));
   const supabase = await createAuthClient();
   if (!supabase) return fail(MESSAGES.unavailable);
+  if (skills) {
+    const { error: skillsError } = await supabase.rpc('save_my_skills', { p_skills: skillsPayload(skills) });
+    if (skillsError) return databaseFailure(skillsError);
+  }
   const { error } = await supabase.rpc('save_onboarding_step', {
     p_step: step,
     p_answers: stepPayload(step as SavedStep, answers),

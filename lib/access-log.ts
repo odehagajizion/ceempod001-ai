@@ -184,6 +184,9 @@ export function describe(e: LogEntry): Described {
     // L2: the member recorded their sign-up declarations (versions only).
     case 'policy.declared':
       return { ...base, what: 'Confirmed your declarations (age, Terms of Service, Privacy Policy)', detail: '' };
+    // C2.1: the member changed their own self-assessed skills (details are in their skill history).
+    case 'skills.updated':
+      return { ...base, what: 'Changed your skills', detail: '' };
     // R-26: the last member left a Pod whose Founder had left Ceempod, so the Pod was erased.
     case 'pod.erased':
       return { ...base, what: 'A Pod you were the last member of was erased', detail: '' };

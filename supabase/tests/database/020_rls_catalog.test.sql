@@ -20,7 +20,8 @@ insert into allow_list values
   ('profile_visibility', 'authenticated', 'SELECT'),  -- C3: the member's own visibility settings (RLS: own rows)
   ('learning_goals', 'authenticated', 'SELECT'),      -- D1: the member's own goals (RLS: own rows)
   ('evidence', 'authenticated', 'SELECT'),            -- D1: the member's own evidence (RLS: own rows)
-  ('policy_acceptances', 'authenticated', 'SELECT');  -- L2: the member's own declaration records (RLS: own rows)
+  ('policy_acceptances', 'authenticated', 'SELECT'),  -- L2: the member's own declaration records (RLS: own rows)
+  ('member_skills', 'authenticated', 'SELECT');       -- C2.1: the member's own self-assessed skills (RLS: own rows)
 select diag(format('T2 allow-list: %s %s:%s', relname, grantee, privilege)) from allow_list order by 1;
 
 select is(

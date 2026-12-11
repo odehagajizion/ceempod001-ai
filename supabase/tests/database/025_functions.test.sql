@@ -101,6 +101,9 @@ insert into allow_list values
   -- L2: the member's own sign-up declarations (checked by the database: confirmed email, published versions)
   ('public.record_policy_declarations(p_age_18_plus boolean, p_terms_agreed boolean, p_privacy_acknowledged boolean, p_terms_version text, p_privacy_version text, p_age_version text)', 'authenticated'),
   ('public.get_my_policy_status()', 'authenticated'),
+  -- C2.1: the member's own skills and their history (self-assessed; never a reviewed level)
+  ('public.save_my_skills(p_skills jsonb)', 'authenticated'),
+  ('public.get_my_skill_history()', 'authenticated'),
   ('public.get_venture_queue()', 'authenticated'),
   ('public.get_venture_application(p_application uuid)', 'authenticated'),
   ('public.start_venture_review(p_application uuid)', 'authenticated'),

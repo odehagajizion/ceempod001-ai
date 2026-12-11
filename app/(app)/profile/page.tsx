@@ -19,6 +19,7 @@ export default async function Page() {
       own={result.own}
       previews={result.previews}
       conduct={result.conduct}
+      skillHistory={result.skillHistory}
       countries={countryOptions()}
     />
   );

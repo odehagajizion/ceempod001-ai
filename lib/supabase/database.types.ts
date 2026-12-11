@@ -103,6 +103,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"member_skills": {
+                  Row: {
+                    "can_contribute": boolean,"links": (string)[],"member_id": string,"self_level": string | null,"skill": string,"updated_at": string,"wants_to_learn": boolean
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "can_contribute"?: boolean,"links"?: (string)[],"member_id": string,"self_level"?: string | null,"skill": string,"updated_at"?: string,"wants_to_learn"?: boolean
+                  }
+                  Update: {
+                    "can_contribute"?: boolean,"links"?: (string)[],"member_id"?: string,"self_level"?: string | null,"skill"?: string,"updated_at"?: string,"wants_to_learn"?: boolean
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "member_skills_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"members": {
                   Row: {
                     "created_at": string,"id": string,"locale": string | null,"onboarding_completed_at": string | null,"time_zone": string | null
@@ -384,6 +404,9 @@ isOneToOne: false
 "get_my_safety_cases":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"get_my_skill_history":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "get_my_ventures":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -452,6 +475,9 @@ isOneToOne: false
                            },
 "save_evidence":
 { Args: { "p_evidence": string,"p_fields": Json }; Returns: string
+                           },
+"save_my_skills":
+{ Args: { "p_skills": Json }; Returns: number
                            },
 "save_onboarding_step":
 { Args: { "p_answers": Json,"p_step": number }; Returns: undefined
