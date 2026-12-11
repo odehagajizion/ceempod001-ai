@@ -8,6 +8,7 @@ import {
   resumeStep,
   timeZoneLabel,
 } from '@/lib/onboarding';
+import { openDeclarations } from '@/lib/legal/declarations';
 import { ROUTES } from '@/lib/routes';
 import { createAuthClient } from '@/lib/supabase/server';
 import { requireViewer } from '@/lib/viewer';
@@ -52,6 +53,7 @@ export default async function Page() {
       initialStep={resumeStep(answers.data?.last_saved_step)}
       countries={countryOptions()}
       zones={knownTimeZones().map((z) => ({ value: z, label: timeZoneLabel(z) }))}
+      declarations={openDeclarations()}
     />
   );
 }

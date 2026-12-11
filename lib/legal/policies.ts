@@ -22,6 +22,13 @@
 
 // Explicit .ts extension: the unit tests run this module directly with Node's type stripping.
 import { hasPolicyContent } from './content/index.ts';
+import {
+  FIXTURE_DATE,
+  FIXTURE_POLICY_IDS,
+  FIXTURE_VERSION,
+  fixtureContentKey,
+  testFixtureEnabled,
+} from './test-fixture.ts';
 
 export const POLICY_IDS = [
   'terms',
@@ -88,7 +95,7 @@ export interface PolicyDefinition {
   versions: readonly PolicyVersion[];
 }
 
-export const POLICIES: Readonly<Record<PolicyId, PolicyDefinition>> = {
+const REGISTRY: Readonly<Record<PolicyId, PolicyDefinition>> = {
   terms: {
     id: 'terms',
     slug: 'terms',
@@ -156,6 +163,36 @@ export const POLICIES: Readonly<Record<PolicyId, PolicyDefinition>> = {
     ],
   },
 };
+
+/**
+ * TEST-ONLY: with the local test fixture switched on (CEEMPOD_TEST_POLICY_FIXTURE=on and a loopback SUPABASE_URL,
+ * see test-fixture.ts), the Terms, Privacy and Age policies gain a published test version 0.1, so automated tests can
+ * exercise the open sign-up. Never on a deployment; without the switch, this is exactly the registry above.
+ */
+function withTestFixture(
+  registry: Readonly<Record<PolicyId, PolicyDefinition>>,
+): Readonly<Record<PolicyId, PolicyDefinition>> {
+  if (!testFixtureEnabled()) return registry;
+  const out = { ...registry };
+  for (const id of FIXTURE_POLICY_IDS) {
+    const fixture: PolicyVersion = {
+      version: FIXTURE_VERSION,
+      status: 'published',
+      publishedOn: FIXTURE_DATE,
+      effectiveOn: FIXTURE_DATE,
+      materialChanges: 'Test fixture: not a Ceempod policy.',
+      memberActionRequired: false,
+      approval: 'TEST FIXTURE: not a Ceempod policy',
+      legalReview: 'completed',
+      draftPrepared: null,
+      contentKey: fixtureContentKey(id),
+    };
+    out[id] = { ...registry[id], versions: [...registry[id].versions, fixture] };
+  }
+  return out;
+}
+
+export const POLICIES: Readonly<Record<PolicyId, PolicyDefinition>> = withTestFixture(REGISTRY);
 
 export const POLICY_LIST: readonly PolicyDefinition[] = POLICY_IDS.map((id) => POLICIES[id]);
 

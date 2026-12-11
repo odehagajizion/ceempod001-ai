@@ -7,7 +7,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as playwright from 'playwright';
-import { VIEWPORTS, root, startServer, testPassword, useTestSession, signInAs } from './lib.mjs';
+import { VIEWPORTS, root, sessionCookie, signInAs, startServer, testPassword, tickDeclarations, useTestSession } from './lib.mjs';
 
 const ENGINE = process.env.BROWSER || 'chromium';
 const results = [];
@@ -70,9 +70,10 @@ try {
     await page.fill('#auth-password', 'short');
     await page.click('button[type="submit"]');
     await page.waitForTimeout(300);
-    await axe(page, 'sign-up: invalid email and short password');
+    await axe(page, 'sign-up: invalid email and short password (declarations unticked)');
     await page.fill('#auth-email', `a11y-up-${Date.now()}@example.test`);
     await page.fill('#auth-password', testPassword());
+    await tickDeclarations(page); // L2 (the test policy fixture is on for this server)
     await page.click('button[type="submit"]');
     await page.waitForSelector('main [role="status"]', { timeout: 15000 });
     // Dynamic metadata can stream after the form's confirmation state, especially in WebKit.

@@ -15,6 +15,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
+import { tickDeclarations } from './lib.mjs';
 
 const AUTH = process.env.C1_LOCAL_AUTH_URL ?? '';
 const MAIL = process.env.C1_LOCAL_MAIL_URL ?? '';
@@ -116,6 +117,8 @@ const redirectOf = (link) => new URL(new URL(link).searchParams.get('redirect_to
 async function submitAuthForm(page, path, fields) {
   await page.goto(SITE + path, { waitUntil: 'networkidle' });
   for (const [sel, value] of Object.entries(fields)) await page.fill(sel, value);
+  // L2: sign-up shows the three declarations when the TEST policy fixture is published (local stack only).
+  if (path === '/sign-up') await tickDeclarations(page);
   await Promise.all([
     page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).origin === SITE),
     page.click('button[type="submit"]'),

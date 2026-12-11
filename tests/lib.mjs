@@ -35,8 +35,11 @@ async function waitForHttp(url, child, ms) {
  * only by the stand-in. `siteUrl` replaces SITE_URL (e.g. '' or an unsafe value, to test that the app
  * then fails closed). The visitor-address header is x-real-ip, which the browser never sends, so only the
  * checks that set it are limited per address.
+ * `policies`: 'fixture' (default) switches on the TEST-ONLY policy publication (lib/legal/test-fixture.ts), so sign-up
+ * and the L2 declarations can be exercised; it is honoured only because SUPABASE_URL here is a loopback address.
+ * 'real' runs with the real registry, where nothing is published and sign-up is closed (fail closed).
  */
-export async function startServer(port, { auth = true, stub: stubOptions, siteUrl } = {}) {
+export async function startServer(port, { auth = true, stub: stubOptions, siteUrl, policies = 'fixture' } = {}) {
   let child;
   let stub = null;
   if (TARGET === 'legacy') {
@@ -52,6 +55,7 @@ export async function startServer(port, { auth = true, stub: stubOptions, siteUr
       ...process.env, NEXT_TELEMETRY_DISABLED: '1',
       SUPABASE_URL: stub ? stub.url : '', SUPABASE_PUBLISHABLE_KEY: stub ? 'sb_publishable_local_test_stand_in' : '',
       SITE_URL: siteUrl ?? `http://localhost:${port}`, AUTH_CLIENT_IP_HEADER: 'x-real-ip',
+      CEEMPOD_TEST_POLICY_FIXTURE: policies === 'fixture' ? 'on' : '',
     };
     child = spawn(process.execPath, [nextBin, 'start', '-H', '127.0.0.1', '-p', String(port)], {
       cwd: root, env, stdio: ['ignore', 'ignore', 'inherit'],
@@ -64,6 +68,14 @@ export async function startServer(port, { auth = true, stub: stubOptions, siteUr
 
 // Fonts come from Google Fonts. Blocking them makes renders deterministic and offline-safe
 // (system fallback fonts are used), so screenshots do not depend on network state.
+/** Ticks the three L2 sign-up declarations, when the page shows them (test fixture on). */
+export async function tickDeclarations(page) {
+  for (const name of ['declare_age', 'declare_terms', 'declare_privacy']) {
+    const box = await page.$(`input[name="${name}"]`);
+    if (box && !(await box.isChecked())) await box.check();
+  }
+}
+
 export async function newPage(browser, viewport, { signedIn = true, storageState } = {}) {
   // An explicit context (rather than browser.newPage) is required by @axe-core/playwright.
   // Pages are signed in to the shared test account by default (see useTestSession); pass signedIn: false

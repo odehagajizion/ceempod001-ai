@@ -137,6 +137,26 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"policy_acceptances": {
+                  Row: {
+                    "content_sha256": string,"declaration": string,"id": string,"kind": string,"member_id": string,"policy_id": string,"recorded_at": string,"source": string,"version": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "content_sha256": string,"declaration": string,"id"?: string,"kind": string,"member_id": string,"policy_id": string,"recorded_at"?: string,"source": string,"version": string
+                  }
+                  Update: {
+                    "content_sha256"?: string,"declaration"?: string,"id"?: string,"kind"?: string,"member_id"?: string,"policy_id"?: string,"recorded_at"?: string,"source"?: string,"version"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "policy_acceptances_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"profile_visibility": {
                   Row: {
                     "audience": string,"field": string,"member_id": string,"updated_at": string
@@ -355,6 +375,9 @@ isOneToOne: false
 "get_my_pods":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"get_my_policy_status":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "get_my_reports":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -405,6 +428,9 @@ isOneToOne: false
                            },
 "move_task":
 { Args: { "p_status": string,"p_task": string }; Returns: undefined
+                           },
+"record_policy_declarations":
+{ Args: { "p_age_18_plus": boolean,"p_age_version": string,"p_privacy_acknowledged": boolean,"p_privacy_version": string,"p_terms_agreed": boolean,"p_terms_version": string }; Returns: undefined
                            },
 "reply_to_reviewer":
 { Args: { "p_assignment": string,"p_reply": string }; Returns: undefined

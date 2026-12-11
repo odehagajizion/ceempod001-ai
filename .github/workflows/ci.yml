@@ -96,6 +96,14 @@ jobs:
           retention-days: 7
       - run: npx playwright install --with-deps chromium
       - run: npm run build
+      # L2: sign-up is closed until the Terms, Privacy and Age policies are published. The browser checks below need an
+      # open sign-up, so this disposable stack "publishes" three TEST policy versions (never Ceempod policies) and the
+      # app shows them (CEEMPOD_TEST_POLICY_FIXTURE=on, honoured only with a loopback Supabase URL). After the database
+      # tests, which check the unpublished state themselves.
+      - name: TEST policy fixture for the browser checks (commits three test policy versions in this disposable stack)
+        run: npm run db:test:policy-fixture
+      - name: Switch the app's TEST policy fixture on for the browser checks
+        run: echo "CEEMPOD_TEST_POLICY_FIXTURE=on" >> "$GITHUB_ENV"
       # MFA browser checks run before the C1 checklist: both verify tokens from 127.0.0.1, and the local
       # Auth limit (token_verifications, 30 per 5 minutes per address) is shared between them.
       - name: MFA browser checks (real local Auth; commits a test Guild assignment in this disposable stack)

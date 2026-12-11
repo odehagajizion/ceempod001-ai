@@ -32,6 +32,9 @@ import {
   type StepErrors,
   type StepNumber,
 } from '@/lib/onboarding';
+import { DECLARATIONS } from '@/lib/legal/declaration-text';
+import type { DeclarationErrors, DeclarationItem } from '@/lib/legal/declarations';
+import { DeclarationFields } from '../legal/DeclarationFields';
 import { completeAction, saveStepAction, type OnboardingState } from './actions';
 import styles from './onboarding.module.css';
 
@@ -88,9 +91,12 @@ export function OnboardingFlow({
   initialStep,
   countries,
   zones,
+  declarations = null,
 }: {
   initialAnswers: Answers;
   initialStep: StepNumber;
+  /** L2: the sign-up declarations to record now (email confirmed); null when the policies are not published. */
+  declarations?: readonly DeclarationItem[] | null;
   /** Computed on the server (labels from Intl), so the client renders exactly the same options. */
   countries: Option[];
   zones: Option[];
@@ -100,6 +106,8 @@ export function OnboardingFlow({
   const [clientErrors, setClientErrors] = useState<StepErrors>({});
   const [conductTicked, setConductTicked] = useState(false);
   const [conductError, setConductError] = useState(false);
+  const [declarationErrors, setDeclarationErrors] = useState<DeclarationErrors>({});
+  const [declarationTicked, setDeclarationTicked] = useState<string[]>([]);
   // Server messages older than the last Back or Skip belong to another step: not shown.
   const [navAt, setNavAt] = useState(0);
   const [saveState, save, saving] = useActionState(saveStepAction, IDLE);
@@ -190,7 +198,16 @@ export function OnboardingFlow({
     requestAnimationFrame(() => document.getElementById('onboarding-errors')?.focus());
   function beforeSubmit(e: FormEvent<HTMLFormElement>) {
     if (step === 5) {
-      if (!conductTicked) {
+      // L2: each declaration box must be ticked as well (the server checks again, with the versions).
+      const data = new FormData(e.currentTarget);
+      const ticked = (declarations ?? []).map((d) => d.field).filter((f) => data.get(f) === 'yes');
+      const missing: DeclarationErrors = {};
+      for (const d of declarations ?? [])
+        if (!ticked.includes(d.field))
+          missing[d.field] = DECLARATIONS.find((x) => x.field === d.field)!.missing;
+      setDeclarationTicked(ticked);
+      setDeclarationErrors(missing);
+      if (!conductTicked || Object.keys(missing).length) {
         e.preventDefault();
         setClientErrors({});
         setConductError(true);
@@ -284,7 +301,9 @@ export function OnboardingFlow({
                 : 'Not saved'}
           </h2>
           <ul>
-            {conductError && <li>Please tick the box to continue.</li>}
+            {conductError && !conductTicked && <li>Please tick the box to continue.</li>}
+            {conductError &&
+              Object.values(declarationErrors).map((text) => <li key={text}>{text}</li>)}
             {errorList.map(([field, text]) => (
               <li key={field}>
                 {FIELD_LABELS[field]}: {text}
@@ -418,6 +437,20 @@ export function OnboardingFlow({
           {step === 5 && (
             <>
               <input type="hidden" name="timeZone" value={zone} />
+              {declarations && (
+                <>
+                  <p className={styles.hint} data-declarations-intro>
+                    Your email address is confirmed, so your declarations can now be recorded on
+                    your account. Please confirm them here.
+                  </p>
+                  <DeclarationFields
+                    items={declarations}
+                    errors={declarationErrors}
+                    ticked={declarationTicked}
+                    legend="Your declarations"
+                  />
+                </>
+              )}
               <p className={styles.notice} data-draft-notice>
                 <AppIcon name="info" size={18} />
                 <span>

@@ -297,3 +297,49 @@
     font-size: 28px;
   }
 }
+
+/* L2: the sign-up declarations (separate boxes, links above them, errors tied to each box). */
+.declarations {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-2);
+  margin: 0;
+  padding: var(--cp-space-3);
+  border: 1px solid var(--cp-border);
+  border-radius: var(--cp-radius-md);
+  min-width: 0;
+}
+
+.declarationsLegend {
+  padding: 0 var(--cp-space-1);
+  font-weight: 700;
+  color: var(--cp-navy);
+}
+
+.declarationsLead {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--cp-ink-2);
+}
+
+.declarationsError {
+  margin: 0 0 0 var(--cp-space-6);
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--cp-danger-text);
+}
+
+.acceptForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-4);
+  max-width: 72ch;
+}
+
+.changedList {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--cp-text);
+  line-height: 1.6;
+}

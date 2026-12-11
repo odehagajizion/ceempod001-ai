@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { useActionState, useEffect, useRef, useState, type FormEvent } from 'react';
-import { PolicyPlaceholder } from '@/components/patterns/PolicyPlaceholder';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
@@ -14,6 +13,9 @@ import {
   type CredentialErrors,
   type NoticeReason,
 } from '@/lib/auth/policy';
+import { DECLARATIONS, SIGN_UP_CLOSED } from '@/lib/legal/declaration-text';
+import type { DeclarationErrors, DeclarationItem } from '@/lib/legal/declarations';
+import { DeclarationFields } from '../legal/DeclarationFields';
 import { SessionExpiredNotice } from '../states/AppStates';
 import { signInAction, signUpAction, type AuthFormState } from './actions';
 import styles from './account.module.css';
@@ -74,16 +76,23 @@ export function AuthPanel({
   reason = null,
   next = '',
   available,
+  declarations = null,
 }: {
   mode: AuthMode;
   reason?: NoticeReason | null;
   next?: string;
   available: boolean;
+  /** L2: the declarations in force for sign-up; null when the required policies are not published (closed). */
+  declarations?: readonly DeclarationItem[] | null;
 }) {
   const signUp = mode === 'sign-up';
   const [state, formAction, pending] = useActionState(signUp ? signUpAction : signInAction, IDLE);
   const [show, setShow] = useState(false);
-  const [clientErrors, setClientErrors] = useState<CredentialErrors | null>(null);
+  const [clientErrors, setClientErrors] = useState<(CredentialErrors & DeclarationErrors) | null>(
+    null,
+  );
+  const [ticked, setTicked] = useState<string[] | null>(null);
+  const closed = signUp && !declarations;
   const errors = clientErrors ?? (state.status === 'error' ? (state.fields ?? {}) : {});
   const message = state.status === 'error' ? state.message : undefined;
   const messageRef = useFocusOnChange(message);
@@ -91,18 +100,32 @@ export function AuthPanel({
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     const data = new FormData(event.currentTarget);
-    const e = validateCredentials(
+    const e: CredentialErrors & DeclarationErrors = validateCredentials(
       mode,
       String(data.get('email') ?? ''),
       String(data.get('password') ?? ''),
     );
+    // L2: every declaration box must be ticked (the server checks again, with the versions).
+    const nowTicked = (declarations ?? []).map((d) => d.field).filter((f) => data.get(f) === 'yes');
+    for (const d of declarations ?? [])
+      if (!nowTicked.includes(d.field))
+        e[d.field] = DECLARATIONS.find((x) => x.field === d.field)!.missing;
     if (hasErrors(e)) {
       event.preventDefault();
       setClientErrors(e);
-      document.getElementById(e.email ? 'auth-email' : 'auth-password')?.focus();
+      setTicked(nowTicked);
+      const first = e.email ? 'auth-email' : e.password ? 'auth-password' : null;
+      // Otherwise the first unticked declaration (found directly: the error state has not rendered yet).
+      const box = (declarations ?? []).find((d) => !nowTicked.includes(d.field));
+      if (first) document.getElementById(first)?.focus();
+      else if (box)
+        (
+          event.currentTarget.querySelector(`input[name="${box.field}"]`) as HTMLElement | null
+        )?.focus();
       return;
     }
     setClientErrors(null);
+    setTicked(nowTicked);
     setShow(false);
   }
 
@@ -145,6 +168,11 @@ export function AuthPanel({
             the link on this device to finish creating your account.
           </p>
         </div>
+      ) : closed ? (
+        <p className={styles.notice} role="status" data-signup-closed>
+          <AppIcon name="info" size={18} />
+          <span>{SIGN_UP_CLOSED}</span>
+        </p>
       ) : (
         <form
           className={styles.form}
@@ -198,6 +226,13 @@ export function AuthPanel({
               </Link>
             </p>
           )}
+          {signUp && declarations && (
+            <DeclarationFields
+              items={declarations}
+              errors={errors}
+              ticked={ticked ?? (state.status === 'error' ? (state.ticked ?? []) : [])}
+            />
+          )}
           <Button type="submit" block disabled={pending}>
             {pending
               ? signUp
@@ -217,19 +252,6 @@ export function AuthPanel({
           <Link href="/legal/age-eligibility">Age and Eligibility Policy</Link>.{' '}
           <Link href="/legal">All policies</Link>
         </p>
-      )}
-
-      {signUp && (
-        <PolicyPlaceholder
-          kind="pending"
-          topic="Minimum age"
-          reference="Age and Eligibility Policy; the declaration comes with batch L2"
-        >
-          <p>
-            Ceempod is for people aged 18 and over. The age declaration is not built yet, so no age
-            check is made here yet.
-          </p>
-        </PolicyPlaceholder>
       )}
 
       <p className={styles.alt}>

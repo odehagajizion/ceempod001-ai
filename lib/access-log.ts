@@ -181,6 +181,9 @@ export function describe(e: LogEntry): Described {
       const names = list(d.interests).map(interestName).filter(Boolean);
       return { ...base, what: `Changed a Pod's interests`, detail: names.length ? `Interests: ${names.join(', ')}` : 'Interests: none' };
     }
+    // L2: the member recorded their sign-up declarations (versions only).
+    case 'policy.declared':
+      return { ...base, what: 'Confirmed your declarations (age, Terms of Service, Privacy Policy)', detail: '' };
     // R-26: the last member left a Pod whose Founder had left Ceempod, so the Pod was erased.
     case 'pod.erased':
       return { ...base, what: 'A Pod you were the last member of was erased', detail: '' };

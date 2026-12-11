@@ -505,6 +505,8 @@ describe('the npm scripts use permitted arguments', () => {
         'db:test:report-fixture',
         'db:test:people-fixture',
         'db:test:venture-fixture',
+        // L2: the TEST policy publication for the browser checks (disposable local stack only).
+        'db:test:policy-fixture',
       ].sort(),
     );
     for (const [name, cmd] of calls) {
