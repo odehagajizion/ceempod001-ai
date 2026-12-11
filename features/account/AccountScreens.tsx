@@ -69,6 +69,12 @@ const SETTINGS: { href: string; title: string; body: string; icon: AppIconName }
     icon: 'list',
   },
   {
+    href: '/settings/close-account',
+    title: 'Close your account',
+    body: 'What closing does, and how to cancel within 14 days.',
+    icon: 'lock',
+  },
+  {
     href: '/help',
     title: 'Help and support',
     body: 'How Ceempod works and how to get help.',

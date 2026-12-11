@@ -121,3 +121,17 @@ export async function blockAction(_: InboxState, form: FormData): Promise<InboxS
     at: at(),
   };
 }
+
+/** R-26b DC-4: the remaining member deletes a conversation with someone who left Ceempod (their own messages too). */
+export async function deleteDepartedAction(_: InboxState, form: FormData): Promise<InboxState> {
+  const viewer = await requireViewer('/inbox');
+  const conversation = form.get('conversation');
+  if (!isUuid(conversation)) return fail(M.invalid);
+  const supabase = await client(viewer.userId);
+  if (isState(supabase)) return supabase;
+  const { error } = await supabase.rpc('delete_departed_conversation', { p_conversation: conversation });
+  if (error?.code === 'P0002') notFound();
+  if (error) return fail(M.unavailable);
+  revalidatePath('/inbox');
+  redirect('/inbox');
+}

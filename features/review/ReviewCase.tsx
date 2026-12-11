@@ -7,7 +7,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { RadioGroup, TextareaField } from '@/components/ui/Field';
 import { skillLabel } from '@/lib/learn';
 import { formatInZone } from '@/lib/onboarding';
-import { CRITERIA, DECISIONS, FEEDBACK_MAX, RATINGS, decisionLabel, ratingLabel, type ReviewCase } from '@/lib/review';
+import { CRITERIA, DECISIONS, FEEDBACK_MAX, RATINGS, SKILL_GUIDANCE, decisionLabel, ratingLabel, type ReviewCase } from '@/lib/review';
 import { askAction, correctionAction, declineAction, sendReviewAction, type ReviewState } from './actions';
 import styles from '../account/settings.module.css';
 
@@ -142,6 +142,11 @@ export function ReviewCaseScreen({ data, timeZone }: { data: ReviewCase; timeZon
             <form ref={sendForm} action={send} className={styles.form} aria-label="Send review" noValidate>
               <input type="hidden" name="assignment" value={data.assignmentId} />
               <Outcome state={sendState} />
+              {SKILL_GUIDANCE[data.skill] && (
+                <p className={styles.muted} data-skill-guidance>
+                  <strong>Evidence of {skillLabel(data.skill)}:</strong> {SKILL_GUIDANCE[data.skill]}
+                </p>
+              )}
               {CRITERIA.map((c, i) => (
                 <RadioGroup
                   key={c}

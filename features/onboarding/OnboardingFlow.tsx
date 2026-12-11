@@ -20,9 +20,7 @@ import {
   HOURS_OPTIONS,
   INTENT_OPTIONS,
   INTEREST_OPTIONS,
-  LEARNING_OPTIONS,
   LIMITS,
-  SKILL_OPTIONS,
   STEPS,
   formatInZone,
   preferredTimeZone,
@@ -32,6 +30,11 @@ import {
   type StepErrors,
   type StepNumber,
 } from '@/lib/onboarding';
+import { DECLARATIONS } from '@/lib/legal/declaration-text';
+import type { DeclarationErrors, DeclarationItem } from '@/lib/legal/declarations';
+import { DeclarationFields } from '../legal/DeclarationFields';
+import { SkillsEditor, editorSkills } from '../skills/SkillsEditor';
+import { skillLabel, validateMemberSkills, type MemberSkill, type SkillErrors } from '@/lib/skills';
 import { completeAction, saveStepAction, type OnboardingState } from './actions';
 import styles from './onboarding.module.css';
 
@@ -86,11 +89,17 @@ export function OnboardingUnavailable() {
 export function OnboardingFlow({
   initialAnswers,
   initialStep,
+  initialSkills = [],
   countries,
   zones,
+  declarations = null,
 }: {
   initialAnswers: Answers;
   initialStep: StepNumber;
+  /** C2.1: the member's own per-skill list, as saved. */
+  initialSkills?: readonly MemberSkill[];
+  /** L2: the sign-up declarations to record now (email confirmed); null when the policies are not published. */
+  declarations?: readonly DeclarationItem[] | null;
   /** Computed on the server (labels from Intl), so the client renders exactly the same options. */
   countries: Option[];
   zones: Option[];
@@ -98,8 +107,12 @@ export function OnboardingFlow({
   const [step, setStep] = useState<StepNumber>(initialStep);
   const [answers, setAnswers] = useState<Answers>(initialAnswers);
   const [clientErrors, setClientErrors] = useState<StepErrors>({});
+  const [skills, setSkills] = useState<MemberSkill[]>([...initialSkills]);
+  const [clientSkillErrors, setClientSkillErrors] = useState<SkillErrors>({});
   const [conductTicked, setConductTicked] = useState(false);
   const [conductError, setConductError] = useState(false);
+  const [declarationErrors, setDeclarationErrors] = useState<DeclarationErrors>({});
+  const [declarationTicked, setDeclarationTicked] = useState<string[]>([]);
   // Server messages older than the last Back or Skip belong to another step: not shown.
   const [navAt, setNavAt] = useState(0);
   const [saveState, save, saving] = useActionState(saveStepAction, IDLE);
@@ -115,6 +128,7 @@ export function OnboardingFlow({
     if (saveState.status === 'saved') {
       setStep(saveState.next);
       setClientErrors({});
+      setClientSkillErrors({});
     }
   }
 
@@ -168,8 +182,13 @@ export function OnboardingFlow({
     ...clientErrors,
   };
   const errorList = Object.entries(errors) as [keyof Answers, string][];
+  const skillErrors: SkillErrors =
+    step === 3 ? { ...(serverFailed?.skillErrors ?? {}), ...clientSkillErrors } : {};
+  const skillErrorList = Object.entries(skillErrors).filter((x): x is [string, string] => Boolean(x[1]));
   const message =
-    serverFailed && !Object.keys(clientErrors).length ? serverFailed.message : undefined;
+    serverFailed && !Object.keys(clientErrors).length && !skillErrorList.length
+      ? serverFailed.message
+      : undefined;
 
   const update = (patch: Partial<Answers>) => {
     const next = { ...answers, ...patch };
@@ -190,7 +209,16 @@ export function OnboardingFlow({
     requestAnimationFrame(() => document.getElementById('onboarding-errors')?.focus());
   function beforeSubmit(e: FormEvent<HTMLFormElement>) {
     if (step === 5) {
-      if (!conductTicked) {
+      // L2: each declaration box must be ticked as well (the server checks again, with the versions).
+      const data = new FormData(e.currentTarget);
+      const ticked = (declarations ?? []).map((d) => d.field).filter((f) => data.get(f) === 'yes');
+      const missing: DeclarationErrors = {};
+      for (const d of declarations ?? [])
+        if (!ticked.includes(d.field))
+          missing[d.field] = DECLARATIONS.find((x) => x.field === d.field)!.missing;
+      setDeclarationTicked(ticked);
+      setDeclarationErrors(missing);
+      if (!conductTicked || Object.keys(missing).length) {
         e.preventDefault();
         setClientErrors({});
         setConductError(true);
@@ -200,13 +228,16 @@ export function OnboardingFlow({
     }
     const found = validateStep(step, { ...answers, timeZone: zone });
     setClientErrors(found);
-    if (Object.keys(found).length) {
+    const foundSkills = step === 3 ? validateMemberSkills(editorSkills(skills)) : {};
+    setClientSkillErrors(foundSkills);
+    if (Object.keys(found).length || Object.keys(foundSkills).length) {
       e.preventDefault();
       focusErrors();
     }
   }
   const go = (n: StepNumber) => {
     setClientErrors({});
+    setClientSkillErrors({});
     setConductError(false);
     setNavAt(Date.now());
     setStep(n);
@@ -274,20 +305,27 @@ export function OnboardingFlow({
         </span>
       </p>
 
-      {(errorList.length > 0 || message || conductError) && (
+      {(errorList.length > 0 || skillErrorList.length > 0 || message || conductError) && (
         <div id="onboarding-errors" className={styles.errors} role="alert" tabIndex={-1}>
           <h2 className={styles.errorsTitle}>
             {conductError
               ? 'One more thing'
-              : errorList.length
+              : errorList.length || skillErrorList.length
                 ? 'Check these answers'
                 : 'Not saved'}
           </h2>
           <ul>
-            {conductError && <li>Please tick the box to continue.</li>}
+            {conductError && !conductTicked && <li>Please tick the box to continue.</li>}
+            {conductError &&
+              Object.values(declarationErrors).map((text) => <li key={text}>{text}</li>)}
             {errorList.map(([field, text]) => (
               <li key={field}>
                 {FIELD_LABELS[field]}: {text}
+              </li>
+            ))}
+            {skillErrorList.map(([skill, text]) => (
+              <li key={`skill-${skill}`}>
+                {skillLabel(skill)}: {text}
               </li>
             ))}
             {message && !conductError && <li>{message}</li>}
@@ -362,13 +400,30 @@ export function OnboardingFlow({
 
           {step === 3 && (
             <>
-              {choices(
-                'skills',
-                'Skills you have',
-                SKILL_OPTIONS,
-                'A skill is marked as demonstrated only after someone reviews your work.',
-              )}
-              {choices('learning', 'What you want to learn', LEARNING_OPTIONS)}
+              {/* C2.1: the earlier answers are kept as they were (carried, not shown); skills are now per skill. */}
+              {answers.skills.map((v) => (
+                <input key={`s-${v}`} type="hidden" name="skills" value={v} />
+              ))}
+              {answers.learning.map((v) => (
+                <input key={`l-${v}`} type="hidden" name="learning" value={v} />
+              ))}
+              <fieldset className={styles.fieldset}>
+                <legend className={styles.legend}>
+                  Your skills <span className={styles.req}>(optional)</span>
+                </legend>
+                <p className={styles.hint}>
+                  For each skill, tick what applies. You can change this at any time from your profile.
+                </p>
+                <SkillsEditor
+                  value={skills}
+                  onChange={(next) => {
+                    setSkills(next);
+                    if (Object.keys(clientSkillErrors).length)
+                      setClientSkillErrors(validateMemberSkills(editorSkills(next)));
+                  }}
+                  errors={skillErrors}
+                />
+              </fieldset>
               {choices('interests', 'Interests', INTEREST_OPTIONS)}
             </>
           )}
@@ -418,6 +473,20 @@ export function OnboardingFlow({
           {step === 5 && (
             <>
               <input type="hidden" name="timeZone" value={zone} />
+              {declarations && (
+                <>
+                  <p className={styles.hint} data-declarations-intro>
+                    Your email address is confirmed, so your declarations can now be recorded on
+                    your account. Please confirm them here.
+                  </p>
+                  <DeclarationFields
+                    items={declarations}
+                    errors={declarationErrors}
+                    ticked={declarationTicked}
+                    legend="Your declarations"
+                  />
+                </>
+              )}
               <p className={styles.notice} data-draft-notice>
                 <AppIcon name="info" size={18} />
                 <span>

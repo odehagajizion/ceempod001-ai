@@ -11,7 +11,9 @@ import {
   POD_INTERESTS,
   RHYTHM,
   WEEKLY_TIME,
+  coverageLine,
   parseCard,
+  parseCoverage,
   parseCards,
   parseDetail,
   parseMyPods,
@@ -20,6 +22,7 @@ import {
   validatePod,
   type PodForm,
 } from '../../lib/pod.ts';
+import { SKILL_OPTIONS } from '../../lib/onboarding.ts';
 
 const MIGRATION = readFileSync(
   join(import.meta.dirname, '..', '..', 'supabase', 'migrations', '20261129120000_e2a_pods.sql'),
@@ -37,12 +40,13 @@ const good: PodForm = {
   label: 'builder',
 };
 
-test('E-2: weekly time, rhythm and labels match the database lists; eight focus skills', () => {
+test('E-2: weekly time, rhythm and labels match the database lists; focus skills are the one catalogue (C2.2: 10)', () => {
   const list = (o: readonly { value: string }[]) => o.map((x) => `'${x.value}'`).join(', ');
   assert.ok(MIGRATION.includes(`when 'weekly_time' then array[${list(WEEKLY_TIME)}]`));
   assert.ok(MIGRATION.includes(`when 'rhythm' then array[${list(RHYTHM)}]`));
   assert.ok(MIGRATION.includes(`label text not null check (label in (${list(LABELS)}))`));
-  assert.equal(FOCUS_SKILLS.length, 8);
+  assert.equal(FOCUS_SKILLS, SKILL_OPTIONS, 'Pods use the one skill catalogue');
+  assert.deepEqual(FOCUS_SKILLS.slice(-2).map((s) => s.value), ['product', 'business']);
   assert.ok(MIGRATION.includes('seats smallint not null check (seats between 3 and 6)'));
   assert.ok(MIGRATION.includes('char_length(purpose) >= 20'));
 });
@@ -68,7 +72,7 @@ test('E-3, E-7: a card is read field by field; anything extra (such as fit label
   });
   assert.deepEqual(c, {
     podId: ID, name: 'Maps', purpose: 'Build maps.', focusSkills: ['design'], seats: 4, openSeats: 0,
-    weeklyTime: '3-6', rhythm: 'weekly', interests: [], founder: 'A Ceempod member',
+    weeklyTime: '3-6', rhythm: 'weekly', interests: [], founder: 'A Ceempod member', lead: 'founder',
   });
   assert.equal(parseCard({ pod_id: 'not-an-id' }), null);
   assert.deepEqual(parseCards([{ pod_id: ID }, null, 'x', { pod_id: 'bad' }]).map((p) => p.podId), [ID]);
@@ -141,4 +145,33 @@ test("PE-4: only the Founder's page carries the suggestion setting; anything els
   assert.equal(d({ founder_is_me: true }), null);
   assert.equal(d({ founder_is_me: false, open_to_suggestions: true }), null);
   assert.ok(E3A.includes("'open_to_suggestions', case when p.founder_id = me then p.open_to_suggestions end"));
+});
+
+test('E3: skill coverage is read defensively; counts only, never above the members who share', () => {
+  assert.equal(parseCoverage(null), null);
+  assert.equal(parseCoverage([]), null);
+  const c = parseCoverage({
+    members: 4,
+    sharing: 2,
+    skills: [
+      { skill: 'design', contribute: 1, learn: 2 },
+      { skill: 'business', contribute: 9, learn: -1 },
+      { skill: 'astrology', contribute: 1, learn: 1 },
+      { skill: 'product', contribute: '1', learn: 1.5, names: ['Ada'] },
+    ],
+  });
+  assert.deepEqual(c, {
+    members: 4,
+    sharing: 2,
+    skills: [
+      { skill: 'design', contribute: 1, learn: 2 },
+      { skill: 'business', contribute: 2, learn: 0 },
+      { skill: 'product', contribute: 0, learn: 0 },
+    ],
+  });
+  assert.equal(parseCoverage({ members: 1, sharing: 5, skills: [] })?.sharing, 1, 'sharing never exceeds members');
+  assert.equal(coverageLine({ skill: 'design', contribute: 1, learn: 2 }), '1 can contribute, 2 learning');
+  assert.equal(coverageLine({ skill: 'design', contribute: 0, learn: 1 }), 'No one contributes it yet, 1 learning');
+  assert.equal(coverageLine({ skill: 'design', contribute: 0, learn: 0 }), 'No one contributes it yet');
+  assert.doesNotMatch(JSON.stringify(c), /Ada|score|rank/);
 });

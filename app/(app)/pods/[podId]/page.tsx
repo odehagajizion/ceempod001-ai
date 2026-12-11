@@ -7,8 +7,22 @@ import { DecideRequest, LeaveOrClose, PodSuggestionSettings } from '@/features/p
 import { AddTask, CheckInFormPanel, OverviewPanel, TaskCard } from '@/features/pods/WorkspaceParts';
 import { formatInZone } from '@/lib/onboarding';
 import { loadMatchingConsent } from '@/lib/matching-data';
-import { interestName, labelName, rhythmName, skillName, weeklyTimeName, type PodDetail } from '@/lib/pod';
-import { loadPod } from '@/lib/pod-data';
+import {
+  coverageLine,
+  interestName,
+  labelName,
+  rhythmName,
+  skillName,
+  weeklyTimeName,
+  type PodDetail,
+  type SkillCoverage,
+} from '@/lib/pod';
+import { Reasons } from '@/features/pods/Suggestions';
+import { AskForLead, StepDown } from '@/features/pods/LeadParts';
+import { roleTitle } from '@/lib/leads';
+import { loadSuggestedRequests } from '@/lib/suggestion-data';
+import type { Factors } from '@/lib/suggestions';
+import { loadPod, loadPodCoverage, type PodResult } from '@/lib/pod-data';
 import { requireViewer } from '@/lib/viewer';
 import {
   TABS,
@@ -42,10 +56,12 @@ export default async function Page({
   const sp = await searchParams;
   const viewer = await requireViewer(`/pods/${podId}`);
   const tab = tabOf(one(sp.tab));
-  const [pod, ws, consent] = await Promise.all([
+  const [pod, ws, consent, coverage, suggestedRequests] = await Promise.all([
     loadPod(podId),
     loadWorkspace(podId, one(sp.archived) === '1'),
     loadMatchingConsent(),
+    tab === 'overview' ? loadPodCoverage(podId) : Promise.resolve(null),
+    tab === 'overview' ? loadSuggestedRequests(podId) : Promise.resolve({}),
   ]);
   if (pod.kind === 'not-found' || ws.kind === 'not-found') notFound();
   if (pod.kind === 'unavailable' || ws.kind === 'unavailable')
@@ -84,6 +100,8 @@ export default async function Page({
           ws={ws.data}
           timeZone={viewer.timeZone}
           live={consent.kind === 'ready' && consent.data.live}
+          coverage={coverage}
+          suggestedRequests={suggestedRequests}
         />
       )}
       {tab === 'tasks' && (
@@ -105,13 +123,19 @@ function OverviewTab({
   ws,
   timeZone,
   live,
+  coverage,
+  suggestedRequests,
 }: {
   p: PodDetail;
   ws: Workspace;
   timeZone?: string;
   live: boolean;
+  coverage: PodResult<SkillCoverage> | null;
+  /** E3b: for the Founder, the reasons on requests that came from a suggestion (by request id). */
+  suggestedRequests: Record<string, Factors>;
 }) {
   const alone = p.members.length <= 1;
+  const myRole = p.members.find((m) => m.isMe)?.role ?? 'member';
   return (
     <>
       <section className={styles.panel} aria-labelledby="overview-title">
@@ -139,7 +163,7 @@ function OverviewTab({
                 {m.name}
                 {m.isMe && ' (you)'}{' '}
                 <StatusChip tone="neutral">
-                  {m.role === 'founder' ? 'Founder' : labelName(m.label) || 'Member'}
+                  {roleTitle(m.role, m.label, labelName)}
                 </StatusChip>
               </p>
             </li>
@@ -150,6 +174,8 @@ function OverviewTab({
           visible to Pod members only.
         </p>
       </section>
+      {p.lead === 'none' && p.status === 'open' && <AskForLead podId={p.podId} asked={p.leadRequested} />}
+      <CoveragePanel coverage={coverage} />
       {p.founderIsMe && (
         <section className={styles.panel} aria-labelledby="requests-title">
           <h2 id="requests-title" className={styles.panelTitle}>
@@ -166,6 +192,17 @@ function OverviewTab({
                   <p className={styles.rowTitle}>
                     {r.name} <StatusChip tone="info">{labelName(r.label)}</StatusChip>
                   </p>
+                  {suggestedRequests[r.requestId] && (
+                    <div data-suggested-request>
+                      <p className={styles.muted}>
+                        <StatusChip tone="info" icon={null}>
+                          Suggested by Ceempod
+                        </StatusChip>{' '}
+                        These reasons come from what this member shares with all members.
+                      </p>
+                      <Reasons factors={suggestedRequests[r.requestId]!} />
+                    </div>
+                  )}
                   {r.note && <p>{r.note}</p>}
                   <p className={styles.muted}>Sent {formatInZone(r.requestedAt, timeZone)}</p>
                   <DecideRequest podId={p.podId} requestId={r.requestId} name={r.name} />
@@ -190,9 +227,14 @@ function OverviewTab({
       )}
       <section className={styles.panel} aria-labelledby="leave-title">
         <h2 id="leave-title" className={styles.panelTitle}>
-          {p.founderIsMe ? 'Close the Pod' : 'Leave the Pod'}
+          {myRole === 'founder' ? 'Close the Pod' : myRole === 'interim_lead' ? 'Interim lead' : 'Leave the Pod'}
         </h2>
-        {p.founderIsMe ? (
+        {myRole === 'interim_lead' ? (
+          <>
+            <StepDown podId={p.podId} />
+            {alone ? <LeaveOrClose podId={p.podId} kind="close" /> : <LeaveOrClose podId={p.podId} kind="leave" />}
+          </>
+        ) : p.founderIsMe ? (
           alone ? (
             <LeaveOrClose podId={p.podId} kind="close" />
           ) : (
@@ -371,5 +413,40 @@ function CheckInsTab({
         </div>
       </section>
     </>
+  );
+}
+
+/**
+ * E3: which focus skills the Pod's members can contribute or are learning, from the members who share their Skills
+ * row. Counts only; no names, levels, scores or suggestions (R-19).
+ */
+function CoveragePanel({ coverage }: { coverage: PodResult<SkillCoverage> | null }) {
+  return (
+    <section className={styles.panel} aria-labelledby="coverage-title" data-pod-coverage>
+      <h2 id="coverage-title" className={styles.panelTitle}>
+        Skills in this Pod
+      </h2>
+      {coverage?.kind !== 'ready' ? (
+        <p className={styles.muted}>Skill coverage could not be loaded. Nothing is lost; try again shortly.</p>
+      ) : (
+        <>
+          <dl className={styles.previewList}>
+            {coverage.data.skills.map((s) => (
+              <div key={s.skill} data-coverage-skill={s.skill}>
+                <dt>{skillName(s.skill)}</dt>
+                <dd>{coverageLine(s)}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className={styles.muted} data-coverage-basis>
+            {coverage.data.sharing === 0
+              ? 'No member shares their skills with this Pod yet, so nothing is counted.'
+              : `Counted from the ${coverage.data.sharing} of ${coverage.data.members} members who share their Skills row with their Pods or all members.`}{' '}
+            Members who keep their skills private are not counted. You can share yours from{' '}
+            <Link href="/settings/privacy">your privacy settings</Link>.
+          </p>
+        </>
+      )}
+    </section>
   );
 }

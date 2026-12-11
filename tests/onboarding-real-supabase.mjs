@@ -12,6 +12,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { LOCAL_ONLY_FIXTURE_PASSWORD } from '../scripts/db/seed-test-users.mjs';
+import { tickDeclarations } from './lib.mjs';
 
 const AUTH = process.env.C1_LOCAL_AUTH_URL ?? '';
 const KEY = process.env.C1_LOCAL_AUTH_KEY ?? '';
@@ -194,11 +195,27 @@ try {
   // OB-3: skip the optional steps; Finish needs the tick; completion shows the time in the member's zone.
   await check(
     'OB-3',
-    'Skip optional steps; Finish refused without the tick, then completes in the detected zone',
+    'C2.1 skills per skill (bad link refused, then saved); skip; Finish refused without the tick, then completes',
     async () => {
       stage = 'to step 3';
       await saveAndWait(second, 'How much experience do you have?');
       await saveAndWait(second, 'Skills and interests');
+      stage = 'skills: design, demonstrated, bad link';
+      const design = second.locator('li[data-skill="design"]');
+      await design.getByRole('checkbox', { name: 'I can contribute this' }).check();
+      await design.getByRole('radio', { name: /^Demonstrated/ }).check();
+      await design.getByLabel('Design link 1 (optional)').fill('http://insecure.example');
+      await second.locator('li[data-skill="product"]').getByRole('checkbox', { name: 'I want to learn this' }).check();
+      const skillsAxe = await axeSerious(second);
+      await second.click('button:has-text("Save and continue")');
+      await second.waitForSelector('#onboarding-errors', { timeout: 5000 });
+      const linkRefused = ((await second.textContent('#onboarding-errors')) ?? '').includes(
+        'Design: Links must be full https:// addresses.',
+      );
+      const summaryFocused = await second.evaluate(() => document.activeElement?.id === 'onboarding-errors');
+      stage = 'skills: fixed link, saved';
+      await design.getByLabel('Design link 1 (optional)').fill('https://example.com/portfolio');
+      await saveAndWait(second, 'When can you take part?');
       stage = 'skip';
       await second.click('button:has-text("Skip optional steps")');
       const atConduct = await h1(second);
@@ -211,6 +228,7 @@ try {
       );
       stage = 'finish';
       await second.getByRole('checkbox', { name: /I have read the conduct code/ }).check();
+      await tickDeclarations(second); // L2: shown when the TEST policy fixture is published (local stack only)
       await second.click('button:has-text("Finish")');
       await second.waitForFunction(
         () => document.querySelector('h1')?.textContent?.startsWith('You are in'),
@@ -221,12 +239,15 @@ try {
       const finished = ((await second.textContent('[data-completed-at]')) ?? '').trim();
       const inZone = /GMT\+1[23]|NZ[DS]T/.test(finished);
       return [
-        atConduct === 'Before you join' &&
+        skillsAxe.length === 0 &&
+          linkRefused &&
+          summaryFocused &&
+          atConduct === 'Before you join' &&
           axe.length === 0 &&
           refused &&
           heading === 'You are in, Eze' &&
           inZone,
-        `conduct step: ${atConduct === 'Before you join'}; axe serious: ${axe.length}; refused without tick: ${refused}; "${heading}"; ${finished}`,
+        `skills axe serious: ${skillsAxe.length}; bad link refused: ${linkRefused}, summary focused: ${summaryFocused}; conduct step: ${atConduct === 'Before you join'}; axe serious: ${axe.length}; refused without tick: ${refused}; "${heading}"; ${finished}`,
       ];
     },
     second,
@@ -244,6 +265,46 @@ try {
         landed === '/home' && !prompt.includes('Finish setting up'),
         `landed ${landed}; setup prompt shown: ${prompt.includes('Finish setting up')}`,
       ];
+    },
+    second,
+  );
+
+  // OB-6 (C2.1): the skills saved during setup are on the profile, always as self-assessed; the member edits them and
+  // every change is in their history.
+  await check(
+    'OB-6',
+    'Profile: self-assessed skills shown, edited, and every change kept in the history',
+    async () => {
+      stage = 'profile';
+      await second.goto(SITE + '/profile', { waitUntil: 'networkidle' });
+      const panel = second.locator('[data-skills-panel]');
+      const summary = ((await panel.locator('[data-skills-summary]').textContent()) ?? '').trim();
+      const historyBefore = ((await panel.locator('[data-skill-history] summary').textContent()) ?? '').trim();
+      stage = 'edit skills';
+      await panel.getByRole('button', { name: 'Edit skills' }).click();
+      await panel.locator('li[data-skill="product"]').getByRole('checkbox', { name: 'I want to learn this' }).uncheck();
+      const business = panel.locator('li[data-skill="business"]');
+      await business.getByRole('checkbox', { name: 'I want to learn this' }).check();
+      await business.getByRole('radio', { name: /^Exploring/ }).check();
+      const editAxe = await axeSerious(second);
+      await panel.getByRole('button', { name: 'Save skills' }).click();
+      await second.waitForSelector('[data-skills-saved]', { timeout: 20000 });
+      await second.reload({ waitUntil: 'networkidle' });
+      const after = ((await panel.locator('[data-skills-summary]').textContent()) ?? '').trim();
+      const historyAfter = ((await panel.locator('[data-skill-history] summary').textContent()) ?? '').trim();
+      await panel.locator('[data-skill-history] summary').click();
+      const entries = ((await panel.locator('[data-skill-history]').textContent()) ?? '');
+      const ok =
+        summary === 'Can contribute: Design (self-assessed: Demonstrated). Wants to learn: Product management' &&
+        historyBefore === 'Change history (2)' &&
+        editAxe.length === 0 &&
+        after === 'Can contribute: Design (self-assessed: Demonstrated). Wants to learn: Business and entrepreneurship' &&
+        historyAfter === 'Change history (4)' &&
+        entries.includes('Product management removed') &&
+        entries.includes('Business and entrepreneurship added: wants to learn, self-assessed Exploring') &&
+        entries.includes('during setup') &&
+        !/verified/i.test(summary + after);
+      return [ok, `before "${summary}" (${historyBefore}); edit axe serious: ${editAxe.length}; after "${after}" (${historyAfter})`];
     },
     second,
   );

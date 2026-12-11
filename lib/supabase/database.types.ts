@@ -103,16 +103,36 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"members": {
+                },"member_skills": {
                   Row: {
-                    "created_at": string,"id": string,"locale": string | null,"onboarding_completed_at": string | null,"time_zone": string | null
+                    "can_contribute": boolean,"links": (string)[],"member_id": string,"self_level": string | null,"skill": string,"updated_at": string,"wants_to_learn": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id": string,"locale"?: string | null,"onboarding_completed_at"?: string | null,"time_zone"?: string | null
+                    "can_contribute"?: boolean,"links"?: (string)[],"member_id": string,"self_level"?: string | null,"skill": string,"updated_at"?: string,"wants_to_learn"?: boolean
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"locale"?: string | null,"onboarding_completed_at"?: string | null,"time_zone"?: string | null
+                    "can_contribute"?: boolean,"links"?: (string)[],"member_id"?: string,"self_level"?: string | null,"skill"?: string,"updated_at"?: string,"wants_to_learn"?: boolean
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "member_skills_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"members": {
+                  Row: {
+                    "closing_at": string | null,"created_at": string,"id": string,"locale": string | null,"onboarding_completed_at": string | null,"time_zone": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "closing_at"?: string | null,"created_at"?: string,"id": string,"locale"?: string | null,"onboarding_completed_at"?: string | null,"time_zone"?: string | null
+                  }
+                  Update: {
+                    "closing_at"?: string | null,"created_at"?: string,"id"?: string,"locale"?: string | null,"onboarding_completed_at"?: string | null,"time_zone"?: string | null
                   }
                   Relationships: [
                     
@@ -133,6 +153,26 @@ isOneToOne: false
       foreignKeyName: "onboarding_answers_member_id_fkey"
       columns: ["member_id"]
 isOneToOne: true
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"policy_acceptances": {
+                  Row: {
+                    "content_sha256": string,"declaration": string,"id": string,"kind": string,"member_id": string,"policy_id": string,"recorded_at": string,"source": string,"version": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "content_sha256": string,"declaration": string,"id"?: string,"kind": string,"member_id": string,"policy_id": string,"recorded_at"?: string,"source": string,"version": string
+                  }
+                  Update: {
+                    "content_sha256"?: string,"declaration"?: string,"id"?: string,"kind"?: string,"member_id"?: string,"policy_id"?: string,"recorded_at"?: string,"source"?: string,"version"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "policy_acceptances_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
       referencedRelation: "members"
       referencedColumns: ["id"]
     }
@@ -262,6 +302,12 @@ isOneToOne: false
 "block_member":
 { Args: { "p_member": string }; Returns: undefined
                            },
+"cancel_account_closure":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"carry_out_closure":
+{ Args: { "p_note"?: string,"p_request": string }; Returns: Json
+                           },
 "close_goal":
 { Args: { "p_goal": string,"p_outcome": string }; Returns: undefined
                            },
@@ -295,6 +341,9 @@ isOneToOne: false
 "decline_review":
 { Args: { "p_assignment": string }; Returns: undefined
                            },
+"delete_departed_conversation":
+{ Args: { "p_conversation": string }; Returns: undefined
+                           },
 "delete_evidence_draft":
 { Args: { "p_evidence": string }; Returns: undefined
                            },
@@ -322,6 +371,9 @@ isOneToOne: false
 "get_check_ins":
 { Args: { "p_before": string,"p_pod": string }; Returns: Json
                            },
+"get_closure_queue":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "get_conversation":
 { Args: { "p_before"?: number,"p_conversation": string }; Returns: Json
                            },
@@ -346,13 +398,31 @@ isOneToOne: false
 "get_my_blocks":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"get_my_closure":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_my_lead_proposals":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "get_my_levels":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_my_matching_consent":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_my_notices":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"get_my_pod_notices":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_my_pod_suggestions":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "get_my_pods":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_my_policy_status":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_my_reports":
@@ -361,10 +431,22 @@ isOneToOne: false
 "get_my_safety_cases":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"get_my_skill_history":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_my_suggestion_snapshots":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "get_my_ventures":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_pod":
+{ Args: { "p_pod": string }; Returns: Json
+                           },
+"get_pod_skill_coverage":
+{ Args: { "p_pod": string }; Returns: Json
+                           },
+"get_pod_suggested_requests":
 { Args: { "p_pod": string }; Returns: Json
                            },
 "get_report_queue":
@@ -394,8 +476,14 @@ isOneToOne: false
 "grant_role":
 { Args: { "p_member": string,"p_reason": string,"p_role": string }; Returns: string
                            },
+"hide_pod_suggestion":
+{ Args: { "p_pod": string,"p_reason"?: string }; Returns: undefined
+                           },
 "leave_pod":
 { Args: { "p_pod": string }; Returns: undefined
+                           },
+"list_founderless_pods":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "list_open_pods":
 { Args: { "p_open_only"?: boolean,"p_skill"?: string,"p_weekly_time"?: string }; Returns: Json
@@ -406,14 +494,32 @@ isOneToOne: false
 "move_task":
 { Args: { "p_status": string,"p_task": string }; Returns: undefined
                            },
+"propose_interim_lead":
+{ Args: { "p_member": string,"p_note"?: string,"p_pod": string }; Returns: string
+                           },
+"record_policy_declarations":
+{ Args: { "p_age_18_plus": boolean,"p_age_version": string,"p_privacy_acknowledged": boolean,"p_privacy_version": string,"p_terms_agreed": boolean,"p_terms_version": string }; Returns: undefined
+                           },
 "reply_to_reviewer":
 { Args: { "p_assignment": string,"p_reply": string }; Returns: undefined
                            },
 "report_message":
 { Args: { "p_category": string,"p_message": string,"p_note": string }; Returns: string
                            },
+"request_account_closure":
+{ Args: { "p_removal_note"?: string }; Returns: string
+                           },
+"request_interim_lead":
+{ Args: { "p_pod": string }; Returns: undefined
+                           },
 "request_to_join":
 { Args: { "p_label": string,"p_note": string,"p_pod": string }; Returns: string
+                           },
+"request_to_join_from_suggestion":
+{ Args: { "p_label": string,"p_note": string,"p_pod": string }; Returns: string
+                           },
+"respond_to_lead_proposal":
+{ Args: { "p_accept": boolean,"p_proposal": string }; Returns: undefined
                            },
 "resubmit_venture":
 { Args: { "p_application": string,"p_proposal": Json }; Returns: undefined
@@ -426,6 +532,9 @@ isOneToOne: false
                            },
 "save_evidence":
 { Args: { "p_evidence": string,"p_fields": Json }; Returns: string
+                           },
+"save_my_skills":
+{ Args: { "p_skills": Json }; Returns: number
                            },
 "save_onboarding_step":
 { Args: { "p_answers": Json,"p_step": number }; Returns: undefined
@@ -459,6 +568,9 @@ isOneToOne: false
                            },
 "start_venture_review":
 { Args: { "p_application": string }; Returns: undefined
+                           },
+"step_down_as_lead":
+{ Args: { "p_pod": string }; Returns: undefined
                            },
 "submit_evidence":
 { Args: { "p_evidence": string }; Returns: undefined

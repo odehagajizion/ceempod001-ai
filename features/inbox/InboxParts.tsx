@@ -9,6 +9,7 @@ import { keepFields } from '@/features/pods/keep-fields';
 import { MESSAGE_MAX, type Person } from '@/lib/messaging';
 import {
   blockAction,
+  deleteDepartedAction,
   markReadAction,
   sendMessageAction,
   startDirectAction,
@@ -159,4 +160,34 @@ export function MarkRead({ conversationId, seq }: { conversationId: string; seq:
     if (seq > 0) void markReadAction(conversationId, seq);
   }, [conversationId, seq]);
   return null;
+}
+
+/** R-26b DC-4: delete a conversation with a member who left Ceempod, after confirming. It cannot be undone. */
+export function DeleteDepartedConversation({ conversationId }: { conversationId: string }) {
+  const [state, act, pending] = useActionState(deleteDepartedAction, IDLE);
+  const [confirming, setConfirming] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  return (
+    <form action={act} ref={form} data-delete-departed>
+      <input type="hidden" name="conversation" value={conversationId} />
+      <InboxOutcome state={state} />
+      <Button variant="secondary" onClick={() => setConfirming(true)} disabled={pending}>
+        Delete conversation
+      </Button>
+      <ConfirmDialog
+        open={confirming}
+        title="Delete this conversation?"
+        confirmLabel="Delete conversation"
+        tone="danger"
+        busy={pending}
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => {
+          setConfirming(false);
+          form.current?.requestSubmit();
+        }}
+      >
+        <p>Your messages in it are deleted too. This cannot be undone.</p>
+      </ConfirmDialog>
+    </form>
+  );
 }

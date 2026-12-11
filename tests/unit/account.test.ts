@@ -88,7 +88,10 @@ test('R-10: only widening asks first', () => {
   assert.ok(!widens('my_pods', 'only_me'));
   assert.ok(!widens('only_me', 'only_me'));
   assert.match(widenQuestion('name', 'all_members').body, /Anyone with a Ceempod account/);
-  assert.match(widenQuestion('name', 'my_pods').body, /Pods are not live yet/);
+  // E3: Pods are live; the question says who can see the row now, and never that nobody can.
+  assert.match(widenQuestion('name', 'my_pods').body, /Current members of Pods you belong to will be able to see your name/);
+  assert.doesNotMatch(widenQuestion('name', 'my_pods').body, /not live|nobody else/);
+  assert.doesNotMatch(AUDIENCES.find((a) => a.value === 'my_pods')!.hint, /not live|only you/);
 });
 
 test('SC-09: the saved message says the row and who can now see it', () => {

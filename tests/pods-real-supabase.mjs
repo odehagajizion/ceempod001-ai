@@ -179,11 +179,19 @@ try {
     const rows = await joiner.locator('[data-pod-members] li').allTextContents();
     const both = rows.length === 2 && rows.some((r) => r.includes('(you)') && r.includes('Learner')) && rows.some((r) => r.includes('Founder'));
     const noRequests = !(await joiner.$('[data-pod-requests]')) && !(await mainText(joiner)).includes('Requests to join');
+    // E3: the skill coverage panel, counts only, from members who share their Skills row.
+    const coverage = joiner.locator('[data-pod-coverage]');
+    const coverageText = ((await coverage.textContent()) ?? '').replace(/\s+/g, ' ');
+    const coverageOk = coverageText.includes('Skills in this Pod') && (await coverage.locator('[data-coverage-skill="design"] dt').textContent()) === 'Design' &&
+      /Counted from the \d of 2 members|No member shares their skills with this Pod yet/.test(coverageText) &&
+      coverageText.includes('Members who keep their skills private are not counted.') && !/Kojo|Halima|score|suggest/i.test(coverageText);
+    const coverageAxe = await axeSerious(joiner);
     stage = 'sign in as outsider';
     await signIn(outsider, OUTSIDER);
     const res = await outsider.goto(SITE + podPath, { waitUntil: 'networkidle' });
     const hidden = res?.status() === 404 && !(await mainText(outsider)).includes(POD);
-    return [both && noRequests && hidden, `members: ${JSON.stringify(rows.map((r) => r.replace(/\s+/g, ' ').trim()))}; no requests for a member: ${noRequests}; outsider: HTTP ${res?.status()}`];
+    return [both && noRequests && hidden && coverageOk && coverageAxe.length === 0,
+      `members: ${JSON.stringify(rows.map((r) => r.replace(/\s+/g, ' ').trim()))}; no requests for a member: ${noRequests}; coverage: ${coverageOk} ("${coverageText.slice(0, 140)}"); axe serious: ${coverageAxe.length}; outsider: HTTP ${res?.status()}`];
   }, outsider);
 
   // PD-5: the member leaves after confirming; the Pod is then "not found" for them.
@@ -208,6 +216,190 @@ try {
     const axe = await axeSerious(founder);
     return [warns && first && axe.length === 0, `dialog warns: ${warns}; first-use guidance: ${first}; axe serious: ${axe.length}`];
   }, founder);
+
+  // PD-7 (C2.2): the two newer catalogue skills work as focus skills, and Discover's skill filter recognises them.
+  await check('PD-7', 'Focus skills Product management and Business and entrepreneurship; Discover filters by them', async () => {
+    const NEW_POD = 'Market stall plan';
+    stage = 'start a Pod with the new skills';
+    await founder.goto(SITE + '/pods/new', { waitUntil: 'networkidle' });
+    await founder.getByLabel('Pod name').fill(NEW_POD);
+    await founder.getByLabel('What will the Pod work on?').fill('Plan, cost and price a small market stall business together.');
+    await founder.getByRole('checkbox', { name: 'Product management', exact: true }).check();
+    await founder.getByRole('checkbox', { name: 'Business and entrepreneurship', exact: true }).check();
+    await founder.getByRole('radio', { name: '3 to 6 hours a week' }).check();
+    await founder.getByRole('radio', { name: 'A weekly check-in' }).check();
+    await Promise.all([
+      founder.waitForURL((u) => /^\/pods\/[0-9a-f-]{36}$/.test(u.pathname), { timeout: 20000 }),
+      founder.click('form[aria-label="Start a Pod"] button[type="submit"]'),
+    ]);
+    const newPath = new URL(founder.url()).pathname;
+    const podText = await mainText(founder);
+    const named = podText.includes('Product management') && podText.includes('Business and entrepreneurship');
+    stage = 'Discover by skill';
+    await outsider.goto(SITE + '/discover?skill=business', { waitUntil: 'networkidle' });
+    const filterValue = await outsider.getByLabel('Focus skill').inputValue();
+    const card = outsider.locator('[data-pod-card]', { hasText: NEW_POD });
+    const found = (await card.count()) === 1;
+    const cardNames = found && ((await card.textContent()) ?? '').includes('Business and entrepreneurship');
+    const axe = await axeSerious(outsider);
+    await outsider.goto(SITE + '/discover?skill=design', { waitUntil: 'networkidle' });
+    const notUnderDesign = (await outsider.locator('[data-pod-card]', { hasText: NEW_POD }).count()) === 0;
+    stage = 'close it again';
+    await founder.goto(SITE + newPath, { waitUntil: 'networkidle' });
+    await founder.click('button:has-text("Close this Pod")');
+    await founder.waitForSelector('dialog[open]', { timeout: 5000 });
+    await Promise.all([founder.waitForURL((u) => u.pathname === '/pods', { timeout: 20000 }), founder.click('dialog[open] button:has-text("Close this Pod")')]);
+    return [named && filterValue === 'business' && found && cardNames && notUnderDesign && axe.length === 0,
+      `Pod page names both skills: ${named}; filter kept: ${filterValue}; found under Business: ${found} (card names it: ${cardNames}); not under Design: ${notUnderDesign}; axe serious: ${axe.length}`];
+  }, outsider);
+
+  // PD-8 (E3b): the whole suggestion flow, with the master switch ON (local TEST fixture only; it is OFF everywhere else).
+  // The member shares Skills with all members and turns suggestions on; the Founder opens the Pod; the member sees it
+  // suggested with reasons and asks to join; the Founder sees the same reasons, tagged, and declines; it is not suggested
+  // again. Then everything is put back (suggestions off, Skills private, the Pod closed).
+  await check('PD-8', 'Suggestions: shared skills, consent and an open Pod give a reasoned suggestion; asking is a request the Founder decides', async () => {
+    const SPOD = 'Design study circle';
+    const reason = 'You can contribute Design, a focus skill of this Pod.';
+    stage = 'Founder starts a Pod open to suggestions';
+    await founder.goto(SITE + '/pods/new', { waitUntil: 'networkidle' });
+    await founder.getByLabel('Pod name').fill(SPOD);
+    await founder.getByLabel('What will the Pod work on?').fill('Practise interface design together on small real briefs.');
+    await founder.getByRole('checkbox', { name: 'Design', exact: true }).check();
+    await founder.getByRole('radio', { name: '3 to 6 hours a week' }).check();
+    await founder.getByRole('radio', { name: 'A weekly check-in' }).check();
+    await Promise.all([
+      founder.waitForURL((u) => /^\/pods\/[0-9a-f-]{36}$/.test(u.pathname), { timeout: 20000 }),
+      founder.click('form[aria-label="Start a Pod"] button[type="submit"]'),
+    ]);
+    const sPath = new URL(founder.url()).pathname;
+    const settings = founder.locator('[data-pod-suggestions]');
+    await settings.getByRole('checkbox', { name: /^Open to suggested members/ }).check();
+    await settings.getByRole('button', { name: 'Save' }).click();
+    await founder.waitForFunction(() => document.querySelector('[data-pod-result]')?.textContent?.includes('Saved.'), null, { timeout: 20000 });
+    stage = 'member: skills, sharing, consent';
+    await outsider.goto(SITE + '/profile', { waitUntil: 'networkidle' });
+    const skillsPanel = outsider.locator('[data-skills-panel]');
+    await skillsPanel.getByRole('button', { name: 'Edit skills' }).click();
+    await skillsPanel.locator('li[data-skill="design"]').getByRole('checkbox', { name: 'I can contribute this' }).check();
+    await skillsPanel.getByRole('button', { name: 'Save skills' }).click();
+    await outsider.waitForSelector('[data-skills-saved]', { timeout: 20000 });
+    await outsider.goto(SITE + '/pods', { waitUntil: 'networkidle' });
+    const beforeSharing = !(await outsider.$('[data-suggested-pods]'));
+    await outsider.goto(SITE + '/settings/privacy', { waitUntil: 'networkidle' });
+    await outsider.getByLabel('Who can see your skills, learning and interests?').selectOption('all_members');
+    await outsider.waitForSelector('dialog[open]', { timeout: 5000 });
+    await outsider.click('dialog[open] button:has-text("Share with all members")');
+    await outsider.waitForFunction(() => document.body.textContent?.includes('is now visible to: All members'), null, { timeout: 20000 });
+    await outsider.locator('[data-matching-consent]').getByRole('button', { name: 'Turn on Pod suggestions' }).click();
+    await outsider.click('dialog[open] button:has-text("Turn on")');  // E3a (main) confirms turning on first
+    await outsider.waitForFunction(() => document.querySelector('[data-matching-consent]')?.textContent?.includes('Saved. Pod suggestions are on.'), null, { timeout: 20000 });
+    stage = 'member sees the suggestion';
+    await outsider.goto(SITE + '/pods', { waitUntil: 'networkidle' });
+    const card = outsider.locator('[data-suggestion]', { hasText: SPOD });
+    const cardText = ((await card.textContent()) ?? '').replace(/\s+/g, ' ');
+    const shown = (await card.count()) === 1 && cardText.includes(reason) && cardText.includes('Fits');
+    const noRanks = !/score|rank|strong match|good match|possible match|mismatch|Kojo/i.test(await mainText(outsider));
+    const axe = await axeSerious(outsider);
+    stage = 'member asks to join from the suggestion';
+    await card.getByRole('button', { name: `Ask to join ${SPOD}` }).click();
+    await card.getByLabel('A short note to the Founder (optional)').fill('I would like to practise with you.');
+    await card.getByRole('button', { name: 'Send request' }).click();
+    await outsider.waitForFunction(() => document.body.textContent?.includes('Your requests to join'), null, { timeout: 20000 });
+    const notMember = !(await mainText(outsider)).includes(`${SPOD} Learner`) && (await outsider.goto(SITE + sPath))?.status() === 404;
+    stage = 'Founder sees the tag and reasons, and declines';
+    await founder.goto(SITE + sPath, { waitUntil: 'networkidle' });
+    const tagged = founder.locator('[data-pod-requests] li', { has: founder.locator('[data-suggested-request]') });
+    const tagText = ((await tagged.textContent()) ?? '').replace(/\s+/g, ' ');
+    const founderSees = (await tagged.count()) === 1 && tagText.includes('Suggested by Ceempod') && tagText.includes(reason);
+    await tagged.getByRole('button', { name: 'Decline' }).click();
+    await founder.waitForFunction(() => document.body.textContent?.includes('No requests waiting'), null, { timeout: 20000 });
+    await outsider.goto(SITE + '/pods', { waitUntil: 'networkidle' });
+    const notAgain = (await outsider.locator('[data-suggestion]', { hasText: SPOD }).count()) === 0;
+    stage = 'put everything back';
+    await outsider.goto(SITE + '/settings/privacy', { waitUntil: 'networkidle' });
+    await outsider.locator('[data-matching-consent]').getByRole('button', { name: 'Turn off Pod suggestions' }).click();
+    await outsider.waitForFunction(() => document.querySelector('[data-matching-consent]')?.textContent?.includes('Saved. Pod suggestions are off.'), null, { timeout: 20000 });
+    await outsider.getByLabel('Who can see your skills, learning and interests?').selectOption('only_me');
+    await outsider.waitForFunction(() => document.body.textContent?.includes('is now visible to: Only me'), null, { timeout: 20000 });
+    await founder.goto(SITE + sPath, { waitUntil: 'networkidle' });
+    await founder.click('button:has-text("Close this Pod")');
+    await founder.waitForSelector('dialog[open]', { timeout: 5000 });
+    await Promise.all([founder.waitForURL((u) => u.pathname === '/pods', { timeout: 20000 }), founder.click('dialog[open] button:has-text("Close this Pod")')]);
+    return [beforeSharing && shown && noRanks && axe.length === 0 && notMember && founderSees && notAgain,
+      `no suggestions before sharing: ${beforeSharing}; suggested with reason: ${shown}; no ranks or names: ${noRanks}; axe serious: ${axe.length}; ` +
+      `asking did not make a member: ${notMember}; Founder sees tag and same reason: ${founderSees}; not suggested after decline: ${notAgain}`];
+  }, outsider);
+
+  // PD-9 (R-26b): a Pod whose Founder left (local TEST lead fixture). A member asks the Guild for a lead; the proposed
+  // member accepts and becomes interim lead (never Founder); the other member sees it. The conversation with the departed
+  // Founder shows "A former member", is read-only, and can be deleted by the member who stayed.
+  // Clean-up for PD-9 (also after a failure): the fixture made halima and outsider Pod-mates, which later suites (Messaging)
+  // must not see. outsider leaves; halima, then alone, closes the Pod (as interim lead) or simply leaves.
+  async function leaveLeadPod(path) {
+    for (const [page, closeIfAlone] of [[outsider, false], [joiner, true]]) {
+      try {
+        await page.goto(SITE + path, { waitUntil: 'networkidle' });
+        const label = closeIfAlone && (await page.locator('button:has-text("Close this Pod")').count()) ? 'Close this Pod' : 'Leave this Pod';
+        if (!(await page.locator(`button:has-text("${label}")`).count())) continue;
+        await page.click(`button:has-text("${label}")`);
+        await page.waitForSelector('dialog[open]', { timeout: 5000 });
+        await Promise.all([page.waitForURL((u) => u.pathname === '/pods', { timeout: 20000 }), page.click(`dialog[open] button:has-text("${label}")`)]);
+      } catch { /* best effort */ }
+    }
+  }
+  let lPathForCleanup = '';
+  try {
+  await check('PD-9', 'No lead: ask the Guild; the proposed member accepts as interim lead; a conversation with a member who left', async () => {
+    const LPOD = 'Lead test Pod';
+    stage = 'outsider opens the Pod without a lead';
+    await outsider.goto(SITE + '/pods', { waitUntil: 'networkidle' });
+    await Promise.all([outsider.waitForURL((u) => /^\/pods\/[0-9a-f-]{36}$/.test(u.pathname), { timeout: 20000 }), outsider.click(`a:has-text("${LPOD}")`)]);
+    const lPath = new URL(outsider.url()).pathname;
+    lPathForCleanup = lPath;
+    const noLead = (await outsider.locator('[data-no-lead]').count()) === 1;
+    await outsider.getByRole('button', { name: 'Ask the Guild for an interim lead' }).click();
+    await outsider.waitForFunction(() => document.querySelector('[data-no-lead]')?.textContent?.includes('You asked the Guild for an interim lead'), null, { timeout: 20000 });
+    const axe = await axeSerious(outsider);
+    stage = 'outsider: the conversation with the departed Founder';
+    await outsider.goto(SITE + '/inbox', { waitUntil: 'networkidle' });
+    await Promise.all([outsider.waitForURL((u) => /^\/inbox\/[0-9a-f-]{36}/.test(u.pathname), { timeout: 20000 }), outsider.click('a:has-text("A former member")')]);
+    const convText = ((await outsider.textContent('main')) ?? '').replace(/\s+/g, ' ');
+    const placeholder = convText.includes('This member has left Ceempod.') && !(await outsider.$('[data-composer]')) &&
+      convText.includes('Thanks, see you in the Pod') && !convText.includes('Hello from the departing Founder');
+    const convAxe = await axeSerious(outsider);
+    stage = 'halima accepts the proposal';
+    await joiner.goto(SITE + '/pods', { waitUntil: 'networkidle' });
+    const proposal = joiner.locator('[data-lead-proposal]', { hasText: LPOD });
+    const sawProposal = (await proposal.count()) === 1 && ((await proposal.textContent()) ?? '').includes('You do not become its Founder');
+    await proposal.getByRole('button', { name: 'Accept' }).click();
+    // The page refreshes after accepting, and the answered proposal leaves the list.
+    await joiner.waitForFunction((n) => ![...document.querySelectorAll('[data-lead-proposal]')].some((c) => c.textContent.includes(n)), LPOD, { timeout: 20000 });
+    await joiner.goto(SITE + lPath, { waitUntil: 'networkidle' });
+    const leadRows = await joiner.locator('[data-pod-members] li').allTextContents();
+    const isLead = leadRows.some((r) => r.includes('(you)') && r.includes('Interim lead')) && !leadRows.some((r) => r.includes('Founder'));
+    const canStepDown = (await joiner.locator('[data-step-down]').count()) === 1 && (await joiner.locator('[data-no-lead]').count()) === 0;
+    stage = 'outsider sees the interim lead and a Pod update';
+    await outsider.goto(SITE + lPath, { waitUntil: 'networkidle' });
+    const seen = (await outsider.locator('[data-no-lead]').count()) === 0 &&
+      (await outsider.locator('[data-pod-members] li').allTextContents()).some((r) => r.includes('Interim lead'));
+    await outsider.goto(SITE + '/pods', { waitUntil: 'networkidle' });
+    const update = ((await outsider.locator('[data-pod-updates]').textContent()) ?? '').includes(`${LPOD} has an interim lead.`);
+    stage = 'outsider deletes the conversation';
+    await outsider.goto(SITE + '/inbox', { waitUntil: 'networkidle' });
+    await outsider.click('a:has-text("A former member")');
+    await outsider.waitForSelector('[data-delete-departed]', { timeout: 20000 });
+    await outsider.locator('[data-delete-departed]').getByRole('button', { name: 'Delete conversation' }).click();
+    await outsider.waitForSelector('dialog[open]', { timeout: 5000 });
+    await Promise.all([outsider.waitForURL((u) => u.pathname === '/inbox', { timeout: 20000 }), outsider.click('dialog[open] button:has-text("Delete conversation")')]);
+    const gone = !((await outsider.textContent('main')) ?? '').includes('A former member');
+    await leaveLeadPod(lPath);
+    return [noLead && axe.length === 0 && placeholder && convAxe.length === 0 && sawProposal && isLead && canStepDown && seen && update && gone,
+      `no-lead panel: ${noLead}; axe: ${axe.length}; placeholder read-only, only own message: ${placeholder}; conversation axe: ${convAxe.length}; ` +
+      `proposal seen: ${sawProposal}; interim lead (never Founder): ${isLead}; step-down offered: ${canStepDown}; others see it: ${seen}; Pod update: ${update}; deleted: ${gone}`];
+  }, outsider);
+  } finally {
+    if (lPathForCleanup) await leaveLeadPod(lPathForCleanup);
+  }
 } finally {
   await browser?.close();
   app.kill();

@@ -1,5 +1,15 @@
 import 'server-only';
-import { parseCards, parseDetail, parseMyPods, type MyPod, type MyRequest, type PodCard, type PodDetail } from './pod';
+import {
+  parseCards,
+  parseCoverage,
+  parseDetail,
+  parseMyPods,
+  type MyPod,
+  type MyRequest,
+  type PodCard,
+  type PodDetail,
+  type SkillCoverage,
+} from './pod';
 import { createAuthClient } from './supabase/server';
 
 /**
@@ -31,6 +41,14 @@ export const loadOpenPods = (q: DiscoverQuery) =>
     parseCards,
   );
 export const loadMyPods = () => call<{ pods: MyPod[]; requests: MyRequest[] }>('get_my_pods', {}, parseMyPods);
+
+/** E3: a Pod's skill coverage, for its members only (the database answers "not found" to anyone else). */
+export async function loadPodCoverage(podId: string): Promise<PodResult<SkillCoverage>> {
+  if (!UUID.test(podId)) return { kind: 'not-found' };
+  const r = await call<SkillCoverage | null>('get_pod_skill_coverage', { p_pod: podId }, parseCoverage);
+  if (r.kind !== 'ready') return r;
+  return r.data ? { kind: 'ready', data: r.data } : { kind: 'unavailable' };
+}
 
 /** A malformed id is "not found" without asking the database. */
 export async function loadPod(podId: string): Promise<PodResult<PodDetail>> {

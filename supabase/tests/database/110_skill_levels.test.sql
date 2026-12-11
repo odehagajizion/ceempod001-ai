@@ -43,7 +43,7 @@ select set_config('request.jwt.claims', '{"sub":"b1000000-0000-4000-8000-0000000
 select public.create_goal('Research well', 'research', null);
 
 -- ---------------------------------------------------------------------------------------------- start
-select is((select jsonb_array_length(public.get_my_levels())), 8, 'S-1: all eight skills are listed');
+select is((select jsonb_array_length(public.get_my_levels())), 10, 'S-1: every catalogue skill is listed (C2.2: ten)');
 select is(pg_temp.level_of('research'), 'exploring', 'S-1: every skill starts at Exploring');
 
 -- --------------------------------------------------------------------------------------------- raising
@@ -112,7 +112,7 @@ select set_config('request.jwt.claims', '{"sub":"b1000000-0000-4000-8000-0000000
 select ok((select public.get_member_profile('b1000000-0000-4000-8000-000000000001')) ? 'levels'
           and not (select public.get_member_profile('b1000000-0000-4000-8000-000000000001')) ? 'reviewed_evidence',
   'S-7: B now sees levels, and still not reviewed evidence');
-select is((select jsonb_array_length(public.get_my_levels())), 8, 'B reads only their own levels (all Exploring)');
+select is((select jsonb_array_length(public.get_my_levels())), 10, 'B reads only their own levels (all Exploring; C2.2: ten skills)');
 select is((select count(*)::int from jsonb_array_elements(public.get_my_levels()) l where l ->> 'level' <> 'exploring'), 0,
   'B''s levels are untouched by A''s reviews');
 select set_config('request.jwt.claims', '{"sub":"b1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1"}', true);

@@ -96,6 +96,14 @@ jobs:
           retention-days: 7
       - run: npx playwright install --with-deps chromium
       - run: npm run build
+      # L2: sign-up is closed until the Terms, Privacy and Age policies are published. The browser checks below need an
+      # open sign-up, so this disposable stack "publishes" three TEST policy versions (never Ceempod policies) and the
+      # app shows them (CEEMPOD_TEST_POLICY_FIXTURE=on, honoured only with a loopback Supabase URL). After the database
+      # tests, which check the unpublished state themselves.
+      - name: TEST policy fixture for the browser checks (commits three test policy versions in this disposable stack)
+        run: npm run db:test:policy-fixture
+      - name: Switch the app's TEST policy fixture on for the browser checks
+        run: echo "CEEMPOD_TEST_POLICY_FIXTURE=on" >> "$GITHUB_ENV"
       # MFA browser checks run before the C1 checklist: both verify tokens from 127.0.0.1, and the local
       # Auth limit (token_verifications, 30 per 5 minutes per address) is shared between them.
       - name: MFA browser checks (real local Auth; commits a test Guild assignment in this disposable stack)
@@ -147,6 +155,12 @@ jobs:
           path: test-results/review-real-supabase.json
           if-no-files-found: warn
           retention-days: 30
+      # E3b: the Pod suggestion screens need the master switch on. This disposable stack only; it is not the E3c decision.
+      - name: TEST suggestion fixture for the Pods browser checks (commits the switch ON in this disposable stack)
+        run: npm run db:test:suggestion-fixture
+      # R-26b: a Pod whose throwaway Founder left, and a conversation with them, for the interim lead browser checks.
+      - name: TEST lead fixture for the Pods browser checks (commits a founderless Pod in this disposable stack)
+        run: npm run db:test:lead-fixture
       - name: E2a Pods browser checks (real local API and Auth; fixture accounts start, join, leave and close a Pod in this disposable stack)
         if: always()
         run: npm run test:pods-real
@@ -180,6 +194,10 @@ jobs:
           path: test-results/messaging-real-supabase.json
           if-no-files-found: warn
           retention-days: 30
+      # The local Auth service allows 30 sign-ins per 5 minutes from one address (supabase/config.toml); the suites
+      # before this one use most of them. Let the window reset so a fixture sign-in is not refused.
+      - name: Wait for the local Auth sign-in window to reset (5 minutes)
+        run: sleep 300
       - name: Fb report browser checks (real local API and Auth; a fixture account enrols an authenticator app and, by a CI-only fixture, reviews one report, in this disposable stack)
         if: always()
         run: npm run test:reports-real
@@ -221,6 +239,13 @@ jobs:
           path: test-results/mfa-real-supabase.json
           if-no-files-found: warn
           retention-days: 30
+      # The race needs a database with NO Guild lead. The Guild people and venture fixtures above each make a
+      # fixture account a Guild lead, so the stack is reset (and the fixture accounts recreated) first. Running the
+      # race earlier instead breaks the review and venture checks: it leaves a lead behind on purpose.
+      - name: Reset the local database for the bootstrap race
+        env:
+          CEEMPOD_CONFIRM_LOCAL_RESET: reset-local-database
+        run: npm run db:reset
       - name: B3 bootstrap race (two sessions; last database step, leaves a test Guild lead in this disposable stack)
         run: npm run db:test:concurrency
       - name: Keep the checklist results

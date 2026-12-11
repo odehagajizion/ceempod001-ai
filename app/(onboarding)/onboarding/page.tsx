@@ -8,6 +8,8 @@ import {
   resumeStep,
   timeZoneLabel,
 } from '@/lib/onboarding';
+import { openDeclarations } from '@/lib/legal/declarations';
+import { parseMemberSkills } from '@/lib/skills';
 import { ROUTES } from '@/lib/routes';
 import { createAuthClient } from '@/lib/supabase/server';
 import { requireViewer } from '@/lib/viewer';
@@ -23,7 +25,7 @@ export default async function Page() {
   const viewer = await requireViewer('/onboarding');
   if (viewer.onboardingComplete) redirect('/home');
   const supabase = await createAuthClient();
-  const [answers, profile] = supabase
+  const [answers, profile, skills] = supabase
     ? await Promise.all([
         supabase
           .from('onboarding_answers')
@@ -35,13 +37,17 @@ export default async function Page() {
           .select('display_name')
           .eq('member_id', viewer.userId ?? '')
           .maybeSingle(),
+        // C2.1: the member's own skills (RLS: own rows only).
+        supabase.from('member_skills').select('*').eq('member_id', viewer.userId ?? ''),
       ])
-    : [null, null];
+    : [null, null, null];
   if (
     !answers ||
     answers.error ||
     !profile ||
     profile.error ||
+    !skills ||
+    skills.error ||
     viewer.onboardingComplete === undefined
   ) {
     return <OnboardingUnavailable />;
@@ -50,8 +56,10 @@ export default async function Page() {
     <OnboardingFlow
       initialAnswers={answersFromRows(answers.data, profile.data?.display_name, viewer.timeZone)}
       initialStep={resumeStep(answers.data?.last_saved_step)}
+      initialSkills={parseMemberSkills(skills.data)}
       countries={countryOptions()}
       zones={knownTimeZones().map((z) => ({ value: z, label: timeZoneLabel(z) }))}
+      declarations={openDeclarations()}
     />
   );
 }

@@ -13,6 +13,8 @@ import {
   type StepErrors,
   type StepNumber,
 } from '@/lib/onboarding';
+import { openDeclarations, readDeclarations } from '@/lib/legal/declarations';
+import { skillsFromForm, skillsPayload, validateMemberSkills, type SkillErrors } from '@/lib/skills';
 import { createAuthClient } from '@/lib/supabase/server';
 import { requireViewer } from '@/lib/viewer';
 
@@ -25,7 +27,7 @@ import { requireViewer } from '@/lib/viewer';
 export type OnboardingState =
   | { status: 'idle' }
   | { status: 'saved'; next: StepNumber; at: number }
-  | { status: 'error'; message: string; errors?: StepErrors; at: number }
+  | { status: 'error'; message: string; errors?: StepErrors; skillErrors?: SkillErrors; at: number }
   | { status: 'done'; completedAt: string; timeZone: string; displayName: string };
 
 const MESSAGES = {
@@ -33,6 +35,9 @@ const MESSAGES = {
   limited: 'Too many changes in a short time. Wait a few minutes, then try again.',
   unavailable: 'Your answers could not be saved. Nothing was lost; try again shortly.',
   conduct: 'Please tick the box to continue.',
+  declarations: 'Please tick each declaration to continue.',
+  stale: 'A policy changed while this page was open. Reload the page and read the current version.',
+  unconfirmed: 'Confirm your email address first, using the link we sent you.',
 } as const;
 const fail = (message: string, errors?: StepErrors): OnboardingState => ({
   status: 'error',
@@ -58,12 +63,21 @@ export async function saveStepAction(_: OnboardingState, form: FormData): Promis
   if (step !== 1 && step !== 2 && step !== 3 && step !== 4) return fail(MESSAGES.invalid);
   const answers: Answers = answersFromForm(form);
   const errors = validateStep(step, answers);
+  // C2.1: step 3 also carries the per-skill list (self-assessed levels, optional links).
+  const skills = step === 3 ? skillsFromForm(form) : null;
+  const skillErrors = skills ? validateMemberSkills(skills) : {};
+  if (Object.keys(skillErrors).length)
+    return { ...fail(MESSAGES.invalid, errors), skillErrors } as OnboardingState;
   if (Object.keys(errors).length) return fail(MESSAGES.invalid, errors);
   if (authThrottle.blocked('onboardingPerAccount', key(viewer.userId)))
     return fail(MESSAGES.limited);
   authThrottle.record('onboardingPerAccount', key(viewer.userId));
   const supabase = await createAuthClient();
   if (!supabase) return fail(MESSAGES.unavailable);
+  if (skills) {
+    const { error: skillsError } = await supabase.rpc('save_my_skills', { p_skills: skillsPayload(skills) });
+    if (skillsError) return databaseFailure(skillsError);
+  }
   const { error } = await supabase.rpc('save_onboarding_step', {
     p_step: step,
     p_answers: stepPayload(step as SavedStep, answers),
@@ -81,6 +95,28 @@ export async function completeAction(_: OnboardingState, form: FormData): Promis
   authThrottle.record('onboardingPerAccount', key(viewer.userId));
   const supabase = await createAuthClient();
   if (!supabase) return fail(MESSAGES.unavailable);
+  // L2: once the policies are published, the three declarations are recorded first (the database refuses to finish
+  // onboarding without them). Versions are those shown; a policy that changed since must be read again.
+  const declarations = openDeclarations();
+  if (declarations) {
+    const declared = readDeclarations(form, declarations);
+    if (!declared.ok)
+      return fail(declared.errors.versions ? MESSAGES.stale : MESSAGES.declarations);
+    const { error: declError } = await supabase.rpc(
+      'record_policy_declarations' as never,
+      {
+        p_age_18_plus: true,
+        p_terms_agreed: true,
+        p_privacy_acknowledged: true,
+        p_terms_version: declared.versions.terms,
+        p_privacy_version: declared.versions.privacy,
+        p_age_version: declared.versions.age_eligibility,
+      } as never,
+    );
+    if (declError?.code === '22023') return fail(MESSAGES.stale);
+    if (declError?.code === '42501') return fail(MESSAGES.unconfirmed);
+    if (declError) return fail(MESSAGES.unavailable);
+  }
   // Used by the database only when the member has no time zone yet (step 4 skipped, C-3, C-5).
   const fallbackZone = form.get('timeZone');
   const { data, error } = await supabase.rpc('complete_onboarding', {

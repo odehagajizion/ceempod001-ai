@@ -171,6 +171,26 @@ export function describe(e: LogEntry): Described {
       return { ...base, what: 'Turned on Pod suggestions', detail: '' };
     case 'matching.consent_withdrawn':
       return { ...base, what: 'Turned off Pod suggestions', detail: '' };
+    // L3a: closing the account.
+    case 'account.closure_requested':
+      return { ...base, what: 'Asked to close your account', detail: '' };
+    case 'account.closure_cancelled':
+      return { ...base, what: 'Cancelled the closure of your account', detail: '' };
+    // R-26b: interim Pod leads, and conversations with a member who left.
+    case 'pod.lead_requested':
+      return { ...base, what: 'Asked the Guild for an interim lead for a Pod', detail: '' };
+    case 'pod.lead_proposed':
+      return { ...base, what: 'Asked you to lead a Pod for now', detail: '' };
+    case 'pod.lead_accepted':
+      return { ...base, what: 'Became the interim lead of a Pod', detail: '' };
+    case 'pod.lead_declined':
+      return { ...base, what: 'Declined to lead a Pod', detail: '' };
+    case 'pod.lead_stepped_down':
+      return { ...base, what: 'Stepped down as interim lead of a Pod', detail: '' };
+    case 'conversation.deleted':
+      return { ...base, what: 'Deleted a conversation with a member who left Ceempod', detail: '' };
+    case 'suggestion.accepted':
+      return { ...base, what: 'Asked to join a Pod from a suggestion', detail: '' };
     case 'pod.suggestions_changed':
       return {
         ...base,
@@ -181,6 +201,12 @@ export function describe(e: LogEntry): Described {
       const names = list(d.interests).map(interestName).filter(Boolean);
       return { ...base, what: `Changed a Pod's interests`, detail: names.length ? `Interests: ${names.join(', ')}` : 'Interests: none' };
     }
+    // L2: the member recorded their sign-up declarations (versions only).
+    case 'policy.declared':
+      return { ...base, what: 'Confirmed your declarations (age, Terms of Service, Privacy Policy)', detail: '' };
+    // C2.1: the member changed their own self-assessed skills (details are in their skill history).
+    case 'skills.updated':
+      return { ...base, what: 'Changed your skills', detail: '' };
     // R-26: the last member left a Pod whose Founder had left Ceempod, so the Pod was erased.
     case 'pod.erased':
       return { ...base, what: 'A Pod you were the last member of was erased', detail: '' };

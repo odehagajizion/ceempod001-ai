@@ -11,6 +11,7 @@ import {
   isTimeZone,
   type Option,
 } from './onboarding.ts';
+import { describeSkills, parseMemberSkills, type MemberSkill } from './skills.ts';
 
 /**
  * Profile and privacy (batch C3; C3 spec v1, approved 19 Nov 2026: P-1 to P-16; R-08 to R-11). Pure.
@@ -27,7 +28,7 @@ export const AUDIENCES = [
   {
     value: 'my_pods',
     label: 'My Pods',
-    hint: 'Members of Pods you belong to. Pods are not live yet, so for now this means only you.',
+    hint: 'Current members of Pods you belong to. When you leave a Pod, its members no longer can.',
   },
   { value: 'all_members', label: 'All members', hint: 'Anyone with a Ceempod account, and the Guild.' },
 ] as const;
@@ -74,7 +75,7 @@ export function widenQuestion(row: RowId, to: Audience): { title: string; body: 
       }
     : {
         title: `Share your ${what} with your Pods?`,
-        body: `Members of Pods you belong to will be able to see your ${what}. Pods are not live yet, so for now nobody else can. You can make it private again at any time.`,
+        body: `Current members of Pods you belong to will be able to see your ${what}. When you leave a Pod, its members no longer can. You can make it private again at any time.`,
         confirm: 'Share with my Pods',
       };
 }
@@ -222,6 +223,8 @@ export interface ProfileView {
   values: ProfileForm;
   /** D3: present only when the row is visible to this viewer. */
   levels: LevelRow[];
+  /** C2.1: the member's own SELF-ASSESSED skills, under the Skills row's visibility. Never a reviewed level. */
+  selfAssessed: MemberSkill[];
   reviewedEvidence: ReviewedItem[];
 }
 
@@ -263,6 +266,7 @@ export function parseProfileView(raw: unknown): ProfileView {
   );
   return {
     levels,
+    selfAssessed: parseMemberSkills(skills.self_assessed),
     reviewedEvidence,
     displayLabel: str(o.display_label, PROFILE_LIMITS.name) || 'A Ceempod member',
     visible,
@@ -309,7 +313,7 @@ export function parseOwnProfile(raw: unknown): OwnProfile {
 /** The plain-language value of one row, for the profile and the preview. Empty rows give ''. */
 export function rowValue(
   row: RowId,
-  view: Pick<ProfileView, 'values' | 'levels' | 'reviewedEvidence'>,
+  view: Pick<ProfileView, 'values' | 'levels' | 'reviewedEvidence'> & Partial<Pick<ProfileView, 'selfAssessed'>>,
   labels: (list: readonly Option[], value: string) => string,
 ): string {
   const v = view.values;
@@ -330,6 +334,11 @@ export function rowValue(
         .filter(Boolean)
         .join('; ');
     case 'skills':
+      // C2.1: the per-skill list (self-assessed levels say so). Without it, the earlier answers.
+      if (view.selfAssessed)
+        return [describeSkills(view.selfAssessed), v.interests.length ? `Interests: ${join(INTEREST_OPTIONS, v.interests)}` : '']
+          .filter(Boolean)
+          .join('. ');
       return [
         v.skills.length ? `Skills: ${join(SKILL_OPTIONS, v.skills)}` : '',
         v.learning.length ? `Learning: ${join(LEARNING_OPTIONS, v.learning)}` : '',

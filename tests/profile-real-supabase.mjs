@@ -236,6 +236,48 @@ try {
     return [one.length === 50 && two.length > 0 && overlap === 0 && back,
       `page 1: ${one.length}; page 2: ${two.length}; overlap: ${overlap}; back link: ${back}`];
   }, page);
+
+
+  // PR-9 (L3a): ask to close the account (wrong password refused; the right one accepted), see it closing everywhere,
+  // then cancel within the 14 days. Carrying it out needs a Guild lead with MFA after 14 days: covered by the database tests.
+  await check('PR-9', 'Close your account: password checked; closing banner; access log; cancel restores the account', async () => {
+    stage = 'close-account page';
+    await page.goto(SITE + '/settings/close-account', { waitUntil: 'networkidle' });
+    const summary = ((await page.textContent('[data-closure-summary]')) ?? '').replace(/\s+/g, ' ');
+    const explains = summary.includes('Kept for other members') && summary.includes('A former member') && summary.includes('14 days');
+    const axe = await axeSerious(page);
+    const form = page.locator('[data-close-account]');
+    stage = 'wrong password';
+    await form.getByLabel('Your password').fill('not-the-password-1');
+    await form.getByRole('checkbox', { name: /I understand what is erased/ }).check();
+    await form.getByRole('button', { name: 'Close my account' }).click();
+    await page.click('dialog[open] button:has-text("Close my account")');
+    await page.waitForFunction(() => document.querySelector('[data-closure-result]')?.textContent?.includes('That password is not right'), null, { timeout: 20000 });
+    stage = 'right password';
+    await form.getByLabel('Your password').fill(LOCAL_ONLY_FIXTURE_PASSWORD);
+    await form.getByLabel('Anything else you want removed? (optional)').fill('A check-in that mentions me by name.');
+    // React clears the form after each submission, so the confirmation is ticked again (as a member would).
+    await form.getByRole('checkbox', { name: /I understand what is erased/ }).check();
+    await form.getByRole('button', { name: 'Close my account' }).click();
+    await page.click('dialog[open] button:has-text("Close my account")');
+    // The page switches to its closing view (the date and "Cancel closure"), which is the member's confirmation.
+    await page.waitForFunction(() => document.querySelector('[data-closing]')?.textContent?.includes('Your account is closing'), null, { timeout: 20000 });
+    await page.goto(SITE + '/home', { waitUntil: 'networkidle' });
+    const banner = (await page.locator('[data-closing-banner]').count()) === 1;
+    await page.goto(SITE + '/settings/access-log', { waitUntil: 'networkidle' });
+    const logged = ((await page.textContent('main')) ?? '').includes('Asked to close your account');
+    stage = 'cancel';
+    await page.goto(SITE + '/settings/close-account', { waitUntil: 'networkidle' });
+    const closing = (await page.locator('[data-closing]').count()) === 1;
+    const closingAxe = await axeSerious(page);
+    await page.getByRole('button', { name: 'Cancel closure' }).click();
+    // Cancelling brings the close-account form back.
+    await page.waitForFunction(() => !document.querySelector('[data-closing]') && !!document.querySelector('[data-close-account]'), null, { timeout: 20000 });
+    await page.goto(SITE + '/home', { waitUntil: 'networkidle' });
+    const bannerGone = (await page.locator('[data-closing-banner]').count()) === 0;
+    return [explains && axe.length === 0 && banner && logged && closing && closingAxe.length === 0 && bannerGone,
+      `explains: ${explains}; axe: ${axe.length}; banner while closing: ${banner}; access log: ${logged}; closing page: ${closing}; axe (closing): ${closingAxe.length}; banner gone after cancel: ${bannerGone}`];
+  }, page);
 } finally {
   await browser?.close();
   app.kill();

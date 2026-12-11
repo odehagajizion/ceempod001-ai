@@ -98,6 +98,35 @@ insert into allow_list values
   ('public.submit_venture(p_proposal jsonb)', 'authenticated'),
   ('public.resubmit_venture(p_application uuid, p_proposal jsonb)', 'authenticated'),
   ('public.get_my_ventures()', 'authenticated'),
+  -- L2: the member's own sign-up declarations (checked by the database: confirmed email, published versions)
+  ('public.record_policy_declarations(p_age_18_plus boolean, p_terms_agreed boolean, p_privacy_acknowledged boolean, p_terms_version text, p_privacy_version text, p_age_version text)', 'authenticated'),
+  ('public.get_my_policy_status()', 'authenticated'),
+  -- C2.1: the member's own skills and their history (self-assessed; never a reviewed level)
+  ('public.save_my_skills(p_skills jsonb)', 'authenticated'),
+  ('public.get_my_skill_history()', 'authenticated'),
+  -- E3: a Pod's skill coverage, for its members only (counts of shared self-assessments; no names)
+  ('public.get_pod_skill_coverage(p_pod uuid)', 'authenticated'),
+  -- E3b: Pod suggestions, rules v1 (behind the master switch, off)
+  ('public.get_my_pod_suggestions()', 'authenticated'),
+  ('public.hide_pod_suggestion(p_pod uuid, p_reason text)', 'authenticated'),
+  ('public.request_to_join_from_suggestion(p_pod uuid, p_note text, p_label text)', 'authenticated'),
+  ('public.get_pod_suggested_requests(p_pod uuid)', 'authenticated'),
+  ('public.get_my_suggestion_snapshots()', 'authenticated'),
+  -- R-26b: interim Pod leads (A) and conversations after account deletion (B)
+  ('public.list_founderless_pods()', 'authenticated'),
+  ('public.request_interim_lead(p_pod uuid)', 'authenticated'),
+  ('public.propose_interim_lead(p_pod uuid, p_member uuid, p_note text)', 'authenticated'),
+  ('public.get_my_lead_proposals()', 'authenticated'),
+  ('public.respond_to_lead_proposal(p_proposal uuid, p_accept boolean)', 'authenticated'),
+  ('public.step_down_as_lead(p_pod uuid)', 'authenticated'),
+  ('public.get_my_pod_notices()', 'authenticated'),
+  ('public.delete_departed_conversation(p_conversation uuid)', 'authenticated'),
+  -- L3a: closing an account
+  ('public.get_my_closure()', 'authenticated'),
+  ('public.request_account_closure(p_removal_note text)', 'authenticated'),
+  ('public.cancel_account_closure()', 'authenticated'),
+  ('public.get_closure_queue()', 'authenticated'),
+  ('public.carry_out_closure(p_request uuid, p_note text)', 'authenticated'),
   ('public.get_venture_queue()', 'authenticated'),
   ('public.get_venture_application(p_application uuid)', 'authenticated'),
   ('public.start_venture_review(p_application uuid)', 'authenticated'),
