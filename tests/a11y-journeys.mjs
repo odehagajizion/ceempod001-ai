@@ -7,7 +7,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as playwright from 'playwright';
-import { VIEWPORTS, root, sessionCookie, signInAs, startServer, testPassword, tickDeclarations, useTestSession } from './lib.mjs';
+import { VIEWPORTS, root, signInAs, startServer, testPassword, tickDeclarations, useTestSession } from './lib.mjs';
 
 const ENGINE = process.env.BROWSER || 'chromium';
 const results = [];
