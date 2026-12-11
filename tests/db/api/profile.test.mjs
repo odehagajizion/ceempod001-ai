@@ -295,11 +295,13 @@ describe('E2a Pods through the real local API', () => {
     });
     expect(cards.error).toBeNull();
     const card = cards.data.find((c) => c.pod_id === pod.data);
-    expect(card).toMatchObject({ open_seats: 2, founder: 'A Ceempod member' });
+    expect(card).toMatchObject({ open_seats: 2, founder: 'A Ceempod member', lead: 'founder' });
     expect(Object.keys(card).sort()).toEqual([
       'focus_skills',
       'founder',
       'interests',
+      // R-26b: who leads the Pod ('founder', 'interim_lead' or 'none'); no member data.
+      'lead',
       'name',
       'open_seats',
       'pod_id',

@@ -47,6 +47,8 @@ export interface ConversationRow {
   lastMessageAt: string;
   unread: number;
   canSend: boolean;
+  /** R-26b DC-2: the other person left Ceempod ("A former member"). */
+  departed: boolean;
 }
 export function parseInbox(raw: unknown): ConversationRow[] {
   return (Array.isArray(raw) ? raw : []).map(obj).flatMap((c) =>
@@ -59,6 +61,7 @@ export function parseInbox(raw: unknown): ConversationRow[] {
             lastMessageAt: str(c.last_message_at, 64),
             unread: num(c.unread),
             canSend: c.can_send === true,
+            departed: c.departed === true,
           },
         ]
       : [],
@@ -83,6 +86,8 @@ export interface Conversation {
   otherMemberId: string;
   iBlocked: boolean;
   canSend: boolean;
+  /** R-26b DC-2, DC-3: the other person left Ceempod; read-only, and the remaining member may delete it. */
+  departed: boolean;
   messages: Message[];
   hasMore: boolean;
 }
@@ -97,6 +102,7 @@ export function parseConversation(raw: unknown): Conversation | null {
     otherMemberId: isUuid(o.other_member_id) ? o.other_member_id : '',
     iBlocked: o.i_blocked === true,
     canSend: o.can_send === true,
+    departed: o.departed === true,
     messages: (Array.isArray(o.messages) ? o.messages : [])
       .map(obj)
       .flatMap((m) =>

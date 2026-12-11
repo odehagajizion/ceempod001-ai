@@ -72,7 +72,7 @@ test('E-3, E-7: a card is read field by field; anything extra (such as fit label
   });
   assert.deepEqual(c, {
     podId: ID, name: 'Maps', purpose: 'Build maps.', focusSkills: ['design'], seats: 4, openSeats: 0,
-    weeklyTime: '3-6', rhythm: 'weekly', interests: [], founder: 'A Ceempod member',
+    weeklyTime: '3-6', rhythm: 'weekly', interests: [], founder: 'A Ceempod member', lead: 'founder',
   });
   assert.equal(parseCard({ pod_id: 'not-an-id' }), null);
   assert.deepEqual(parseCards([{ pod_id: ID }, null, 'x', { pod_id: 'bad' }]).map((p) => p.podId), [ID]);

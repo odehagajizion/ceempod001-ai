@@ -62,6 +62,7 @@ export const ROUTES = {
   reviewQueue: { href: '/review', title: 'Reviews', area: 'reviewer', status: 'live', purpose: 'Evidence assigned to you for review (D2). Reviewer role only.' },
   guildAssign: { href: '/guild/assign', title: 'Assign reviewers', area: 'guild', status: 'live', purpose: 'Assign completed evidence to a reviewer, with a conflict check (D2). Guild lead only.' },
   guildSafety: { href: '/guild/safety', title: 'Safety reports', area: 'guild', status: 'live', purpose: 'Reported messages: the Guild lead assigns an independent safety reviewer, who reads that one message and closes it with an outcome (Fb). Guild lead and safety reviewers only.' },
+  guildPods: { href: '/guild/pods', title: 'Pods without a Founder', area: 'guild', status: 'live', purpose: 'Pods whose Founder left Ceempod: propose a member as interim lead, who decides (R-26b). Guild lead only.' },
   guildPeople: { href: '/guild/people', title: 'Guild people', area: 'guild', status: 'live', purpose: 'Who holds a role; find a person by exact email and grant or revoke a role with a reason (R-22). Guild lead only.' },
   guild: { href: '/guild', title: 'Guild Command Centre', area: 'guild', status: 'live', purpose: 'Venture application review for Guild reviewers and leads (H3); measures stay undecided (GAP-07).' },
   ventureApply: { href: '/ventures/apply', title: 'Apply with a venture', area: 'member', status: 'live', purpose: 'Propose a venture for Guild review (E1).' },

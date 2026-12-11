@@ -9,6 +9,9 @@ import { labelName, skillName } from '@/lib/pod';
 import { loadMyPods } from '@/lib/pod-data';
 import { loadMySuggestions } from '@/lib/suggestion-data';
 import { BLOCKED_TEXT } from '@/lib/suggestions';
+import { loadMyLeadUpdates } from '@/lib/lead-data';
+import { noticeText, roleTitle } from '@/lib/leads';
+import { ProposalCard } from '@/features/pods/LeadParts';
 import { ROUTES } from '@/lib/routes';
 import { requireViewer } from '@/lib/viewer';
 import styles from '@/features/account/settings.module.css';
@@ -21,7 +24,7 @@ export const metadata: Metadata = { title: ROUTES.pods.title };
  */
 export default async function Page() {
   const viewer = await requireViewer('/pods');
-  const [result, suggested] = await Promise.all([loadMyPods(), loadMySuggestions()]);
+  const [result, suggested, leads] = await Promise.all([loadMyPods(), loadMySuggestions(), loadMyLeadUpdates()]);
   const live = suggested.kind === 'ready' && suggested.live;
   return (
     <div className={styles.page}>
@@ -48,6 +51,33 @@ export default async function Page() {
           </p>
         </EmptyState>
       )}
+      {leads.proposals.length > 0 && (
+        <section className={styles.panel} aria-labelledby="lead-proposals-title">
+          <h2 id="lead-proposals-title" className={styles.panelTitle}>
+            You have been asked to lead a Pod
+          </h2>
+          <ul className={styles.log}>
+            {leads.proposals.map((p) => (
+              <ProposalCard key={p.proposalId} p={p} timeZone={viewer.timeZone} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {leads.notices.length > 0 && (
+        <section className={styles.panel} aria-labelledby="pod-updates-title" data-pod-updates>
+          <h2 id="pod-updates-title" className={styles.panelTitle}>
+            Pod updates
+          </h2>
+          <ul className={styles.bullets}>
+            {leads.notices.map((n, i) => (
+              <li key={`${n.podId}-${n.at}-${i}`}>
+                {noticeText(n)}{' '}
+                {n.at && <span className={styles.muted}>({formatInZone(n.at, viewer.timeZone)})</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {live && suggested.kind === 'ready' && suggested.blocked === '' && (
         <SuggestedPods suggestions={suggested.suggestions} />
       )}
@@ -63,7 +93,7 @@ export default async function Page() {
             <li key={p.podId} className={styles.logRow}>
               <p className={styles.rowTitle}>
                 <Link href={`/pods/${p.podId}`}>{p.name}</Link>{' '}
-                <StatusChip tone="neutral">{p.role === 'founder' ? 'Founder' : labelName(p.label) || 'Member'}</StatusChip>
+                <StatusChip tone="neutral">{roleTitle(p.role, p.label, labelName)}</StatusChip>
                 {p.pendingRequests > 0 && (
                   <>
                     {' '}

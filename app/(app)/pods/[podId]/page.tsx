@@ -18,6 +18,8 @@ import {
   type SkillCoverage,
 } from '@/lib/pod';
 import { Reasons } from '@/features/pods/Suggestions';
+import { AskForLead, StepDown } from '@/features/pods/LeadParts';
+import { roleTitle } from '@/lib/leads';
 import { loadSuggestedRequests } from '@/lib/suggestion-data';
 import type { Factors } from '@/lib/suggestions';
 import { loadPod, loadPodCoverage, type PodResult } from '@/lib/pod-data';
@@ -133,6 +135,7 @@ function OverviewTab({
   suggestedRequests: Record<string, Factors>;
 }) {
   const alone = p.members.length <= 1;
+  const myRole = p.members.find((m) => m.isMe)?.role ?? 'member';
   return (
     <>
       <section className={styles.panel} aria-labelledby="overview-title">
@@ -160,7 +163,7 @@ function OverviewTab({
                 {m.name}
                 {m.isMe && ' (you)'}{' '}
                 <StatusChip tone="neutral">
-                  {m.role === 'founder' ? 'Founder' : labelName(m.label) || 'Member'}
+                  {roleTitle(m.role, m.label, labelName)}
                 </StatusChip>
               </p>
             </li>
@@ -171,6 +174,7 @@ function OverviewTab({
           visible to Pod members only.
         </p>
       </section>
+      {p.lead === 'none' && p.status === 'open' && <AskForLead podId={p.podId} asked={p.leadRequested} />}
       <CoveragePanel coverage={coverage} />
       {p.founderIsMe && (
         <section className={styles.panel} aria-labelledby="requests-title">
@@ -223,9 +227,14 @@ function OverviewTab({
       )}
       <section className={styles.panel} aria-labelledby="leave-title">
         <h2 id="leave-title" className={styles.panelTitle}>
-          {p.founderIsMe ? 'Close the Pod' : 'Leave the Pod'}
+          {myRole === 'founder' ? 'Close the Pod' : myRole === 'interim_lead' ? 'Interim lead' : 'Leave the Pod'}
         </h2>
-        {p.founderIsMe ? (
+        {myRole === 'interim_lead' ? (
+          <>
+            <StepDown podId={p.podId} />
+            {alone ? <LeaveOrClose podId={p.podId} kind="close" /> : <LeaveOrClose podId={p.podId} kind="leave" />}
+          </>
+        ) : p.founderIsMe ? (
           alone ? (
             <LeaveOrClose podId={p.podId} kind="close" />
           ) : (

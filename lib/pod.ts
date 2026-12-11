@@ -1,5 +1,6 @@
 // Explicit .ts extensions: the unit tests run this module directly with Node's type stripping.
 import { INTEREST_OPTIONS, SKILL_OPTIONS, type Option } from './onboarding.ts';
+import { leadKind, type LeadKind } from './leads.ts';
 
 /**
  * Pods and membership (batch E2a; E2a spec v1, approved 19 Nov 2026: E-1 to E-10; R-19, R-20, R-23). Pure.
@@ -95,6 +96,8 @@ export interface PodCard {
   /** E3a (PE-6): may be empty. */
   interests: string[];
   founder: string;
+  /** R-26b: who leads the Pod. `founder` names the Founder or, with no Founder, the interim lead. */
+  lead: LeadKind;
 }
 export function parseCard(raw: unknown): PodCard | null {
   const c = obj(raw);
@@ -112,12 +115,13 @@ export function parseCard(raw: unknown): PodCard | null {
       ? c.interests.filter((s): s is string => typeof s === 'string' && INTERESTS.has(s)).slice(0, LIMITS.interests)
       : [],
     founder: str(c.founder, 50) || 'A Ceempod member',
+    lead: leadKind(c.lead),
   };
 }
 export const parseCards = (raw: unknown) => (Array.isArray(raw) ? raw : []).map(parseCard).filter((c): c is PodCard => !!c);
 
 export interface MyPod extends PodCard {
-  role: 'founder' | 'member';
+  role: 'founder' | 'member' | 'interim_lead';
   label: string;
   pendingRequests: number;
 }
@@ -133,7 +137,7 @@ export function parseMyPods(raw: unknown): { pods: MyPod[]; requests: MyRequest[
   const pods = (Array.isArray(o.pods) ? o.pods : []).flatMap((p) => {
     const card = parseCard(p);
     const x = obj(p);
-    return card ? [{ ...card, role: x.role === 'founder' ? ('founder' as const) : ('member' as const), label: str(x.label, 10), pendingRequests: num(x.pending_requests) }] : [];
+    return card ? [{ ...card, role: x.role === 'founder' ? ('founder' as const) : x.role === 'interim_lead' ? ('interim_lead' as const) : ('member' as const), label: str(x.label, 10), pendingRequests: num(x.pending_requests) }] : [];
   });
   const requests = (Array.isArray(o.requests) ? o.requests : []).map(obj).flatMap((r) =>
     UUID.test(str(r.request_id, 64)) ? [{ requestId: str(r.request_id, 64), podId: str(r.pod_id, 64), podName: str(r.pod_name, LIMITS.name), label: str(r.label, 10), requestedAt: str(r.requested_at, 64) }] : [],
@@ -174,9 +178,12 @@ export function coverageLine(s: SkillCoverage['skills'][number]): string {
 
 export interface PodDetail extends PodCard {
   status: 'open' | 'closed';
+  /** The Founder, or the interim lead (R-26b): the lead's tools are theirs. */
   founderIsMe: boolean;
   /** E3a (PE-4): the Founder's own setting; null for everyone else. */
   openToSuggestions: boolean | null;
+  /** R-26b: whether this member asked the Guild for an interim lead. */
+  leadRequested: boolean;
   members: { name: string; role: string; label: string; isMe: boolean }[];
   requests: { requestId: string; name: string; note: string; label: string; requestedAt: string }[];
 }
@@ -189,9 +196,10 @@ export function parseDetail(raw: unknown): PodDetail | null {
     status: o.status === 'closed' ? 'closed' : 'open',
     founderIsMe: o.founder_is_me === true,
     openToSuggestions: o.founder_is_me === true && typeof o.open_to_suggestions === 'boolean' ? o.open_to_suggestions : null,
+    leadRequested: o.lead_requested === true,
     members: (Array.isArray(o.members) ? o.members : []).map(obj).map((m) => ({
       name: str(m.name, 50) || 'A Ceempod member',
-      role: m.role === 'founder' ? 'founder' : 'member',
+      role: m.role === 'founder' ? 'founder' : m.role === 'interim_lead' ? 'interim_lead' : 'member',
       label: str(m.label, 10),
       isMe: m.is_me === true,
     })),

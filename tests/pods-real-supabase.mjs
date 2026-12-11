@@ -329,6 +329,77 @@ try {
       `no suggestions before sharing: ${beforeSharing}; suggested with reason: ${shown}; no ranks or names: ${noRanks}; axe serious: ${axe.length}; ` +
       `asking did not make a member: ${notMember}; Founder sees tag and same reason: ${founderSees}; not suggested after decline: ${notAgain}`];
   }, outsider);
+
+  // PD-9 (R-26b): a Pod whose Founder left (local TEST lead fixture). A member asks the Guild for a lead; the proposed
+  // member accepts and becomes interim lead (never Founder); the other member sees it. The conversation with the departed
+  // Founder shows "A former member", is read-only, and can be deleted by the member who stayed.
+  // Clean-up for PD-9 (also after a failure): the fixture made halima and outsider Pod-mates, which later suites (Messaging)
+  // must not see. outsider leaves; halima, then alone, closes the Pod (as interim lead) or simply leaves.
+  async function leaveLeadPod(path) {
+    for (const [page, closeIfAlone] of [[outsider, false], [joiner, true]]) {
+      try {
+        await page.goto(SITE + path, { waitUntil: 'networkidle' });
+        const label = closeIfAlone && (await page.locator('button:has-text("Close this Pod")').count()) ? 'Close this Pod' : 'Leave this Pod';
+        if (!(await page.locator(`button:has-text("${label}")`).count())) continue;
+        await page.click(`button:has-text("${label}")`);
+        await page.waitForSelector('dialog[open]', { timeout: 5000 });
+        await Promise.all([page.waitForURL((u) => u.pathname === '/pods', { timeout: 20000 }), page.click(`dialog[open] button:has-text("${label}")`)]);
+      } catch { /* best effort */ }
+    }
+  }
+  let lPathForCleanup = '';
+  try {
+  await check('PD-9', 'No lead: ask the Guild; the proposed member accepts as interim lead; a conversation with a member who left', async () => {
+    const LPOD = 'Lead test Pod';
+    stage = 'outsider opens the Pod without a lead';
+    await outsider.goto(SITE + '/pods', { waitUntil: 'networkidle' });
+    await Promise.all([outsider.waitForURL((u) => /^\/pods\/[0-9a-f-]{36}$/.test(u.pathname), { timeout: 20000 }), outsider.click(`a:has-text("${LPOD}")`)]);
+    const lPath = new URL(outsider.url()).pathname;
+    lPathForCleanup = lPath;
+    const noLead = (await outsider.locator('[data-no-lead]').count()) === 1;
+    await outsider.getByRole('button', { name: 'Ask the Guild for an interim lead' }).click();
+    await outsider.waitForFunction(() => document.querySelector('[data-no-lead]')?.textContent?.includes('You asked the Guild for an interim lead'), null, { timeout: 20000 });
+    const axe = await axeSerious(outsider);
+    stage = 'outsider: the conversation with the departed Founder';
+    await outsider.goto(SITE + '/inbox', { waitUntil: 'networkidle' });
+    await Promise.all([outsider.waitForURL((u) => /^\/inbox\/[0-9a-f-]{36}/.test(u.pathname), { timeout: 20000 }), outsider.click('a:has-text("A former member")')]);
+    const convText = ((await outsider.textContent('main')) ?? '').replace(/\s+/g, ' ');
+    const placeholder = convText.includes('This member has left Ceempod.') && !(await outsider.$('[data-composer]')) &&
+      convText.includes('Thanks, see you in the Pod') && !convText.includes('Hello from the departing Founder');
+    const convAxe = await axeSerious(outsider);
+    stage = 'halima accepts the proposal';
+    await joiner.goto(SITE + '/pods', { waitUntil: 'networkidle' });
+    const proposal = joiner.locator('[data-lead-proposal]', { hasText: LPOD });
+    const sawProposal = (await proposal.count()) === 1 && ((await proposal.textContent()) ?? '').includes('You do not become its Founder');
+    await proposal.getByRole('button', { name: 'Accept' }).click();
+    // The page refreshes after accepting, and the answered proposal leaves the list.
+    await joiner.waitForFunction((n) => ![...document.querySelectorAll('[data-lead-proposal]')].some((c) => c.textContent.includes(n)), LPOD, { timeout: 20000 });
+    await joiner.goto(SITE + lPath, { waitUntil: 'networkidle' });
+    const leadRows = await joiner.locator('[data-pod-members] li').allTextContents();
+    const isLead = leadRows.some((r) => r.includes('(you)') && r.includes('Interim lead')) && !leadRows.some((r) => r.includes('Founder'));
+    const canStepDown = (await joiner.locator('[data-step-down]').count()) === 1 && (await joiner.locator('[data-no-lead]').count()) === 0;
+    stage = 'outsider sees the interim lead and a Pod update';
+    await outsider.goto(SITE + lPath, { waitUntil: 'networkidle' });
+    const seen = (await outsider.locator('[data-no-lead]').count()) === 0 &&
+      (await outsider.locator('[data-pod-members] li').allTextContents()).some((r) => r.includes('Interim lead'));
+    await outsider.goto(SITE + '/pods', { waitUntil: 'networkidle' });
+    const update = ((await outsider.locator('[data-pod-updates]').textContent()) ?? '').includes(`${LPOD} has an interim lead.`);
+    stage = 'outsider deletes the conversation';
+    await outsider.goto(SITE + '/inbox', { waitUntil: 'networkidle' });
+    await outsider.click('a:has-text("A former member")');
+    await outsider.waitForSelector('[data-delete-departed]', { timeout: 20000 });
+    await outsider.locator('[data-delete-departed]').getByRole('button', { name: 'Delete conversation' }).click();
+    await outsider.waitForSelector('dialog[open]', { timeout: 5000 });
+    await Promise.all([outsider.waitForURL((u) => u.pathname === '/inbox', { timeout: 20000 }), outsider.click('dialog[open] button:has-text("Delete conversation")')]);
+    const gone = !((await outsider.textContent('main')) ?? '').includes('A former member');
+    await leaveLeadPod(lPath);
+    return [noLead && axe.length === 0 && placeholder && convAxe.length === 0 && sawProposal && isLead && canStepDown && seen && update && gone,
+      `no-lead panel: ${noLead}; axe: ${axe.length}; placeholder read-only, only own message: ${placeholder}; conversation axe: ${convAxe.length}; ` +
+      `proposal seen: ${sawProposal}; interim lead (never Founder): ${isLead}; step-down offered: ${canStepDown}; others see it: ${seen}; Pod update: ${update}; deleted: ${gone}`];
+  }, outsider);
+  } finally {
+    if (lPathForCleanup) await leaveLeadPod(lPathForCleanup);
+  }
 } finally {
   await browser?.close();
   app.kill();

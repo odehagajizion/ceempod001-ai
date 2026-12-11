@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ButtonLink } from '@/components/ui/Button';
 import { ErrorState, StatusChip } from '@/components/ui/Display';
-import { BlockControl, Composer, MarkRead } from '@/features/inbox/InboxParts';
+import { BlockControl, Composer, DeleteDepartedConversation, MarkRead } from '@/features/inbox/InboxParts';
 import { ReportMessage } from '@/features/inbox/ReportParts';
 import { loadConversation } from '@/lib/messaging-data';
 import { loadMyReports } from '@/lib/reports-data';
@@ -121,7 +121,12 @@ export default async function Page({
         <h2 id="reply-title" className={styles.panelTitle}>
           Reply
         </h2>
-        {c.canSend ? (
+        {c.departed ? (
+          <div data-departed>
+            <p className={styles.muted}>This member has left Ceempod. You can keep or delete this conversation.</p>
+            <DeleteDepartedConversation conversationId={c.conversationId} />
+          </div>
+        ) : c.canSend ? (
           <Composer conversationId={c.conversationId} title={c.title} />
         ) : (
           <p className={styles.muted} data-cannot-send>

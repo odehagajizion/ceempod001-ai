@@ -509,6 +509,8 @@ describe('the npm scripts use permitted arguments', () => {
         'db:test:policy-fixture',
         // E3b: the Pod suggestion master switch ON for the browser checks (disposable local stack only).
         'db:test:suggestion-fixture',
+        // R-26b: a Pod whose (throwaway) Founder left, for the interim lead browser checks (disposable local stack only).
+        'db:test:lead-fixture',
       ].sort(),
     );
     for (const [name, cmd] of calls) {

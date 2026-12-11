@@ -176,7 +176,15 @@ select is(
                    'public.hide_pod_suggestion(p_pod uuid, p_reason text)',
                    'public.request_to_join_from_suggestion(p_pod uuid, p_note text, p_label text)',
                    'public.get_pod_suggested_requests(p_pod uuid)',
-                   'public.get_my_suggestion_snapshots()'))),
+                   'public.get_my_suggestion_snapshots()',
+                   'public.list_founderless_pods()',
+                   'public.request_interim_lead(p_pod uuid)',
+                   'public.propose_interim_lead(p_pod uuid, p_member uuid, p_note text)',
+                   'public.get_my_lead_proposals()',
+                   'public.respond_to_lead_proposal(p_proposal uuid, p_accept boolean)',
+                   'public.step_down_as_lead(p_pod uuid)',
+                   'public.get_my_pod_notices()',
+                   'public.delete_departed_conversation(p_conversation uuid)'))),
   '', 'T9 1(d) 3a: no existing product function in public, private or audit is executable by PUBLIC, anon or authenticated');
 
 -- 1(e) unchangeable entries and remaining privileges: other owners' defaults in the managed schemas.

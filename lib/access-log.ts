@@ -171,6 +171,19 @@ export function describe(e: LogEntry): Described {
       return { ...base, what: 'Turned on Pod suggestions', detail: '' };
     case 'matching.consent_withdrawn':
       return { ...base, what: 'Turned off Pod suggestions', detail: '' };
+    // R-26b: interim Pod leads, and conversations with a member who left.
+    case 'pod.lead_requested':
+      return { ...base, what: 'Asked the Guild for an interim lead for a Pod', detail: '' };
+    case 'pod.lead_proposed':
+      return { ...base, what: 'Asked you to lead a Pod for now', detail: '' };
+    case 'pod.lead_accepted':
+      return { ...base, what: 'Became the interim lead of a Pod', detail: '' };
+    case 'pod.lead_declined':
+      return { ...base, what: 'Declined to lead a Pod', detail: '' };
+    case 'pod.lead_stepped_down':
+      return { ...base, what: 'Stepped down as interim lead of a Pod', detail: '' };
+    case 'conversation.deleted':
+      return { ...base, what: 'Deleted a conversation with a member who left Ceempod', detail: '' };
     case 'suggestion.accepted':
       return { ...base, what: 'Asked to join a Pod from a suggestion', detail: '' };
     case 'pod.suggestions_changed':

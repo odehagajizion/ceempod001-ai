@@ -158,6 +158,9 @@ jobs:
       # E3b: the Pod suggestion screens need the master switch on. This disposable stack only; it is not the E3c decision.
       - name: TEST suggestion fixture for the Pods browser checks (commits the switch ON in this disposable stack)
         run: npm run db:test:suggestion-fixture
+      # R-26b: a Pod whose throwaway Founder left, and a conversation with them, for the interim lead browser checks.
+      - name: TEST lead fixture for the Pods browser checks (commits a founderless Pod in this disposable stack)
+        run: npm run db:test:lead-fixture
       - name: E2a Pods browser checks (real local API and Auth; fixture accounts start, join, leave and close a Pod in this disposable stack)
         if: always()
         run: npm run test:pods-real

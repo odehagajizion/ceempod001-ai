@@ -5,6 +5,7 @@ const TOOLS = [
   { href: '/guild/assign', label: 'Assign reviewers' },
   { href: '/guild/safety', label: 'Safety reports' },
   { href: '/guild/people', label: 'Guild people' },
+  { href: '/guild/pods', label: 'Pods without a Founder' },
 ] as const;
 
 /** P-5: the Guild lead's tools, side by side. Shown only to a Guild lead (the pages check again). */

@@ -5,6 +5,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
 import { StatusChip } from '@/components/ui/Display';
 import { RadioGroup, SelectField, TextareaField } from '@/components/ui/Field';
+import { leadTitle } from '@/lib/leads';
 import { rhythmName, skillName, weeklyTimeName } from '@/lib/pod';
 import { HIDE_REASONS, development, reasons, type Factors, type Suggestion } from '@/lib/suggestions';
 import { askFromSuggestionAction, hideSuggestionAction, type SuggestionState } from './suggestion-actions';
@@ -55,7 +56,7 @@ function SuggestionCard({ s }: { s: Suggestion }) {
       <p>{p.purpose}</p>
       <p className={styles.muted}>
         {p.focusSkills.map(skillName).join(', ')} · {weeklyTimeName(p.weeklyTime)} · {rhythmName(p.rhythm)} ·{' '}
-        {p.openSeats} of {p.seats} seats open · Founder: {p.founder}
+        {p.openSeats} of {p.seats} seats open · {leadTitle(p.lead)}: {p.founder}
       </p>
       <p className={styles.legend}>Why we suggest it</p>
       <Reasons factors={s.factors} />

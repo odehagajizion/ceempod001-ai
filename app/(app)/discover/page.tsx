@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { ButtonLink } from '@/components/ui/Button';
 import { EmptyState, ErrorState, StatusChip } from '@/components/ui/Display';
 import { AskToJoin, PodFilters } from '@/features/pods/PodLive';
+import { leadTitle } from '@/lib/leads';
 import { FOCUS_SKILLS, WEEKLY_TIME, interestName, rhythmName, skillName, weeklyTimeName } from '@/lib/pod';
 import { loadMyPods, loadOpenPods } from '@/lib/pod-data';
 import { ROUTES } from '@/lib/routes';
@@ -60,7 +61,7 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
                   {p.interests.length > 0 && ` · Interests: ${p.interests.map(interestName).join(', ')}`}
                 </p>
                 <p className={styles.muted}>
-                  Founder: {p.founder} ·{' '}
+                  {leadTitle(p.lead)}: {p.founder} ·{' '}
                   <StatusChip tone={p.openSeats > 0 ? 'info' : 'neutral'}>
                     {p.openSeats > 0 ? `${p.openSeats} of ${p.seats} seats open` : 'No open seats'}
                   </StatusChip>

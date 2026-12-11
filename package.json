@@ -44,6 +44,7 @@
     "db:test:report-fixture": "node scripts/db/run-supabase.mjs test db supabase/tests/report-fixture",
     "db:test:policy-fixture": "node scripts/db/run-supabase.mjs test db supabase/tests/policy-fixture",
     "db:test:suggestion-fixture": "node scripts/db/run-supabase.mjs test db supabase/tests/suggestion-fixture",
+    "db:test:lead-fixture": "node scripts/db/run-supabase.mjs test db supabase/tests/lead-fixture",
     "db:test:people-fixture": "node scripts/db/run-supabase.mjs test db supabase/tests/people-fixture",
     "db:test:venture-fixture": "node scripts/db/run-supabase.mjs test db supabase/tests/venture-fixture",
     "db:export-env": "node scripts/db/export-local-env.mjs",

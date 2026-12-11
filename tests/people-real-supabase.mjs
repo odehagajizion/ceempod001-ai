@@ -133,7 +133,7 @@ try {
     const tools = await lead.locator('[data-guild-tools] a').allTextContents();
     const self = ((await lead.locator('[data-role-holders]').textContent()) ?? '').includes('(you)');
     const axe = await axeSerious(lead);
-    return [stepUp && tools.length === 3 && self && axe.length === 0, `step-up asked: ${stepUp}; tools: ${JSON.stringify(tools)}; lead listed: ${self}; axe serious: ${axe.length}`];
+    return [stepUp && tools.length === 4 && tools.includes('Pods without a Founder') && self && axe.length === 0, `step-up asked: ${stepUp}; tools: ${JSON.stringify(tools)}; lead listed: ${self}; axe serious: ${axe.length}`];
   }, lead);
 
   // GP-3: exact lookup only; a Guild role is blocked without an authenticator; grant reviewer with a reason.
