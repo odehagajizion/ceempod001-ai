@@ -20,6 +20,7 @@ import {
   validatePod,
   type PodForm,
 } from '../../lib/pod.ts';
+import { SKILL_OPTIONS } from '../../lib/onboarding.ts';
 
 const MIGRATION = readFileSync(
   join(import.meta.dirname, '..', '..', 'supabase', 'migrations', '20261129120000_e2a_pods.sql'),
@@ -37,12 +38,13 @@ const good: PodForm = {
   label: 'builder',
 };
 
-test('E-2: weekly time, rhythm and labels match the database lists; eight focus skills', () => {
+test('E-2: weekly time, rhythm and labels match the database lists; focus skills are the one catalogue (C2.2: 10)', () => {
   const list = (o: readonly { value: string }[]) => o.map((x) => `'${x.value}'`).join(', ');
   assert.ok(MIGRATION.includes(`when 'weekly_time' then array[${list(WEEKLY_TIME)}]`));
   assert.ok(MIGRATION.includes(`when 'rhythm' then array[${list(RHYTHM)}]`));
   assert.ok(MIGRATION.includes(`label text not null check (label in (${list(LABELS)}))`));
-  assert.equal(FOCUS_SKILLS.length, 8);
+  assert.equal(FOCUS_SKILLS, SKILL_OPTIONS, 'Pods use the one skill catalogue');
+  assert.deepEqual(FOCUS_SKILLS.slice(-2).map((s) => s.value), ['product', 'business']);
   assert.ok(MIGRATION.includes('seats smallint not null check (seats between 3 and 6)'));
   assert.ok(MIGRATION.includes('char_length(purpose) >= 20'));
 });

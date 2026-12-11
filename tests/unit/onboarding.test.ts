@@ -2,7 +2,7 @@
 // untrusted input, resume and times in the member's zone. Pure: no network, no database.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   COUNTRY_CODES,
@@ -39,10 +39,18 @@ const MIGRATION = readFileSync(
   'utf8',
 );
 
-/** The values of one list in private.onboarding_list(), read from the migration file. */
+/** Every migration in the order they run: later ones may redefine onboarding_list (C2.2 adds two skills). */
+const MIGRATIONS_DIR = join(import.meta.dirname, '..', '..', 'supabase', 'migrations');
+const ALL_MIGRATIONS = readdirSync(MIGRATIONS_DIR)
+  .filter((f) => f.endsWith('.sql'))
+  .sort()
+  .map((f) => readFileSync(join(MIGRATIONS_DIR, f), 'utf8'))
+  .join('\n');
+
+/** The values of one list in private.onboarding_list(), from its LATEST definition across the migrations. */
 function sqlList(name: string): string[] {
-  const m = new RegExp(`when '${name}' then array\\[([^\\]]*)\\]`).exec(MIGRATION);
-  assert.ok(m, `list ${name} not found in the migration`);
+  const m = [...ALL_MIGRATIONS.matchAll(new RegExp(`when '${name}' then array\\[([^\\]]*)\\]`, 'g'))].at(-1);
+  assert.ok(m, `list ${name} not found in the migrations`);
   return [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
 }
 const values = (o: readonly { value: string }[]) => o.map((x) => x.value);

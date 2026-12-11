@@ -25,6 +25,10 @@ const MIGRATION = readFileSync(
   join(import.meta.dirname, '..', '..', 'supabase', 'migrations', '20261207120000_c2_1_member_skills.sql'),
   'utf8',
 );
+const C22 = readFileSync(
+  join(import.meta.dirname, '..', '..', 'supabase', 'migrations', '20261208120000_c2_2_unified_skills.sql'),
+  'utf8',
+);
 const skill = (patch: Partial<MemberSkill> & { skill: string }): MemberSkill => ({
   learn: false,
   contribute: true,
@@ -33,12 +37,12 @@ const skill = (patch: Partial<MemberSkill> & { skill: string }): MemberSkill => 
   ...patch,
 });
 
-test('catalogue: the 8 earlier keys unchanged and in order, plus product and business', () => {
+test('catalogue (C2.2): one list of 10 for self-assessment and everything else; the 8 earlier keys unchanged', () => {
   const eight = ['writing', 'design', 'front_end', 'back_end', 'data', 'research', 'marketing', 'project_help'];
   assert.deepEqual(SKILL_CATALOGUE.map((o) => o.value), [...eight, 'product', 'business']);
-  assert.deepEqual(SKILL_OPTIONS.map((o) => o.value), eight, 'the shared list (goals, evidence, D3, Pods) stays at 8');
-  assert.match(MIGRATION, /private\.onboarding_list\('skills'\) \|\| array\['product', 'business'\]/);
-  assert.doesNotMatch(MIGRATION, /create or replace function private\.onboarding_list/, 'the shared list is not redefined');
+  assert.equal(SKILL_CATALOGUE, SKILL_OPTIONS, 'the same list, not a copy that could drift');
+  assert.match(C22, /create or replace function private\.skill_catalogue\(\)[\s\S]*?select private\.onboarding_list\('skills'\)\s*\$\$/,
+    'the database catalogue is an alias of the shared list');
 });
 
 test('levels: Exploring, Practising (British spelling), Demonstrated, matching the database', () => {
@@ -181,4 +185,16 @@ test('history: readable changes, unreadable ones dropped', () => {
     'Data removed',
     'Design changed: can contribute, self-assessed Practising → can contribute and wants to learn, self-assessed Demonstrated, 1 link',
   ]);
+});
+
+test('C2.2 reviewer guidance: only for catalogue skills, no scoring, and the four criteria are unchanged', async () => {
+  const { CRITERIA, SKILL_GUIDANCE, DECISIONS } = await import('../../lib/review.ts');
+  const keys = Object.keys(SKILL_GUIDANCE);
+  assert.deepEqual(keys, ['product', 'business']);
+  for (const k of keys) {
+    assert.ok(SKILL_CATALOGUE.some((s) => s.value === k), `${k} is a catalogue skill`);
+    assert.doesNotMatch(SKILL_GUIDANCE[k]!, /score|points|grade|automatic/i);
+  }
+  assert.equal(CRITERIA.length, 4);
+  assert.deepEqual(DECISIONS.map((d) => d.value), ['meets', 'not_yet']);
 });
