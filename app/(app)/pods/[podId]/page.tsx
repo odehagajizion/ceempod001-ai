@@ -17,6 +17,9 @@ import {
   type PodDetail,
   type SkillCoverage,
 } from '@/lib/pod';
+import { Reasons } from '@/features/pods/Suggestions';
+import { loadSuggestedRequests } from '@/lib/suggestion-data';
+import type { Factors } from '@/lib/suggestions';
 import { loadPod, loadPodCoverage, type PodResult } from '@/lib/pod-data';
 import { requireViewer } from '@/lib/viewer';
 import {
@@ -51,11 +54,12 @@ export default async function Page({
   const sp = await searchParams;
   const viewer = await requireViewer(`/pods/${podId}`);
   const tab = tabOf(one(sp.tab));
-  const [pod, ws, consent, coverage] = await Promise.all([
+  const [pod, ws, consent, coverage, suggestedRequests] = await Promise.all([
     loadPod(podId),
     loadWorkspace(podId, one(sp.archived) === '1'),
     loadMatchingConsent(),
     tab === 'overview' ? loadPodCoverage(podId) : Promise.resolve(null),
+    tab === 'overview' ? loadSuggestedRequests(podId) : Promise.resolve({}),
   ]);
   if (pod.kind === 'not-found' || ws.kind === 'not-found') notFound();
   if (pod.kind === 'unavailable' || ws.kind === 'unavailable')
@@ -95,6 +99,7 @@ export default async function Page({
           timeZone={viewer.timeZone}
           live={consent.kind === 'ready' && consent.data.live}
           coverage={coverage}
+          suggestedRequests={suggestedRequests}
         />
       )}
       {tab === 'tasks' && (
@@ -117,12 +122,15 @@ function OverviewTab({
   timeZone,
   live,
   coverage,
+  suggestedRequests,
 }: {
   p: PodDetail;
   ws: Workspace;
   timeZone?: string;
   live: boolean;
   coverage: PodResult<SkillCoverage> | null;
+  /** E3b: for the Founder, the reasons on requests that came from a suggestion (by request id). */
+  suggestedRequests: Record<string, Factors>;
 }) {
   const alone = p.members.length <= 1;
   return (
@@ -180,6 +188,17 @@ function OverviewTab({
                   <p className={styles.rowTitle}>
                     {r.name} <StatusChip tone="info">{labelName(r.label)}</StatusChip>
                   </p>
+                  {suggestedRequests[r.requestId] && (
+                    <div data-suggested-request>
+                      <p className={styles.muted}>
+                        <StatusChip tone="info" icon={null}>
+                          Suggested by Ceempod
+                        </StatusChip>{' '}
+                        These reasons come from what this member shares with all members.
+                      </p>
+                      <Reasons factors={suggestedRequests[r.requestId]!} />
+                    </div>
+                  )}
                   {r.note && <p>{r.note}</p>}
                   <p className={styles.muted}>Sent {formatInZone(r.requestedAt, timeZone)}</p>
                   <DecideRequest podId={p.podId} requestId={r.requestId} name={r.name} />

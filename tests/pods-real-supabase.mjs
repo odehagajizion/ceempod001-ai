@@ -252,6 +252,83 @@ try {
     return [named && filterValue === 'business' && found && cardNames && notUnderDesign && axe.length === 0,
       `Pod page names both skills: ${named}; filter kept: ${filterValue}; found under Business: ${found} (card names it: ${cardNames}); not under Design: ${notUnderDesign}; axe serious: ${axe.length}`];
   }, outsider);
+
+  // PD-8 (E3b): the whole suggestion flow, with the master switch ON (local TEST fixture only; it is OFF everywhere else).
+  // The member shares Skills with all members and turns suggestions on; the Founder opens the Pod; the member sees it
+  // suggested with reasons and asks to join; the Founder sees the same reasons, tagged, and declines; it is not suggested
+  // again. Then everything is put back (suggestions off, Skills private, the Pod closed).
+  await check('PD-8', 'Suggestions: shared skills, consent and an open Pod give a reasoned suggestion; asking is a request the Founder decides', async () => {
+    const SPOD = 'Design study circle';
+    const reason = 'You can contribute Design, a focus skill of this Pod.';
+    stage = 'Founder starts a Pod open to suggestions';
+    await founder.goto(SITE + '/pods/new', { waitUntil: 'networkidle' });
+    await founder.getByLabel('Pod name').fill(SPOD);
+    await founder.getByLabel('What will the Pod work on?').fill('Practise interface design together on small real briefs.');
+    await founder.getByRole('checkbox', { name: 'Design', exact: true }).check();
+    await founder.getByRole('radio', { name: '3 to 6 hours a week' }).check();
+    await founder.getByRole('radio', { name: 'A weekly check-in' }).check();
+    await Promise.all([
+      founder.waitForURL((u) => /^\/pods\/[0-9a-f-]{36}$/.test(u.pathname), { timeout: 20000 }),
+      founder.click('form[aria-label="Start a Pod"] button[type="submit"]'),
+    ]);
+    const sPath = new URL(founder.url()).pathname;
+    const settings = founder.locator('[data-pod-suggestions]');
+    await settings.getByRole('checkbox', { name: /^Open to suggested members/ }).check();
+    await settings.getByRole('button', { name: 'Save' }).click();
+    await founder.waitForFunction(() => document.querySelector('[data-pod-result]')?.textContent?.includes('Saved.'), null, { timeout: 20000 });
+    stage = 'member: skills, sharing, consent';
+    await outsider.goto(SITE + '/profile', { waitUntil: 'networkidle' });
+    const skillsPanel = outsider.locator('[data-skills-panel]');
+    await skillsPanel.getByRole('button', { name: 'Edit skills' }).click();
+    await skillsPanel.locator('li[data-skill="design"]').getByRole('checkbox', { name: 'I can contribute this' }).check();
+    await skillsPanel.getByRole('button', { name: 'Save skills' }).click();
+    await outsider.waitForSelector('[data-skills-saved]', { timeout: 20000 });
+    await outsider.goto(SITE + '/pods', { waitUntil: 'networkidle' });
+    const beforeSharing = !(await outsider.$('[data-suggested-pods]'));
+    await outsider.goto(SITE + '/settings/privacy', { waitUntil: 'networkidle' });
+    await outsider.getByLabel('Who can see your skills, learning and interests?').selectOption('all_members');
+    await outsider.waitForSelector('dialog[open]', { timeout: 5000 });
+    await outsider.click('dialog[open] button:has-text("Share with all members")');
+    await outsider.waitForFunction(() => document.body.textContent?.includes('is now visible to: All members'), null, { timeout: 20000 });
+    await outsider.locator('[data-matching-consent]').getByRole('button', { name: 'Turn on Pod suggestions' }).click();
+    await outsider.click('dialog[open] button:has-text("Turn on")');  // E3a (main) confirms turning on first
+    await outsider.waitForFunction(() => document.querySelector('[data-matching-consent]')?.textContent?.includes('Saved. Pod suggestions are on.'), null, { timeout: 20000 });
+    stage = 'member sees the suggestion';
+    await outsider.goto(SITE + '/pods', { waitUntil: 'networkidle' });
+    const card = outsider.locator('[data-suggestion]', { hasText: SPOD });
+    const cardText = ((await card.textContent()) ?? '').replace(/\s+/g, ' ');
+    const shown = (await card.count()) === 1 && cardText.includes(reason) && cardText.includes('Fits');
+    const noRanks = !/score|rank|strong match|good match|possible match|mismatch|Kojo/i.test(await mainText(outsider));
+    const axe = await axeSerious(outsider);
+    stage = 'member asks to join from the suggestion';
+    await card.getByRole('button', { name: `Ask to join ${SPOD}` }).click();
+    await card.getByLabel('A short note to the Founder (optional)').fill('I would like to practise with you.');
+    await card.getByRole('button', { name: 'Send request' }).click();
+    await outsider.waitForFunction(() => document.body.textContent?.includes('Your requests to join'), null, { timeout: 20000 });
+    const notMember = !(await mainText(outsider)).includes(`${SPOD} Learner`) && (await outsider.goto(SITE + sPath))?.status() === 404;
+    stage = 'Founder sees the tag and reasons, and declines';
+    await founder.goto(SITE + sPath, { waitUntil: 'networkidle' });
+    const tagged = founder.locator('[data-pod-requests] li', { has: founder.locator('[data-suggested-request]') });
+    const tagText = ((await tagged.textContent()) ?? '').replace(/\s+/g, ' ');
+    const founderSees = (await tagged.count()) === 1 && tagText.includes('Suggested by Ceempod') && tagText.includes(reason);
+    await tagged.getByRole('button', { name: 'Decline' }).click();
+    await founder.waitForFunction(() => document.body.textContent?.includes('No requests waiting'), null, { timeout: 20000 });
+    await outsider.goto(SITE + '/pods', { waitUntil: 'networkidle' });
+    const notAgain = (await outsider.locator('[data-suggestion]', { hasText: SPOD }).count()) === 0;
+    stage = 'put everything back';
+    await outsider.goto(SITE + '/settings/privacy', { waitUntil: 'networkidle' });
+    await outsider.locator('[data-matching-consent]').getByRole('button', { name: 'Turn off Pod suggestions' }).click();
+    await outsider.waitForFunction(() => document.querySelector('[data-matching-consent]')?.textContent?.includes('Saved. Pod suggestions are off.'), null, { timeout: 20000 });
+    await outsider.getByLabel('Who can see your skills, learning and interests?').selectOption('only_me');
+    await outsider.waitForFunction(() => document.body.textContent?.includes('is now visible to: Only me'), null, { timeout: 20000 });
+    await founder.goto(SITE + sPath, { waitUntil: 'networkidle' });
+    await founder.click('button:has-text("Close this Pod")');
+    await founder.waitForSelector('dialog[open]', { timeout: 5000 });
+    await Promise.all([founder.waitForURL((u) => u.pathname === '/pods', { timeout: 20000 }), founder.click('dialog[open] button:has-text("Close this Pod")')]);
+    return [beforeSharing && shown && noRanks && axe.length === 0 && notMember && founderSees && notAgain,
+      `no suggestions before sharing: ${beforeSharing}; suggested with reason: ${shown}; no ranks or names: ${noRanks}; axe serious: ${axe.length}; ` +
+      `asking did not make a member: ${notMember}; Founder sees tag and same reason: ${founderSees}; not suggested after decline: ${notAgain}`];
+  }, outsider);
 } finally {
   await browser?.close();
   app.kill();

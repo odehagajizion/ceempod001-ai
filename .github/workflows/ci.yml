@@ -155,6 +155,9 @@ jobs:
           path: test-results/review-real-supabase.json
           if-no-files-found: warn
           retention-days: 30
+      # E3b: the Pod suggestion screens need the master switch on. This disposable stack only; it is not the E3c decision.
+      - name: TEST suggestion fixture for the Pods browser checks (commits the switch ON in this disposable stack)
+        run: npm run db:test:suggestion-fixture
       - name: E2a Pods browser checks (real local API and Auth; fixture accounts start, join, leave and close a Pod in this disposable stack)
         if: always()
         run: npm run test:pods-real

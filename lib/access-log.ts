@@ -171,6 +171,8 @@ export function describe(e: LogEntry): Described {
       return { ...base, what: 'Turned on Pod suggestions', detail: '' };
     case 'matching.consent_withdrawn':
       return { ...base, what: 'Turned off Pod suggestions', detail: '' };
+    case 'suggestion.accepted':
+      return { ...base, what: 'Asked to join a Pod from a suggestion', detail: '' };
     case 'pod.suggestions_changed':
       return {
         ...base,

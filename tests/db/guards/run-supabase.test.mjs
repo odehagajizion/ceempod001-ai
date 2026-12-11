@@ -507,6 +507,8 @@ describe('the npm scripts use permitted arguments', () => {
         'db:test:venture-fixture',
         // L2: the TEST policy publication for the browser checks (disposable local stack only).
         'db:test:policy-fixture',
+        // E3b: the Pod suggestion master switch ON for the browser checks (disposable local stack only).
+        'db:test:suggestion-fixture',
       ].sort(),
     );
     for (const [name, cmd] of calls) {

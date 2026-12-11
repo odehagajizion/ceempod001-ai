@@ -3,19 +3,26 @@ import Link from 'next/link';
 import { ButtonLink } from '@/components/ui/Button';
 import { EmptyState, ErrorState, StatusChip } from '@/components/ui/Display';
 import { WithdrawRequest } from '@/features/pods/PodLive';
+import { SuggestedPods } from '@/features/pods/Suggestions';
 import { formatInZone } from '@/lib/onboarding';
 import { labelName, skillName } from '@/lib/pod';
 import { loadMyPods } from '@/lib/pod-data';
+import { loadMySuggestions } from '@/lib/suggestion-data';
+import { BLOCKED_TEXT } from '@/lib/suggestions';
 import { ROUTES } from '@/lib/routes';
 import { requireViewer } from '@/lib/viewer';
 import styles from '@/features/account/settings.module.css';
 
 export const metadata: Metadata = { title: ROUTES.pods.title };
 
-/** My Pods (E2a E-6): the member's Pods and pending requests. First use: how to find a Pod (no suggestions, R-19). */
+/**
+ * My Pods (E2a E-6): the member's Pods and pending requests. First use: how to find a Pod. E3b: "Suggested Pods" only when
+ * the master switch is on (it is OFF until E3c; R-19) and the member turned Pod suggestions on (PE-15).
+ */
 export default async function Page() {
   const viewer = await requireViewer('/pods');
-  const result = await loadMyPods();
+  const [result, suggested] = await Promise.all([loadMyPods(), loadMySuggestions()]);
+  const live = suggested.kind === 'ready' && suggested.live;
   return (
     <div className={styles.page}>
       <header className={styles.head}>
@@ -40,6 +47,15 @@ export default async function Page() {
             Founder decides who joins. Or start your own.
           </p>
         </EmptyState>
+      )}
+      {live && suggested.kind === 'ready' && suggested.blocked === '' && (
+        <SuggestedPods suggestions={suggested.suggestions} />
+      )}
+      {live && suggested.kind === 'ready' && suggested.blocked !== '' && suggested.blocked !== 'not_live' && (
+        <p className={styles.muted} data-suggestions-off>
+          {BLOCKED_TEXT[suggested.blocked]}{' '}
+          {suggested.blocked === 'no_consent' && <Link href="/settings/privacy">Privacy settings</Link>}
+        </p>
       )}
       {result.kind === 'ready' && result.data.pods.length > 0 && (
         <ul className={styles.log} data-my-pods>

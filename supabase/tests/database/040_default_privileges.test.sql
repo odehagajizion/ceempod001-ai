@@ -171,7 +171,12 @@ select is(
                    'public.get_my_policy_status()',
                    'public.save_my_skills(p_skills jsonb)',
                    'public.get_my_skill_history()',
-                   'public.get_pod_skill_coverage(p_pod uuid)'))),
+                   'public.get_pod_skill_coverage(p_pod uuid)',
+                   'public.get_my_pod_suggestions()',
+                   'public.hide_pod_suggestion(p_pod uuid, p_reason text)',
+                   'public.request_to_join_from_suggestion(p_pod uuid, p_note text, p_label text)',
+                   'public.get_pod_suggested_requests(p_pod uuid)',
+                   'public.get_my_suggestion_snapshots()'))),
   '', 'T9 1(d) 3a: no existing product function in public, private or audit is executable by PUBLIC, anon or authenticated');
 
 -- 1(e) unchangeable entries and remaining privileges: other owners' defaults in the managed schemas.

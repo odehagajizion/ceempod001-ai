@@ -106,6 +106,12 @@ insert into allow_list values
   ('public.get_my_skill_history()', 'authenticated'),
   -- E3: a Pod's skill coverage, for its members only (counts of shared self-assessments; no names)
   ('public.get_pod_skill_coverage(p_pod uuid)', 'authenticated'),
+  -- E3b: Pod suggestions, rules v1 (behind the master switch, off)
+  ('public.get_my_pod_suggestions()', 'authenticated'),
+  ('public.hide_pod_suggestion(p_pod uuid, p_reason text)', 'authenticated'),
+  ('public.request_to_join_from_suggestion(p_pod uuid, p_note text, p_label text)', 'authenticated'),
+  ('public.get_pod_suggested_requests(p_pod uuid)', 'authenticated'),
+  ('public.get_my_suggestion_snapshots()', 'authenticated'),
   ('public.get_venture_queue()', 'authenticated'),
   ('public.get_venture_application(p_application uuid)', 'authenticated'),
   ('public.start_venture_review(p_application uuid)', 'authenticated'),
