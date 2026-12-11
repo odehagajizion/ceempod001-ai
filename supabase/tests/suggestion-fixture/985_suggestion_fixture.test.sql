@@ -6,7 +6,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(1);
-update private.feature_settings set enabled = true, updated_at = now() where key = 'pod_suggestions';
+update private.feature_settings set enabled = true where key = 'pod_suggestions';
 select is(private.feature_enabled('pod_suggestions'), true, 'fixture: Pod suggestions are switched on in this disposable stack');
 select * from finish();
 commit;

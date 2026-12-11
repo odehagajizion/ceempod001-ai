@@ -256,9 +256,12 @@ try {
     stage = 'right password';
     await form.getByLabel('Your password').fill(LOCAL_ONLY_FIXTURE_PASSWORD);
     await form.getByLabel('Anything else you want removed? (optional)').fill('A check-in that mentions me by name.');
+    // React clears the form after each submission, so the confirmation is ticked again (as a member would).
+    await form.getByRole('checkbox', { name: /I understand what is erased/ }).check();
     await form.getByRole('button', { name: 'Close my account' }).click();
     await page.click('dialog[open] button:has-text("Close my account")');
-    await page.waitForFunction(() => document.body.textContent?.includes('Your account will close in 14 days'), null, { timeout: 20000 });
+    // The page switches to its closing view (the date and "Cancel closure"), which is the member's confirmation.
+    await page.waitForFunction(() => document.querySelector('[data-closing]')?.textContent?.includes('Your account is closing'), null, { timeout: 20000 });
     await page.goto(SITE + '/home', { waitUntil: 'networkidle' });
     const banner = (await page.locator('[data-closing-banner]').count()) === 1;
     await page.goto(SITE + '/settings/access-log', { waitUntil: 'networkidle' });
@@ -268,7 +271,8 @@ try {
     const closing = (await page.locator('[data-closing]').count()) === 1;
     const closingAxe = await axeSerious(page);
     await page.getByRole('button', { name: 'Cancel closure' }).click();
-    await page.waitForFunction(() => document.body.textContent?.includes('Closure cancelled'), null, { timeout: 20000 });
+    // Cancelling brings the close-account form back.
+    await page.waitForFunction(() => !document.querySelector('[data-closing]') && !!document.querySelector('[data-close-account]'), null, { timeout: 20000 });
     await page.goto(SITE + '/home', { waitUntil: 'networkidle' });
     const bannerGone = (await page.locator('[data-closing-banner]').count()) === 0;
     return [explains && axe.length === 0 && banner && logged && closing && closingAxe.length === 0 && bannerGone,
