@@ -194,6 +194,10 @@ jobs:
           path: test-results/messaging-real-supabase.json
           if-no-files-found: warn
           retention-days: 30
+      # The local Auth service allows 30 sign-ins per 5 minutes from one address (supabase/config.toml); the suites
+      # before this one use most of them. Let the window reset so a fixture sign-in is not refused.
+      - name: Wait for the local Auth sign-in window to reset (5 minutes)
+        run: sleep 300
       - name: Fb report browser checks (real local API and Auth; a fixture account enrols an authenticator app and, by a CI-only fixture, reviews one report, in this disposable stack)
         if: always()
         run: npm run test:reports-real

@@ -50,6 +50,7 @@ export const ROUTES = {
   // Account menu (provisional placement, readiness plan GAP-09)
   profile: { href: '/profile', title: 'Profile', area: 'account', status: 'live', purpose: 'Your profile, saved to your account. Every part is private until you choose to share it.' },
   privacy: { href: '/settings/privacy', title: 'Privacy settings', area: 'account', status: 'live', purpose: 'Choose who can see each part of your profile. Sharing more asks first; every change is recorded.' },
+  closeAccount: { href: '/settings/close-account', title: 'Close your account', area: 'account', status: 'live', purpose: 'Ask to close your account: what is erased and kept, a 14-day cooling-off, and cancelling (L3a).' },
   settingsLegal: { href: '/settings/legal', title: 'Legal', area: 'account', status: 'live', purpose: 'The policies that apply to your account, their versions and effective dates (L1).' },
   security: { href: '/settings/security', title: 'Security', area: 'account', status: 'live', purpose: 'Add or remove the authenticator app that protects Guild access (MFA, spec v3).' },
   accessLog: { href: '/settings/access-log', title: 'Access log', area: 'account', status: 'live', purpose: 'See who viewed or changed information about you, what they could see, and why.' },
@@ -62,6 +63,7 @@ export const ROUTES = {
   reviewQueue: { href: '/review', title: 'Reviews', area: 'reviewer', status: 'live', purpose: 'Evidence assigned to you for review (D2). Reviewer role only.' },
   guildAssign: { href: '/guild/assign', title: 'Assign reviewers', area: 'guild', status: 'live', purpose: 'Assign completed evidence to a reviewer, with a conflict check (D2). Guild lead only.' },
   guildSafety: { href: '/guild/safety', title: 'Safety reports', area: 'guild', status: 'live', purpose: 'Reported messages: the Guild lead assigns an independent safety reviewer, who reads that one message and closes it with an outcome (Fb). Guild lead and safety reviewers only.' },
+  guildClosures: { href: '/guild/closures', title: 'Account closures', area: 'guild', status: 'live', purpose: 'Account closure requests: carry one out after its 14 days, within the 30-day target (L3a). Guild lead only.' },
   guildPods: { href: '/guild/pods', title: 'Pods without a Founder', area: 'guild', status: 'live', purpose: 'Pods whose Founder left Ceempod: propose a member as interim lead, who decides (R-26b). Guild lead only.' },
   guildPeople: { href: '/guild/people', title: 'Guild people', area: 'guild', status: 'live', purpose: 'Who holds a role; find a person by exact email and grant or revoke a role with a reason (R-22). Guild lead only.' },
   guild: { href: '/guild', title: 'Guild Command Centre', area: 'guild', status: 'live', purpose: 'Venture application review for Guild reviewers and leads (H3); measures stay undecided (GAP-07).' },

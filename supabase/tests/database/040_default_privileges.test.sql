@@ -184,7 +184,12 @@ select is(
                    'public.respond_to_lead_proposal(p_proposal uuid, p_accept boolean)',
                    'public.step_down_as_lead(p_pod uuid)',
                    'public.get_my_pod_notices()',
-                   'public.delete_departed_conversation(p_conversation uuid)'))),
+                   'public.delete_departed_conversation(p_conversation uuid)',
+                   'public.get_my_closure()',
+                   'public.request_account_closure(p_removal_note text)',
+                   'public.cancel_account_closure()',
+                   'public.get_closure_queue()',
+                   'public.carry_out_closure(p_request uuid, p_note text)'))),
   '', 'T9 1(d) 3a: no existing product function in public, private or audit is executable by PUBLIC, anon or authenticated');
 
 -- 1(e) unchangeable entries and remaining privileges: other owners' defaults in the managed schemas.

@@ -34,6 +34,8 @@ export interface Viewer {
   timeZone?: string;
   /** Onboarding finished (members.onboarding_completed_at, C2); undefined when unreadable. */
   onboardingComplete?: boolean;
+  /** L3a: when the member asked to close their account (members.closing_at); undefined when not closing. */
+  closingAt?: string;
 }
 
 const SIGNED_OUT: Viewer = { signedIn: false, roles: [] };
@@ -67,16 +69,17 @@ type AuthClient = NonNullable<Awaited<ReturnType<typeof createAuthClient>>>;
 async function readMember(
   supabase: AuthClient,
   userId: string,
-): Promise<Pick<Viewer, 'timeZone' | 'onboardingComplete'>> {
+): Promise<Pick<Viewer, 'timeZone' | 'onboardingComplete' | 'closingAt'>> {
   const { data, error } = await supabase
     .from('members')
-    .select('time_zone, onboarding_completed_at')
+    .select('time_zone, onboarding_completed_at, closing_at')
     .eq('id', userId)
     .maybeSingle();
   if (error || !data) return {};
   return {
     timeZone: typeof data.time_zone === 'string' && data.time_zone ? data.time_zone : undefined,
     onboardingComplete: data.onboarding_completed_at !== null,
+    closingAt: typeof data.closing_at === 'string' ? data.closing_at : undefined,
   };
 }
 

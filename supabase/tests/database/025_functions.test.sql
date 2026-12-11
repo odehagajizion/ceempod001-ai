@@ -121,6 +121,12 @@ insert into allow_list values
   ('public.step_down_as_lead(p_pod uuid)', 'authenticated'),
   ('public.get_my_pod_notices()', 'authenticated'),
   ('public.delete_departed_conversation(p_conversation uuid)', 'authenticated'),
+  -- L3a: closing an account
+  ('public.get_my_closure()', 'authenticated'),
+  ('public.request_account_closure(p_removal_note text)', 'authenticated'),
+  ('public.cancel_account_closure()', 'authenticated'),
+  ('public.get_closure_queue()', 'authenticated'),
+  ('public.carry_out_closure(p_request uuid, p_note text)', 'authenticated'),
   ('public.get_venture_queue()', 'authenticated'),
   ('public.get_venture_application(p_application uuid)', 'authenticated'),
   ('public.start_venture_review(p_application uuid)', 'authenticated'),

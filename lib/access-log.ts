@@ -171,6 +171,11 @@ export function describe(e: LogEntry): Described {
       return { ...base, what: 'Turned on Pod suggestions', detail: '' };
     case 'matching.consent_withdrawn':
       return { ...base, what: 'Turned off Pod suggestions', detail: '' };
+    // L3a: closing the account.
+    case 'account.closure_requested':
+      return { ...base, what: 'Asked to close your account', detail: '' };
+    case 'account.closure_cancelled':
+      return { ...base, what: 'Cancelled the closure of your account', detail: '' };
     // R-26b: interim Pod leads, and conversations with a member who left.
     case 'pod.lead_requested':
       return { ...base, what: 'Asked the Guild for an interim lead for a Pod', detail: '' };

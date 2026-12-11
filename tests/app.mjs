@@ -1065,7 +1065,7 @@ await section('ui-1e notifications, inbox, settings, help', async () => {
 
   await open(page, url('/settings'));
   const hub = await page.$$eval('main ul a', (as) => as.map((a) => a.getAttribute('href')));
-  check(JSON.stringify(hub) === JSON.stringify(['/profile', '/settings/privacy', '/settings/notifications', '/settings/access-log', '/notices', '/settings/legal', '/help']), 'settings hub links every account page', hub.join(', '));
+  check(JSON.stringify(hub) === JSON.stringify(['/profile', '/settings/privacy', '/settings/notifications', '/settings/access-log', '/notices', '/settings/legal', '/settings/close-account', '/help']), 'settings hub links every account page', hub.join(', '));
   // C4: the access log reads the database; this suite's stand-in has none, so it must say it could not be
   // loaded (the log itself is checked against the real local stack: tests/profile-real-supabase.mjs, PR-6, PR-7).
   await open(page, url('/settings/access-log'));
