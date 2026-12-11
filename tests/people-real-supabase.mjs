@@ -58,6 +58,8 @@ async function axeSerious(page) {
 }
 const mainText = async (page) => ((await page.textContent('main')) ?? '').replace(/\s+/g, ' ');
 const waitFor = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 20000 });
+// The display name of the member GP-3 finds; GP-3 and GP-4 act on that person's row only.
+let targetName = '';
 async function nextStep() {
   const step = () => Math.floor(Date.now() / 30000);
   const s = step();
@@ -143,23 +145,28 @@ try {
     await find.getByRole('textbox', { name: /^Their email/ }).fill(TARGET);
     await find.getByRole('button', { name: 'Find' }).click();
     await lead.waitForSelector('[data-found-member]', { timeout: 20000 });
+    // The holders list can already hold other reviewers (earlier suites commit some), so every later step is
+    // scoped to the person found here.
+    targetName = ((await lead.locator('#found-title').textContent()) ?? '').trim();
     const blocked = await lead.locator('[data-grant-role] option[value="guild_safety_reviewer"]').isDisabled();
     await lead.locator('[data-grant-role]').getByRole('combobox', { name: /^Role/ }).selectOption('reviewer');
     await lead.locator('[data-grant-role]').getByRole('textbox', { name: /^Reason/ }).fill('Pilot reviewer, practice review done');
     await lead.locator('[data-grant-role]').getByRole('button', { name: 'Grant role' }).click();
-    await waitFor(lead, () => document.querySelector('[data-role-holders]')?.textContent?.includes('Reviewer'));
+    await waitFor(lead, (name) => [...document.querySelectorAll('[data-role-holders] li')]
+      .some((li) => li.textContent.includes(name) && li.textContent.includes('Reviewer')), targetName);
     return [blocked, `safety reviewer blocked without MFA: ${blocked}; reviewer granted and listed`];
   }, lead);
 
   // GP-4: revoke with a reason, after confirming.
   await check('GP-4', 'Revoke with a reason after confirming; the role leaves the list', async () => {
-    const row = lead.locator('[data-role-holders] li', { hasText: 'Reviewer' });
-    await row.getByRole('button', { name: /^Revoke Reviewer/ }).click();
+    const row = lead.locator('[data-role-holders] li').filter({ hasText: targetName }).filter({ hasText: 'Reviewer' });
+    await row.getByRole('button', { name: `Revoke Reviewer from ${targetName}` }).click();
     await row.getByRole('textbox', { name: /^Reason for revoking/ }).fill('Practice grant for the check');
     await row.getByRole('button', { name: 'Revoke role' }).click();
     await lead.waitForSelector('dialog[open]', { timeout: 5000 });
     await lead.click('dialog[open] button:has-text("Revoke")');
-    await waitFor(lead, () => !document.querySelector('[data-role-holders]')?.textContent?.includes('Reviewer'));
+    await waitFor(lead, (name) => ![...document.querySelectorAll('[data-role-holders] li')]
+      .some((li) => li.textContent.includes(name) && li.textContent.includes('Reviewer')), targetName);
     return [true, 'revoked'];
   }, lead);
 
