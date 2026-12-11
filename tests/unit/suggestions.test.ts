@@ -53,8 +53,10 @@ test('"we do not know" says which row to share, never what a private row holds',
 
 test('PE-13: levels are context only, with every level welcome; no levels when nothing is shared', () => {
   assert.equal(development(parseFactors(FACTORS)),
-    'A chance for learning alongside more experienced members, cross-skill collaboration. Your levels (Design: self-assessed Practising) are shown for context only: every level is welcome.');
+    'A chance for learning with others in this Pod, cross-skill collaboration. Your levels (Design: self-assessed Practising) are shown for context only: every level is welcome.');
   assert.equal(development(parseFactors({ development: { result: 'unknown' } })), '');
+  // F-2: never a claim about other members' experience (the engine does not read their levels).
+  assert.doesNotMatch(development(parseFactors(FACTORS)), /experienced|expert|senior/i);
   assert.match(MIGRATION, /Levels are\s+-- *explanation only|explanation only/);
   // The order uses the count of fitting factors, and the development factor is not one of them.
   assert.match(MIGRATION, /unnest\(array\[r_learn, r_contribute, r_comp, r_interests, r_commit\]\)/);

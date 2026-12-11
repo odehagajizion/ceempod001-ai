@@ -90,7 +90,8 @@ const skills = (v: string[]) => v.map((s) => name(SKILL_OPTIONS, s)).join(' and 
 const LEVEL = { exploring: 'Exploring', practising: 'Practising', demonstrated: 'Demonstrated' } as Record<string, string>;
 const MODE_TEXT: Record<string, string> = {
   same_skill: 'same-skill collaboration',
-  supported_learning: 'learning alongside more experienced members',
+  // F-2 (decided 5 Dec 2026): the engine never reads other members' levels, so it never says they are more experienced.
+  supported_learning: 'learning with others in this Pod',
   cross_skill: 'cross-skill collaboration',
 };
 

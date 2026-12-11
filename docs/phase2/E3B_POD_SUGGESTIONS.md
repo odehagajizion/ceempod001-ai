@@ -25,7 +25,7 @@ Branch `phase-2/e3b-pod-suggestions`, based on E3a (`b65d681`).
   - shared interests;
   - commitment (hours against the Pod's weekly time, mapped as in spec §3.3).
   - A known non-fit is never shown as a label.
-- **Skill development:** names the collaboration modes (same-skill, learning alongside more experienced members, cross-skill) and any shared levels, **as context only**. It is not counted, so levels never change which Pods are suggested or their order.
+- **Skill development:** names the collaboration modes (same-skill, learning with others in this Pod, cross-skill; reworded by F-2 of the E3c review) and any shared levels, **as context only**. It is not counted, so levels never change which Pods are suggested or their order.
 - **Eligible Pods:** an open Pod with a free seat and a Founder, open to suggestions, where the member is not already in it and has no pending or declined request. No block in either direction with anyone in the Pod, and not hidden in the last 90 days. The member must have consented, finished setup with declarations current, and be within the limits. The Pod must fit the member's learning or contribution.
 - **Order:** by how many factors fit, then open seats, then the oldest Pod. At most 3. The rule is stated on screen. No count, score or label is returned or stored.
 
