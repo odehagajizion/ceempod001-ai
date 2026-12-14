@@ -47,7 +47,7 @@ export function MembersSection() {
             <li><span className="tick"><Icon name="check" /></span>Where you're ready to grow next.</li>
           </ul>
           <p className="p" style={{ color: '#10152D', fontWeight: '500' }}>Your journey is more than a title. It's the work you do and the capabilities you develop along the way.</p>
-          <div className="btn-row" style={{ marginTop: '8px' }}><a className="btn btn-primary" href="#start">Create Your Profile <Icon name="arrow" /></a></div>
+          <div className="btn-row" style={{ marginTop: '8px' }}><a className="btn btn-primary" href="https://app.ceempod.com/sign-up">Create Your Profile <Icon name="arrow" /></a></div>
         </div>
       </div>
     </section>

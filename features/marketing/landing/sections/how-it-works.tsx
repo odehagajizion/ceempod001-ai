@@ -46,7 +46,7 @@ export function HowItWorksSection() {
             <li className="step"><span className="n">07</span><div><h3>Grow</h3><p>Use your experience to take on new challenges, deepen your skills, explore opportunities and contribute at greater levels.</p></div></li>
           </ol>
         </div>
-        <div className="cta-row"><a className="btn btn-primary" href="#start">Begin Your Journey <Icon name="arrow" /></a></div>
+        <div className="cta-row"><a className="btn btn-primary" href="https://app.ceempod.com/sign-up">Begin Your Journey <Icon name="arrow" /></a></div>
       </div>
     </section>
   );

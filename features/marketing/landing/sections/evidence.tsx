@@ -12,7 +12,7 @@ export function EvidenceSection() {
           <p className="p">Ceempod helps connect learning with real contributions so that your development can be reflected in tangible work.</p>
           <p className="p" style={{ color: '#10152D', fontWeight: '500' }}>Your experience should tell a richer story than a list of courses or certificates.</p>
           <p className="say">Participation is a beginning. Demonstrated capability is built through practice, evidence and feedback.</p>
-          <div className="btn-row" style={{ marginTop: '8px' }}><a className="btn btn-primary" href="#start">Build Your Experience <Icon name="arrow" /></a></div>
+          <div className="btn-row" style={{ marginTop: '8px' }}><a className="btn btn-primary" href="https://app.ceempod.com/sign-up">Build Your Experience <Icon name="arrow" /></a></div>
         </div>
         <div>
           <p className="lbl" style={{ marginBottom: '12px' }}>As you progress, you can build a record of:</p>
