@@ -24,7 +24,7 @@ export function IntroSection() {
           <p className="lead">Ceempod connects people, skills, ideas and projects in one environment for practical, collaborative experience.</p>
           <p className="p">Work with people who bring complementary capabilities. Understand shared goals, take on responsibilities, coordinate tasks, exchange feedback and contribute to tangible project outcomes.</p>
           <p className="p">Whether you're developing your first capability, exploring an idea or contributing to a venture, Ceempod gives you room to learn by doing and grow through meaningful participation.</p>
-          <div className="btn-row" style={{ marginTop: '8px' }}><a className="btn btn-primary" href="#start">Find Your Starting Point <Icon name="arrow" /></a></div>
+          <div className="btn-row" style={{ marginTop: '8px' }}><a className="btn btn-primary" href="https://app.ceempod.com/sign-up">Find Your Starting Point <Icon name="arrow" /></a></div>
         </div>
       </div>
     </section>
