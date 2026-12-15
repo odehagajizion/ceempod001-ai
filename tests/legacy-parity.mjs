@@ -2,6 +2,8 @@
 // rendered with REAL web fonts on both sides and compared pixel by pixel.
 // Needs network access (the legacy page loads Google Fonts) and a production build (`npm run build`).
 // Usage: node tests/legacy-parity.mjs
+// Since the December 2026 landing integrity work the page differs from Phase 0 on purpose (sections removed, copy
+// corrected), so this comparison is expected to report differences. Regressions are caught by tests/visual.mjs.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';

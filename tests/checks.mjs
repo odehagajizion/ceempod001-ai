@@ -101,7 +101,8 @@ await section('links', async () => {
   const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
   const anchors = [...new Set(hrefs.filter((h) => h.startsWith('#') && h.length > 1).map((h) => h.slice(1)))];
   const dead = anchors.filter((a) => !ids.has(a)).sort();
-  const known = JSON.parse(await readFile(join(root, 'tests', 'known-placeholder-links.json'), 'utf8')).anchors.sort();
+  // The Next.js page has no dead links left, so none is accepted there; the list is for the frozen legacy page.
+  const known = TARGET === 'next' ? [] : JSON.parse(await readFile(join(root, 'tests', 'known-placeholder-links.json'), 'utf8')).anchors.sort();
   const unexpected = dead.filter((a) => !known.includes(a));
   const nowLive = known.filter((a) => ids.has(a));
   unexpected.length ? fail('new dead anchors', unexpected.join(', ')) : pass('no new dead anchors', `${dead.length} known placeholders`);
@@ -110,7 +111,48 @@ await section('links', async () => {
   bareHash ? warn('bare href="#" links', String(bareHash)) : pass('no bare href="#"');
   const ext = hrefs.filter((h) => /^https?:/.test(h)).filter((h) => !/fonts\.(googleapis|gstatic)\.com/.test(h));
   ext.length ? warn('external links present', ext.join(', ')) : pass('no external links (other than fonts)');
-  results.push(['INFO', 'known placeholder links (F-06, not changed in Phase 0)', known.join(', ')]);
+  if (known.length) results.push(['INFO', 'known placeholder links (F-06, not changed in Phase 0)', known.join(', ')]);
+  if (TARGET !== 'next') return;
+  // Every link to the app, opened on this build: signed in it must load; a visitor sees it or is asked to sign in.
+  const paths = [...new Set(ext.filter((h) => h.startsWith('https://app.ceempod.com')).map((h) => new URL(h).pathname))];
+  const bad = [];
+  for (const p of paths) {
+    const visitor = await fetch(server.url + p, { redirect: 'manual' });
+    const asked = visitor.status === 307 && new URL(visitor.headers.get('location'), server.url).pathname === '/sign-in';
+    if (visitor.status !== 200 && !asked) bad.push(`${p}: visitor HTTP ${visitor.status}`);
+    const member = await fetch(server.url + p, withSession);
+    const text = await member.text();
+    if (member.status !== 200) bad.push(`${p}: member HTTP ${member.status}`);
+    if (text.includes('Placeholder: not available yet')) bad.push(`${p}: a placeholder page`);
+  }
+  paths.length && !bad.length ? pass('every app link opens a real page', paths.join(', ')) : fail('app links', bad.join(' | ') || 'none found');
+});
+
+// ---------- 3b. Search and sharing
+if (TARGET === 'next') await section('search and sharing', async () => {
+  const res = await fetch(server.url);
+  const html = await res.text();
+  const ok = (cond, name, detail) => (cond ? pass(name, detail) : fail(name, detail));
+  const tag = (re) => re.exec(html)?.[1] ?? '';
+  const canonical = tag(/<link rel="canonical" href="([^"]+)"/);
+  ok(/^https:\/\/ceempod\.com\/?$/.test(canonical), 'canonical URL is the public address', canonical);
+  ok(!/<meta name="robots" content="noindex/.test(html), 'landing page may be indexed');
+  const file = async (path, type) => { const r = await fetch(server.url + path); return { ok: r.status === 200 && (r.headers.get('content-type') ?? '').includes(type), body: Buffer.from(await r.arrayBuffer()) }; };
+  const robots = await file('/robots.txt', 'text/plain');
+  ok(robots.ok && /Allow: \//.test(robots.body) && /Sitemap: https:\/\/ceempod\.com\/sitemap\.xml/.test(robots.body), 'robots.txt allows crawling and names the sitemap');
+  const sitemap = await file('/sitemap.xml', 'xml');
+  ok(sitemap.ok && /<loc>https:\/\/ceempod\.com\/<\/loc>/.test(sitemap.body), 'sitemap.xml lists the landing page');
+  const og = tag(/<meta property="og:image" content="([^"]+)"/);
+  ok(og.startsWith('https://ceempod.com/'), 'share image has a full public address', og);
+  const ogFile = og && await file(new URL(og).pathname, 'image/png');
+  ok(ogFile && ogFile.ok && ogFile.body.readUInt32BE(16) === 1200 && ogFile.body.readUInt32BE(20) === 630, 'share image loads at 1200x630');
+  ok(!!tag(/<meta property="og:image:alt" content="([^"]+)"/) && /name="twitter:card" content="summary_large_image"/.test(html), 'share image has alt text and a large card');
+  const icons = [['/favicon.ico', 'image/'], ['/icon.svg', 'image/svg+xml'], ['/apple-icon.png', 'image/png']];
+  const badIcons = [];
+  for (const [p, type] of icons) if (!html.includes(`href="${p}`) || !(await file(p, type)).ok) badIcons.push(p);
+  ok(!badIcons.length, 'favicon and app icons are linked and load', badIcons.join(', '));
+  const ld = JSON.parse(tag(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/) || '{}');
+  ok(ld['@type'] === 'Organization' && ld.name === 'Ceempod' && (await file(new URL(ld.logo).pathname, 'image/png')).ok, 'Organization structured data parses and its logo loads');
 });
 
 // ---------- 4. Navigation menu behaviour (F-05)

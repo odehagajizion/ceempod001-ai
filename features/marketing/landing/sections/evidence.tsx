@@ -18,10 +18,10 @@ export function EvidenceSection() {
           <p className="lbl" style={{ marginBottom: '12px' }}>As you progress, you can build a record of:</p>
           <ul className="evgrid">
             <li className="ev"><span className="ic"><Icon name="up" /></span><h3>Skills you are developing.</h3></li>
-            <li className="ev"><span className="ic"><Icon name="target" /></span><h3>Practical exercises you have completed.</h3></li>
+            <li className="ev"><span className="ic"><Icon name="target" /></span><h3>Learning goals you have worked on.</h3></li>
             <li className="ev"><span className="ic"><Icon name="layers" /></span><h3>Projects you have contributed to.</h3></li>
             <li className="ev"><span className="ic"><Icon name="file" /></span><h3>Work artifacts and deliverables.</h3></li>
-            <li className="ev"><span className="ic"><Icon name="chat" /></span><h3>Feedback from collaborators.</h3></li>
+            <li className="ev"><span className="ic"><Icon name="chat" /></span><h3>Feedback from reviewers.</h3></li>
             <li className="ev"><span className="ic"><Icon name="award" /></span><h3>Competencies demonstrated through evidence.</h3></li>
           </ul>
         </div>

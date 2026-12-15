@@ -3,14 +3,15 @@ import { FaqSection } from './FaqSection';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 import {
-  AiSection, BeginnerSection, CommunitySection, CrossPodSection, EcosystemSection, EvidenceSection,
-  FinalCtaSection, Hero, HowItWorksSection, IntroSection, MembersSection, PathsSection,
-  PodEngineSection, ProblemSection, ValuesSection, WhySection,
+  BeginnerSection, EcosystemSection, EvidenceSection, FinalCtaSection, Hero, HowItWorksSection,
+  IntroSection, MembersSection, PathsSection, PodsSection, ProblemSection, ValuesSection, WhySection,
 } from './sections';
 
 /**
- * The public landing page, a 1:1 port of the Phase 0 static page (legacy/static-landing/index.html).
- * Section order, ids and class names are unchanged so styles/landing.css applies as before.
+ * The public landing page. Ported from the Phase 0 static page (legacy/static-landing/index.html), with the same
+ * design, class names and stylesheet. Landing integrity (December 2026): the Community, Cross-Pod and AI sections
+ * were removed because those features do not exist, and the remaining copy describes only what the app does.
+ * A feature that is switched off or not built must not be advertised here.
  */
 export function LandingPage() {
   return (
@@ -25,13 +26,10 @@ export function LandingPage() {
         <HowItWorksSection />
         <EcosystemSection />
         <BeginnerSection />
-        <PodEngineSection />
+        <PodsSection />
         <EvidenceSection />
         <MembersSection />
-        <CommunitySection />
-        <CrossPodSection />
         <PathsSection />
-        <AiSection />
         <WhySection />
         <ValuesSection />
         <FinalCtaSection />

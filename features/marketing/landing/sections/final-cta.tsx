@@ -3,7 +3,7 @@ import { Icon } from '@/components/icons/Icon';
 // Migrated verbatim from legacy/static-landing/index.html lines 678-707.
 export function FinalCtaSection() {
   return (
-    <section className="sec soft" id="start">
+    <section className="sec" id="start">
       <div className="wrap">
         <div className="cta on-ind">
           <div className="col" style={{ gap: '20px' }}>

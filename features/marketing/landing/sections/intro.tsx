@@ -12,7 +12,7 @@ export function IntroSection() {
           <text className="vt" x="260" y="104" textAnchor="middle">People</text>
           <text className="vs" x="260" y="126" textAnchor="middle">complementary skills</text>
           <text className="vt" x="120" y="352" textAnchor="middle">Learning</text>
-          <text className="vs" x="120" y="374" textAnchor="middle">guided practice</text>
+          <text className="vs" x="120" y="374" textAnchor="middle">practice and evidence</text>
           <text className="vt" x="400" y="352" textAnchor="middle">Meaningful work</text>
           <text className="vs" x="400" y="374" textAnchor="middle">real projects</text>
           <circle cx="260" cy="262" r="14" fill="#FFB020" />
