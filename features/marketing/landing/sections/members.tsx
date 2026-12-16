@@ -18,14 +18,14 @@ export function MembersSection() {
                 <p className="mk">Skills</p>
                 <div className="skill"><div className="skill-r">User research<small>Demonstrated</small></div><div className="seg"><i className="on"></i><i className="on"></i><i className="on"></i></div></div>
                 <div className="skill"><div className="skill-r">Prototyping<small>Practising</small></div><div className="seg"><i className="on"></i><i className="on"></i><i></i></div></div>
-                <div className="skill"><div className="skill-r">Facilitation<small>Developing</small></div><div className="seg"><i className="on"></i><i></i><i></i></div></div>
+                <div className="skill"><div className="skill-r">Facilitation<small>Exploring</small></div><div className="seg"><i className="on"></i><i></i><i></i></div></div>
               </div>
               <div className="pbox">
                 <p className="mk">Contributions</p>
                 <ul className="tl">
                   <li><span className="ic"><Icon name="file" /></span><div>Interview summary<small>Work artifact</small></div></li>
                   <li><span className="ic"><Icon name="chat" /></span><div>Prototype review notes<small>Feedback received</small></div></li>
-                  <li><span className="ic"><Icon name="award" /></span><div>Guided task completed<small>Competency evidence</small></div></li>
+                  <li><span className="ic"><Icon name="award" /></span><div>Learning goal finished<small>Reviewed evidence</small></div></li>
                 </ul>
               </div>
             </div>

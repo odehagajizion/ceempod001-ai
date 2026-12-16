@@ -1,7 +1,7 @@
 // Migrated verbatim from legacy/static-landing/index.html lines 660-676.
 export function ValuesSection() {
   return (
-    <section className="sec" id="values">
+    <section className="sec soft" id="values">
       <div className="wrap split s48 top">
         <div className="col stick">
           <span className="eyebrow">The way we build together</span>

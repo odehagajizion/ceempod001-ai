@@ -26,7 +26,7 @@ export function PathsSection() {
             <span className="ic"><Icon name="bulb" /></span>
             <h3>For Founders</h3>
             <p className="p">Bring an idea forward, define a shared objective, find complementary collaborators and organise the work needed to move it toward an outcome.</p>
-            <a className="tlink" href="https://app.ceempod.com/sign-up">Bring Your Idea <Icon name="arrow" /></a>
+            <a className="tlink" href="https://app.ceempod.com/ventures/apply">Bring Your Idea <Icon name="arrow" /></a>
           </article>
           <article className="card aud-card">
             <span className="ic"><Icon name="users" /></span>
@@ -38,36 +38,13 @@ export function PathsSection() {
             <div className="gtxt">
               <span className="ic"><Icon name="shield" /></span>
               <h3>For Guild Members</h3>
-              <p className="p">Help guide collaboration, support member development, review project progress and strengthen the quality of the Ceempod ecosystem.</p>
-              <a className="tlink" href="#paths">Learn About Guild <Icon name="arrow" /></a>
+              <p className="p">The Guild is Ceempod's guidance and governance layer. Its members act within defined permissions, granted by the Guild lead.</p>
             </div>
-            <div className="mock">
-              <div className="mock-h"><span className="dot"></span>Guild command centre<span className="sp"></span><span className="illus">Illustrative concept</span></div>
-              <div className="mock-b" style={{ padding: '12px' }}>
-                <div className="gd">
-                  <div className="gt">
-                    <p className="mk">Member overview</p>
-                    <div className="stack-bar" aria-hidden="true"><i style={{ width: '34%', background: '#D9DBFB' }}></i><i style={{ width: '38%', background: '#8C85F2' }}></i><i style={{ width: '28%', background: '#4338E8' }}></i></div>
-                    <div className="legend"><span>Starting</span><span>Practising</span><span>Contributing</span></div>
-                  </div>
-                  <div className="gt">
-                    <p className="mk">Pod health</p>
-                    <div className="ph"><span className="dot" style={{ background: '#4338E8' }}></span>Pod A<span className="chip">On track</span></div>
-                    <div className="ph"><span className="dot"></span>Pod B<span className="chip a">Needs support</span></div>
-                    <div className="ph"><span className="dot" style={{ background: '#4338E8' }}></span>Pod C<span className="chip">On track</span></div>
-                  </div>
-                  <div className="gt">
-                    <p className="mk">Participation</p>
-                    <div className="cols" aria-hidden="true"><i style={{ height: '40%' }}></i><i style={{ height: '55%' }}></i><i style={{ height: '48%' }}></i><i style={{ height: '70%' }} className="on"></i><i style={{ height: '62%' }} className="on"></i><i style={{ height: '84%' }} className="on"></i><i style={{ height: '76%' }} className="on"></i></div>
-                  </div>
-                  <div className="gt">
-                    <p className="mk">Progress</p>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}><span className="legend"><span>Learning progression</span></span><div className="bar"><i style={{ width: '66%' }}></i></div></div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}><span className="legend"><span>Project progress</span></span><div className="bar"><i style={{ width: '44%' }}></i></div></div>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <ul className="checks">
+              <li><span className="tick"><Icon name="check" /></span>Review evidence of members' work.</li>
+              <li><span className="tick"><Icon name="check" /></span>Review venture proposals and give feedback.</li>
+              <li><span className="tick"><Icon name="check" /></span>Look into safety reports.</li>
+            </ul>
           </article>
         </div>
       </div>

@@ -1,5 +1,5 @@
 {
-  "_note": "Internal #anchors that still point to pages/features that do not exist yet (audit finding F-06). The checks fail if a NEW dead link appears.",
+  "_note": "Internal #anchors that still point to pages/features that do not exist yet (audit finding F-06). The checks fail if a NEW dead link appears. Used only for the frozen legacy page (TARGET=legacy): the Next.js landing page has no dead links, so none is accepted there.",
   "anchors": [
     "cookies",
     "guidelines",
