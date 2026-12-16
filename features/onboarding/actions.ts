@@ -14,6 +14,7 @@ import {
   type StepNumber,
 } from '@/lib/onboarding';
 import { openDeclarations, readDeclarations } from '@/lib/legal/declarations';
+import { readMyPolicyStatus } from '@/lib/legal/declarations-data';
 import { skillsFromForm, skillsPayload, validateMemberSkills, type SkillErrors } from '@/lib/skills';
 import { createAuthClient } from '@/lib/supabase/server';
 import { requireViewer } from '@/lib/viewer';
@@ -96,9 +97,9 @@ export async function completeAction(_: OnboardingState, form: FormData): Promis
   const supabase = await createAuthClient();
   if (!supabase) return fail(MESSAGES.unavailable);
   // L2: once the policies are published, the three declarations are recorded first (the database refuses to finish
-  // onboarding without them). Versions are those shown; a policy that changed since must be read again.
+  // onboarding without them), unless they were already made at registration (R1). Versions are those shown; a policy that changed since must be read again.
   const declarations = openDeclarations();
-  if (declarations) {
+  if (declarations && (await readMyPolicyStatus())?.pending.length !== 0) {
     const declared = readDeclarations(form, declarations);
     if (!declared.ok)
       return fail(declared.errors.versions ? MESSAGES.stale : MESSAGES.declarations);

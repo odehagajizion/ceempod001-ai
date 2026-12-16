@@ -273,6 +273,10 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit firefox
       - run: npm run build
       - run: npm run test:app
+      # R1: both registration categories, Google and CAPTCHA, against the local stand-in.
+      - name: Registration journeys
+        if: always()
+        run: npm run test:registration
       - run: npm run test:checks
       # K release readiness: the Content-Security-Policy and security headers in all three engines.
       - name: CSP and security headers (Chromium)

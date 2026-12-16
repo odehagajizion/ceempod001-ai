@@ -24,6 +24,10 @@ from public.members m cross join private.policy_publications p
 where p.version = '0.1' and p.policy_id in ('terms', 'privacy', 'age_eligibility')
 on conflict (member_id, policy_id, version) do nothing;
 
+-- R1: the fixture accounts count as registered individuals, so the browser checks that sign them in are not sent to
+-- /register/complete.
+update public.members set account_category = 'individual' where account_category is null;
+
 select is((select private.declarations_open()), true, 'fixture: the three TEST policy versions are in force');
 select ok(not exists (select 1 from public.members m where not private.declarations_ok(m.id)),
   'fixture: every existing member has the declarations');

@@ -8,6 +8,12 @@
  *   AUTH_CLIENT_IP_HEADER     optional: the request header your host sets to the visitor's IP address
  *                             (one of CLIENT_IP_HEADERS). Only set it when the host overwrites that header,
  *                             otherwise anyone could choose their own address. Unset: no per-address limits.
+ *   GOOGLE_SIGN_IN            optional: "on" shows "Continue with Google". Only set it once the Google provider is
+ *                             switched on in the same Supabase project. It proves nothing about that project.
+ *   TURNSTILE_SITE_KEY        optional: the public Cloudflare Turnstile site key. When set, sign-up, sign-in and the
+ *                             email forms need a CAPTCHA token, which Supabase Auth checks. The SECRET key belongs in
+ *                             the Supabase project's settings, never here.
+ *   REGISTRATION_SECRET       optional: 32 or more random characters (lib/auth/registration-draft.ts).
  *
  * They are deliberately NOT `NEXT_PUBLIC_*`: those are copied into the build output, and the app has no
  * browser-side auth client. When any of the first three is missing or unsafe, authentication is "not
@@ -73,6 +79,14 @@ export function authConfig(): AuthConfig | null {
     process.env.SUPABASE_PUBLISHABLE_KEY,
     process.env.SITE_URL,
   );
+}
+
+/** Google is offered only when the operator says the provider is switched on. Off by default. */
+export const googleSignInEnabled = () => process.env.GOOGLE_SIGN_IN === 'on';
+
+/** The public Turnstile site key, or null (no CAPTCHA). A malformed value counts as unset. */
+export function turnstileSiteKey(value = process.env.TURNSTILE_SITE_KEY): string | null {
+  return value && /^[0-9A-Za-z_-]{10,100}$/.test(value) ? value : null;
 }
 
 /** Headers that hosting platforms set to the visitor's address. Any other name is ignored. */

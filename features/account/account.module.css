@@ -177,3 +177,38 @@
   align-items: center;
   min-height: var(--cp-target);
 }
+
+/* R1: the two ways to join, and "or" before Continue with Google. */
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-4);
+}
+
+.choiceCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cp-space-2);
+  padding: var(--cp-space-4);
+  border: 1px solid var(--cp-border);
+  border-radius: var(--cp-radius-md);
+  background: var(--cp-bg-subtle);
+}
+
+.choiceSubtitle {
+  margin: 0;
+  color: var(--cp-navy);
+  font-weight: 600;
+}
+
+.choiceCopy {
+  margin: 0;
+  color: var(--cp-ink-2);
+  line-height: 1.6;
+}
+
+.or {
+  margin: 0;
+  color: var(--cp-text-muted);
+  text-align: center;
+}

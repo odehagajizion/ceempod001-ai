@@ -18,6 +18,7 @@ export type ClosureState =
 
 const M = {
   password: 'That password is not right. Nothing has changed.',
+  captcha: 'We could not confirm that you are not a robot. Complete the check again. Nothing has changed.',
   limited: 'Too many attempts. Wait a while, then try again.',
   unavailable: 'That could not be done just now. Nothing has changed; try again shortly.',
   confirm: 'Tick the box to confirm you understand what happens.',
@@ -38,7 +39,9 @@ export async function requestClosureAction(_: ClosureState, form: FormData): Pro
   if (!supabase || typeof password !== 'string') return fail(M.unavailable);
   const { data: user } = await supabase.auth.getUser();
   const email = user.user?.email ?? '';
-  const check = await passwordMatches(email, password);
+  const captcha = form.get('cf-turnstile-response');
+  const check = await passwordMatches(email, password, typeof captcha === 'string' && captcha ? captcha : undefined);
+  if (check === 'captcha') return fail(M.captcha);
   if (check === 'wrong') return fail(M.password);
   if (check === 'limited') return fail(M.limited);
   if (check !== 'ok') return fail(M.unavailable);

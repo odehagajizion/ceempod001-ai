@@ -27,7 +27,7 @@ create function pg_temp.member(n int, skills jsonb, interests text[], hours text
 declare
   me uuid := pg_temp.rid(n);
 begin
-  insert into auth.users (id, email, aud, role) values (me, format('r%s@review.test', n), 'authenticated', 'authenticated');
+  insert into auth.users (id, email, aud, role, email_confirmed_at) values (me, format('r%s@review.test', n), 'authenticated', 'authenticated', now());
   update public.members set onboarding_completed_at = now() where id = me;
   insert into public.onboarding_answers (member_id, last_saved_step, interests, hours) values (me, 4, interests, hours);
   perform pg_temp.as_id(me);

@@ -15,6 +15,8 @@ insert into allow_list values
   -- C2: the member's own onboarding (the functions take the member from auth.uid(), never from input)
   ('public.save_onboarding_step(p_step integer, p_answers jsonb)', 'authenticated'),
   ('public.complete_onboarding(p_conduct_version text, p_time_zone text)', 'authenticated'),
+  -- R1: completing the caller's own registration, once (confirmed email and the declarations; gives no role)
+  ('public.complete_registration(p_category text, p_full_name text, p_age_18_plus boolean, p_terms_agreed boolean, p_privacy_acknowledged boolean, p_terms_version text, p_privacy_version text, p_age_version text, p_organisation jsonb)', 'authenticated'),
   -- C3: the member's own profile edits and visibility, and reading a profile through the one visibility rule
   ('public.update_profile(p_changes jsonb)', 'authenticated'),
   ('public.set_profile_visibility(p_field text, p_audience text)', 'authenticated'),

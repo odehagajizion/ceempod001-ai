@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { ErrorState } from '@/components/ui/Display';
 import { CancelClosure, CloseAccountForm } from '@/features/account/ClosureParts';
+import { turnstileSiteKey } from '@/lib/auth/config';
 import { CLOSURE_SUMMARY, openItemLines, parseMyClosure } from '@/lib/closure';
 import { formatInZone } from '@/lib/onboarding';
 import { ROUTES } from '@/lib/routes';
@@ -71,7 +72,7 @@ export default async function Page() {
             <h2 id="close-title" className={styles.panelTitle}>
               Close your account
             </h2>
-            <CloseAccountForm mfaRequired={closure.mfaRequired} />
+            <CloseAccountForm mfaRequired={closure.mfaRequired} captchaSiteKey={turnstileSiteKey()} />
           </section>
         </>
       )}

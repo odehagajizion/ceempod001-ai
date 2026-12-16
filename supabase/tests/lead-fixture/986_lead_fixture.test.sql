@@ -13,7 +13,7 @@ select 'a7000000-0000-4000-8000-0000000000f1'::uuid as founder,
        (select id from auth.users where email = 'outsider@example.test') as outsider,
        gen_random_uuid() as pod, gen_random_uuid() as conv;
 
-insert into auth.users (id, email, aud, role) select founder, 'leaving.founder@review.test', 'authenticated', 'authenticated' from fx;
+insert into auth.users (id, email, aud, role, email_confirmed_at) select founder, 'leaving.founder@review.test', 'authenticated', 'authenticated', now() from fx;
 update public.members set onboarding_completed_at = now() where id = (select founder from fx);
 insert into private.pods (id, founder_id, name, purpose, focus_skills, seats, weekly_time, rhythm)
 select pod, founder, 'Lead test Pod', 'A Pod whose Founder left, for the interim lead browser checks.', array['writing'], 5, '3-6', 'weekly' from fx;

@@ -14,6 +14,7 @@ import {
 } from '@/lib/auth/policy';
 import { requestPasswordResetAction, updatePasswordAction, type AuthFormState } from './actions';
 import { NotConfiguredNotice, useFocusOnChange } from './AuthPanel';
+import { Turnstile } from './Turnstile';
 import styles from './account.module.css';
 
 const IDLE: AuthFormState = { status: 'idle' };
@@ -30,7 +31,13 @@ function ErrorMessage({ message }: { message?: string }) {
 }
 
 /** /forgot-password: always the same answer, so it cannot reveal which addresses have accounts. */
-export function ForgotPasswordPanel({ available }: { available: boolean }) {
+export function ForgotPasswordPanel({
+  available,
+  captchaSiteKey = null,
+}: {
+  available: boolean;
+  captchaSiteKey?: string | null;
+}) {
   const [state, formAction, pending] = useActionState(requestPasswordResetAction, IDLE);
   const [clientError, setClientError] = useState<string | null>(null);
   const sentRef = useFocusOnChange(state.status === 'sent');
@@ -74,6 +81,7 @@ export function ForgotPasswordPanel({ available }: { available: boolean }) {
             defaultValue={state.status === 'error' ? state.email : undefined}
             error={error}
           />
+          <Turnstile siteKey={captchaSiteKey} resetOn={state} />
           <Button type="submit" block disabled={pending}>
             {pending ? 'Sending…' : 'Send reset link'}
           </Button>

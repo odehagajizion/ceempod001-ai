@@ -17,6 +17,8 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
  */
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const viewer = await requireViewer();
+  // R1: someone who has not chosen how they join and made the declarations does that first (while sign-up is open).
+  if (viewer.registered === false && openDeclarations()) redirect('/register/complete');
   // L2: a member whose declarations are missing or out of date confirms them first (only once the policies are
   // published). If the status cannot be read, the database still refuses member actions without them.
   if (viewer.onboardingComplete && openDeclarations()) {

@@ -9,6 +9,7 @@ import {
   timeZoneLabel,
 } from '@/lib/onboarding';
 import { openDeclarations } from '@/lib/legal/declarations';
+import { readMyPolicyStatus } from '@/lib/legal/declarations-data';
 import { parseMemberSkills } from '@/lib/skills';
 import { ROUTES } from '@/lib/routes';
 import { createAuthClient } from '@/lib/supabase/server';
@@ -24,6 +25,7 @@ export const metadata: Metadata = { title: ROUTES.onboarding.title };
 export default async function Page() {
   const viewer = await requireViewer('/onboarding');
   if (viewer.onboardingComplete) redirect('/home');
+  if (viewer.registered === false && openDeclarations()) redirect('/register/complete');
   const supabase = await createAuthClient();
   const [answers, profile, skills] = supabase
     ? await Promise.all([
@@ -52,6 +54,8 @@ export default async function Page() {
   ) {
     return <OnboardingUnavailable />;
   }
+  // R1: declarations made at registration are not asked for twice. If the status cannot be read, they are shown.
+  const declared = (await readMyPolicyStatus())?.pending.length === 0;
   return (
     <OnboardingFlow
       initialAnswers={answersFromRows(answers.data, profile.data?.display_name, viewer.timeZone)}
@@ -59,7 +63,7 @@ export default async function Page() {
       initialSkills={parseMemberSkills(skills.data)}
       countries={countryOptions()}
       zones={knownTimeZones().map((z) => ({ value: z, label: timeZoneLabel(z) }))}
-      declarations={openDeclarations()}
+      declarations={declared ? null : openDeclarations()}
     />
   );
 }

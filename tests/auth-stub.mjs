@@ -16,13 +16,21 @@
 // An address starting with "limited" always gets HTTP 429, to exercise the rate-limit message.
 // rateLimitRefresh(email, true) makes token refreshes for that account get HTTP 429 (over_request_rate_limit),
 // as Supabase Auth answers when its per-IP refresh limit is reached; the refresh token is left untouched.
+//
+// R1 additions, all off unless asked for:
+//   captcha: true    sign-up, password sign-in, reset and resend need the token 'good-captcha' (single use is not
+//                    imitated), else HTTP 400 captcha_failed, as Supabase Auth answers.
+//   database: true   the few data calls registration makes: the caller's own `members` and
+//                    `organisation_registrations` rows, get_my_policy_status and complete_registration. It imitates the
+//                    answers only. The real rules are tested by pgTAP (270_registration.test.sql).
+//   /authorize       "Google": nextGoogle() decides who comes back, or what goes wrong.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 
 const b64u = (v) => Buffer.from(typeof v === 'string' ? v : JSON.stringify(v)).toString('base64url');
 const token = () => randomBytes(24).toString('base64url');
 
-export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, accessTtl = 3600, reuseInterval = 10 } = {}) {
+export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, accessTtl = 3600, reuseInterval = 10, captcha = false, database = false } = {}) {
   // autoConfirm on: sign-up returns a session at once (email confirmation off). Off (Supabase's default):
   // sign-up sends a confirmation link, and an address that already has an account gets the same answer.
   let autoConfirm = autoConfirmAtStart;
@@ -37,6 +45,13 @@ export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, ac
   const codes = new Map(); // PKCE auth code -> { userId, challenge, method, type }
   const mail = new Map(); // email -> last link
   const log = [];
+  let google = null; // what the next "Google" visit answers (test control)
+  const members = new Map(); // user id -> { account_category, full_name, declared }
+  const organisations = []; // { member_id, ... }
+  const memberOf = (u) => {
+    if (!members.has(u.id)) members.set(u.id, { account_category: null, full_name: null, declared: false });
+    return members.get(u.id);
+  };
 
   const userJson = (u) => ({
     id: u.id,
@@ -44,9 +59,9 @@ export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, ac
     role: 'authenticated',
     email: u.email,
     email_confirmed_at: u.confirmed ? u.createdAt : null,
-    app_metadata: { provider: 'email', providers: ['email'] },
-    user_metadata: {},
-    identities: [{ id: u.id, user_id: u.id, provider: 'email', identity_data: { email: u.email } }],
+    app_metadata: { provider: u.providers?.[0] ?? 'email', providers: u.providers ?? ['email'] },
+    user_metadata: u.metadata ?? {},
+    identities: (u.providers ?? ['email']).map((provider) => ({ id: u.id, user_id: u.id, provider, identity_data: { email: u.email } })),
     created_at: u.createdAt,
     updated_at: u.createdAt,
   });
@@ -108,6 +123,12 @@ export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, ac
     const p = u.pathname;
     const b = req.method === 'POST' || req.method === 'PUT' ? await body(req) : {};
     const email = typeof b.email === 'string' ? b.email.trim().toLowerCase() : '';
+    if (
+      captcha &&
+      (['/auth/v1/signup', '/auth/v1/recover', '/auth/v1/resend'].includes(p) || (p === '/auth/v1/token' && grant === 'password')) &&
+      b.gotrue_meta_security?.captcha_token !== 'good-captcha'
+    )
+      return fail(400, 'captcha_failed', 'captcha protection: request disallowed');
     if (email.startsWith('limited')) return fail(429, 'over_request_rate_limit', 'Request rate limit reached');
     // Like Supabase Auth's max_frequency: an email to an EXISTING account within the interval is refused with
     // 429 over_email_send_rate_limit (an unknown address never gets this answer).
@@ -123,7 +144,67 @@ export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, ac
       return send(200, { ok: !!target });
     }
 
+    // ---- data calls registration makes (database: true)
+    if (database && p.startsWith('/rest/v1/')) {
+      const a = bearer(req);
+      if (a.error) return fail(...a.error);
+      const me = a.user;
+      const own = (column) => u.searchParams.get(column) === `eq.${me.id}`;
+      const row = (r) => ((req.headers.accept || '').includes('vnd.pgrst.object') ? (r ? send(200, r) : send(406, { code: 'PGRST116', message: 'no rows' })) : send(200, r ? [r] : []));
+      if (p === '/rest/v1/members' && own('id')) {
+        if (!me.confirmed) return row(null);
+        return row({ account_category: memberOf(me).account_category, onboarding_completed_at: null, closing_at: null, time_zone: null });
+      }
+      if (p === '/rest/v1/organisation_registrations' && own('member_id')) return row(organisations.find((o) => o.member_id === me.id));
+      if (p === '/rest/v1/role_assignments') return send(200, []);
+      if (p === '/rest/v1/rpc/get_my_policy_status') return send(200, { open: true, pending: memberOf(me).declared ? [] : ['terms', 'privacy', 'age_eligibility'], history: [] });
+      if (p === '/rest/v1/rpc/complete_registration') {
+        const m = memberOf(me);
+        if (m.account_category) return send(200, m.account_category);
+        if (!me.confirmed) return send(403, { code: '42501', message: 'confirm your email address first' });
+        if (!(b.p_age_18_plus && b.p_terms_agreed && b.p_privacy_acknowledged)) return send(400, { code: '22023', message: 'every declaration must be ticked' });
+        if (b.p_terms_version !== '0.1') return send(400, { code: '22023', message: 'a policy changed since the page was shown' });
+        Object.assign(m, { account_category: b.p_category, full_name: b.p_full_name, declared: true });
+        if (b.p_category === 'organisation')
+          organisations.push({ member_id: me.id, ...b.p_organisation, status: 'pending', submitted_at: new Date().toISOString() });
+        return send(200, b.p_category);
+      }
+    }
+
+    // ---- "Google" (GET /authorize): the browser comes here, then goes back to redirect_to with a code or an error.
+    if (p === '/auth/v1/authorize' && req.method === 'GET') {
+      const to = new URL(u.searchParams.get('redirect_to'));
+      const g = google;
+      google = null;
+      if (u.searchParams.get('provider') !== 'google' || !g || g.error) {
+        to.searchParams.set('error', g?.error ?? 'server_error');
+        to.searchParams.set('error_description', 'TEXT-FROM-THE-PROVIDER');
+      } else {
+        // Like Supabase Auth: one user per address; an existing account gets the identity, an unconfirmed one is
+        // confirmed by a provider that vouches for the address.
+        let user = users.get(g.email);
+        if (!user) {
+          user = { id: randomUUID(), email: g.email, password: null, confirmed: false, createdAt: new Date().toISOString(), providers: [] };
+          users.set(g.email, user);
+        }
+        user.providers = [...new Set([...(user.providers ?? ['email']), 'google'])];
+        user.metadata = { full_name: g.name, ...g.metadata };
+        if (g.verified !== false) user.confirmed = true;
+        const code = token();
+        codes.set(code, { userId: user.id, challenge: u.searchParams.get('code_challenge'), method: u.searchParams.get('code_challenge_method'), type: 'oauth' });
+        to.searchParams.set('code', code);
+      }
+      res.writeHead(302, { location: to.toString() });
+      return res.end();
+    }
+
     // ---- Auth API
+    if (p === '/auth/v1/resend' && req.method === 'POST') {
+      const user = users.get(email);
+      if (user && emailInterval.has(email)) return fail(429, 'over_email_send_rate_limit', 'For security purposes, you can only request this after 60 seconds.');
+      if (user && !user.confirmed) sendLink(req, user, 'signup', b, u.searchParams.get('redirect_to') || '');
+      return send(200, {});
+    }
     if (p === '/auth/v1/signup' && req.method === 'POST') {
       if (!email || typeof b.password !== 'string') return fail(400, 'validation_failed', 'missing');
       if (b.password.length < 6) return send(422, { code: 'weak_password', msg: 'weak', weak_password: { reasons: ['length'] } });
@@ -230,6 +311,14 @@ export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, ac
     /** Creates a confirmed account directly (no request through the app). */
     createUser(email, password, { accessTtl: ttl } = {}) {
       users.set(email.toLowerCase(), { id: randomUUID(), email: email.toLowerCase(), password, confirmed: true, createdAt: new Date().toISOString(), accessTtl: ttl });
+    },
+    /** Who comes back from the next "Google" visit: { email, name, verified, metadata }, or { error }. */
+    nextGoogle(answer) { google = answer; },
+    /** What the imitated database holds for an address, and how many accounts the address has. */
+    record(email) {
+      const all = [...users.values()].filter((x) => x.email === email.toLowerCase());
+      const u = all[0];
+      return { accounts: all.length, providers: u?.providers ?? ['email'], member: u ? members.get(u.id) ?? null : null, organisations: organisations.filter((o) => o.member_id === u?.id) };
     },
     mailTo: (email) => mail.get(email.toLowerCase()) ?? null,
     /** Switches email confirmation off (true) or on (false) for the sign-ups that follow. */

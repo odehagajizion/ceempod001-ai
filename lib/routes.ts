@@ -37,6 +37,8 @@ export const ROUTES = {
   // L2: an existing member confirms the sign-up declarations (first publication, or a change that asks members to act).
   legalAccept: { href: '/legal/accept', title: 'Confirm your declarations', area: 'legal', status: 'live', purpose: 'Confirm the sign-up declarations against the policies in force (L2).' },
   resetPassword: { href: '/reset-password', title: 'Choose a new password', area: 'auth', status: 'live', purpose: 'Set a new password from a reset link.' },
+  registerComplete: { href: '/register/complete', title: 'Finish creating your account', area: 'onboarding', status: 'live', purpose: 'Choose how you are joining and confirm the declarations, after your email address is confirmed.' },
+  registerOrganisation: { href: '/register/organisation', title: 'Your organisation’s registration', area: 'onboarding', status: 'live', purpose: 'Where your organisation’s registration stands.' },
   onboarding: { href: '/onboarding', title: 'Onboarding', area: 'onboarding', status: 'live', purpose: 'A five-step onboarding after you sign up, saved to your account as you go. Your answers stay private.' },
 
   // The five destinations (handoff §1, §7)

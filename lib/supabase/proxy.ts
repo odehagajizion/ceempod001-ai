@@ -51,7 +51,8 @@ export async function updateSession(request: NextRequest) {
     });
     // getUser() asks the auth service, so a revoked or expired session is not trusted from the cookie alone.
     const { data, error } = await supabase.auth.getUser();
-    signedIn = !error && !!data.user;
+    // Only a confirmed email address counts (R1), as in lib/viewer.ts.
+    signedIn = !error && !!data.user?.email_confirmed_at;
     // HTTP 429: the auth service refused to look at the request at all, so the refresh token was neither used
     // nor revoked. auth-js still clears the session when the access token has expired; those deletions are
     // dropped here so the person stays signed in once the limit passes. Writes of new tokens (a refresh that

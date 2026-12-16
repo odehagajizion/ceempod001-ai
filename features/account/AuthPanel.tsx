@@ -15,9 +15,24 @@ import {
 } from '@/lib/auth/policy';
 import { DECLARATIONS, SIGN_UP_CLOSED } from '@/lib/legal/declaration-text';
 import type { DeclarationErrors, DeclarationItem } from '@/lib/legal/declarations';
+import {
+  FIELD_ORDER,
+  readRegistration,
+  validateRegistration,
+  type AccountCategory,
+  type RegistrationErrors,
+} from '@/lib/registration';
 import { DeclarationFields } from '../legal/DeclarationFields';
 import { SessionExpiredNotice } from '../states/AppStates';
-import { signInAction, signUpAction, type AuthFormState } from './actions';
+import {
+  resendConfirmationAction,
+  signInAction,
+  signUpAction,
+  type AuthFormState,
+  type ResendState,
+} from './actions';
+import { CategoryChoice, ChosenCategory, GoogleButton, RegistrationFields } from './RegistrationParts';
+import { Turnstile } from './Turnstile';
 import styles from './account.module.css';
 
 export type { AuthMode };
@@ -44,6 +59,15 @@ export function AuthNotice({ reason }: { reason: NoticeReason | null }) {
         </span>
       </p>
     );
+  if (reason === 'google-failed')
+    return (
+      <p className={styles.notice} role="status">
+        <AppIcon name="info" size={18} />
+        <span>
+          Signing in with Google did not finish. Nothing has changed. Try again, or use your email address.
+        </span>
+      </p>
+    );
   return null;
 }
 
@@ -66,6 +90,62 @@ export function useFocusOnChange<T>(value: T) {
   return ref;
 }
 
+function AccountSwitch({ signUp }: { signUp: boolean }) {
+  return (
+    <nav aria-label="Account" className={styles.switch}>
+      <Link href="/sign-in" className={styles.switchLink} aria-current={!signUp ? 'page' : undefined}>
+        Sign in
+      </Link>
+      <Link href="/sign-up" className={styles.switchLink} aria-current={signUp ? 'page' : undefined}>
+        Create account
+      </Link>
+    </nav>
+  );
+}
+
+/** /sign-up: how someone wants to join, before any form (R1). */
+export function SignUpChoice({ available }: { available: boolean }) {
+  return (
+    <section className={styles.panel} aria-labelledby="auth-title">
+      <AccountSwitch signUp />
+      <h1 id="auth-title" className={styles.title}>
+        Welcome to Ceempod
+      </h1>
+      <p className={styles.lead}>
+        <strong>How would you like to join?</strong> Choose the account that best describes how you intend to
+        participate in the Ceempod ecosystem.
+      </p>
+      {!available && <NotConfiguredNotice />}
+      <CategoryChoice base="/sign-up" />
+      <p className={styles.alt}>
+        Already have an account? <Link href="/sign-in">Sign in</Link>
+      </p>
+    </section>
+  );
+}
+
+const RESEND_IDLE: ResendState = { status: 'idle' };
+
+/** Ask for the confirmation email again. The answer never says whether the address has an account. */
+function ResendConfirmation({ email, captchaSiteKey }: { email: string; captchaSiteKey: string | null }) {
+  const [state, act, pending] = useActionState(resendConfirmationAction, RESEND_IDLE);
+  return (
+    <form action={act} className={styles.form} aria-busy={pending} data-resend>
+      <input type="hidden" name="email" value={email} />
+      <p>Nothing after a few minutes? Check your spam folder, or ask for another link.</p>
+      <Turnstile siteKey={captchaSiteKey} resetOn={state} />
+      <Button type="submit" variant="secondary" disabled={pending}>
+        {pending ? 'Sending…' : 'Send the link again'}
+      </Button>
+      <p role={state.status === 'error' ? 'alert' : undefined} aria-live="polite" data-resend-result>
+        {state.status === 'sent' &&
+          'If this address is waiting to be confirmed, we have sent another link. Use the newest one.'}
+        {state.status === 'error' && state.message}
+      </p>
+    </form>
+  );
+}
+
 /**
  * One sign-in / sign-up experience for everyone (learners and builders alike). The two modes share this
  * panel and switch by URL, so each is linkable. Input is checked here first, then again on the server.
@@ -77,6 +157,9 @@ export function AuthPanel({
   next = '',
   available,
   declarations = null,
+  category = 'individual',
+  google = false,
+  captchaSiteKey = null,
 }: {
   mode: AuthMode;
   reason?: NoticeReason | null;
@@ -84,13 +167,19 @@ export function AuthPanel({
   available: boolean;
   /** L2: the declarations in force for sign-up; null when the required policies are not published (closed). */
   declarations?: readonly DeclarationItem[] | null;
+  /** R1: which way to join the sign-up form is for. */
+  category?: AccountCategory;
+  /** R1: the Google provider is switched on and sign-up is open. */
+  google?: boolean;
+  /** R1: the public Turnstile site key, or null when there is no CAPTCHA. */
+  captchaSiteKey?: string | null;
 }) {
   const signUp = mode === 'sign-up';
   const [state, formAction, pending] = useActionState(signUp ? signUpAction : signInAction, IDLE);
   const [show, setShow] = useState(false);
-  const [clientErrors, setClientErrors] = useState<(CredentialErrors & DeclarationErrors) | null>(
-    null,
-  );
+  const [clientErrors, setClientErrors] = useState<
+    (CredentialErrors & DeclarationErrors & RegistrationErrors) | null
+  >(null);
   const [ticked, setTicked] = useState<string[] | null>(null);
   const closed = signUp && !declarations;
   const errors = clientErrors ?? (state.status === 'error' ? (state.fields ?? {}) : {});
@@ -100,11 +189,15 @@ export function AuthPanel({
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     const data = new FormData(event.currentTarget);
-    const e: CredentialErrors & DeclarationErrors = validateCredentials(
-      mode,
-      String(data.get('email') ?? ''),
-      String(data.get('password') ?? ''),
-    );
+    const e: CredentialErrors & DeclarationErrors & RegistrationErrors = {
+      ...(signUp ? validateRegistration(readRegistration(data, category)) : {}),
+      ...validateCredentials(
+        mode,
+        String(data.get('email') ?? ''),
+        String(data.get('password') ?? ''),
+      ),
+    };
+    delete e.orgEmail; // here the organisation's official address is the email address above
     // L2: every declaration box must be ticked (the server checks again, with the versions).
     const nowTicked = (declarations ?? []).map((d) => d.field).filter((f) => data.get(f) === 'yes');
     for (const d of declarations ?? [])
@@ -114,7 +207,14 @@ export function AuthPanel({
       event.preventDefault();
       setClientErrors(e);
       setTicked(nowTicked);
-      const first = e.email ? 'auth-email' : e.password ? 'auth-password' : null;
+      const detail = FIELD_ORDER.find((f) => e[f]);
+      const first = detail
+        ? `reg-${detail}`
+        : e.email
+          ? 'auth-email'
+          : e.password
+            ? 'auth-password'
+            : null;
       // Otherwise the first unticked declaration (found directly: the error state has not rendered yet).
       const box = (declarations ?? []).find((d) => !nowTicked.includes(d.field));
       if (first) document.getElementById(first)?.focus();
@@ -131,32 +231,26 @@ export function AuthPanel({
 
   return (
     <section className={styles.panel} aria-labelledby="auth-title">
-      <nav aria-label="Account" className={styles.switch}>
-        <Link
-          href="/sign-in"
-          className={styles.switchLink}
-          aria-current={!signUp ? 'page' : undefined}
-        >
-          Sign in
-        </Link>
-        <Link
-          href="/sign-up"
-          className={styles.switchLink}
-          aria-current={signUp ? 'page' : undefined}
-        >
-          Create account
-        </Link>
-      </nav>
+      <AccountSwitch signUp={signUp} />
 
       <h1 id="auth-title" className={styles.title}>
-        {signUp ? 'Join Ceempod' : 'Welcome back'}
+        {!signUp
+          ? 'Welcome back'
+          : closed
+            ? 'Join Ceempod'
+            : category === 'organisation'
+              ? 'Register your organisation'
+              : 'Create your account'}
       </h1>
       <p className={styles.lead}>
         {signUp
-          ? 'One account for everyone, whether you are here to learn, to build, or both.'
+          ? category === 'organisation'
+            ? 'You create your own account as the contact person. Ceempod reviews the organisation before it can use the platform.'
+            : 'One account, whether you are here to learn, to build, or both.'
           : 'Sign in to see your Pod, your projects and what needs you next.'}
       </p>
 
+      {signUp && !closed && <ChosenCategory category={category} base="/sign-up" />}
       {!signUp && <AuthNotice reason={reason} />}
       {!available && <NotConfiguredNotice />}
 
@@ -165,8 +259,9 @@ export function AuthPanel({
           <h2 className={styles.resultTitle}>Check your email</h2>
           <p>
             If this address can be used for a new account, we have sent a link to confirm it. Open
-            the link on this device to finish creating your account.
+            the link in this browser to finish creating your account.
           </p>
+          {state.email && <ResendConfirmation email={state.email} captchaSiteKey={captchaSiteKey} />}
         </div>
       ) : closed ? (
         <p className={styles.notice} role="status" data-signup-closed>
@@ -188,9 +283,18 @@ export function AuthPanel({
             </div>
           )}
           <input type="hidden" name="next" value={next} />
+          {signUp && (
+            <RegistrationFields
+              category={category}
+              values={state.status === 'error' ? state.values : undefined}
+              errors={errors}
+              askOfficialEmail={false}
+            />
+          )}
           <TextField
             id="auth-email"
-            label="Email address"
+            label={signUp && category === 'organisation' ? 'Official email address' : 'Email address'}
+            hint={signUp && category === 'organisation' ? 'You sign in with this address.' : undefined}
             type="email"
             name="email"
             autoComplete="email"
@@ -233,6 +337,7 @@ export function AuthPanel({
               ticked={ticked ?? (state.status === 'error' ? (state.ticked ?? []) : [])}
             />
           )}
+          <Turnstile siteKey={captchaSiteKey} resetOn={state} />
           <Button type="submit" block disabled={pending}>
             {pending
               ? signUp
@@ -243,6 +348,10 @@ export function AuthPanel({
                 : 'Sign in'}
           </Button>
         </form>
+      )}
+
+      {google && !closed && state.status !== 'check-email' && (
+        <GoogleButton category={signUp ? category : undefined} next={next} />
       )}
 
       {signUp && (

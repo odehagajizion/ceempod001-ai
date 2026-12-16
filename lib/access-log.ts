@@ -105,6 +105,11 @@ export function describe(e: LogEntry): Described {
       return { ...base, what: 'Set you up as the first Guild lead', detail: `Role: ${role(d.role)}` };
     case 'onboarding.completed':
       return { ...base, what: 'Finished setting up your account', detail: '' };
+    // R1: registration. The category is not repeated here.
+    case 'registration.completed':
+      return { ...base, what: 'Created your account', detail: '' };
+    case 'organisation.registered':
+      return { ...base, what: 'Sent an organisation registration', detail: '' };
     case 'goal.created':
       return { ...base, what: 'Added a learning goal', detail: d.focus_skill ? `Skill: ${skill(d.focus_skill)}` : '' };
     case 'goal.closed':

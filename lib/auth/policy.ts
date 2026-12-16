@@ -55,7 +55,7 @@ export function validateNewPassword(password: string, confirm: string): Credenti
 export const hasErrors = (e: CredentialErrors) => Object.keys(e).length > 0;
 
 /** Fixed notice codes for the sign-in page. Anything else shows nothing and is never echoed. */
-export const NOTICE_REASONS = ['expired', 'signed-out', 'link-expired'] as const;
+export const NOTICE_REASONS = ['expired', 'signed-out', 'link-expired', 'google-failed'] as const;
 export type NoticeReason = (typeof NOTICE_REASONS)[number];
 export function noticeReason(value: unknown): NoticeReason | null {
   return typeof value === 'string' && (NOTICE_REASONS as readonly string[]).includes(value)
@@ -120,6 +120,7 @@ export type AuthFailure =
   | 'weak-password'
   | 'account-exists'
   | 'same-password'
+  | 'captcha'
   | 'not-configured'
   | 'unavailable';
 
@@ -133,6 +134,7 @@ export const FAILURE_MESSAGES: Record<AuthFailure, string> = {
   'account-exists':
     'We could not create an account with those details. If you already have one, sign in or reset your password.',
   'same-password': 'Choose a password you have not used for this account before.',
+  captcha: 'We could not confirm that you are not a robot. Complete the check again, then retry.',
   'not-configured': 'Accounts are not open yet. Nothing you entered was sent.',
   unavailable: 'We could not do that just now. Try again in a few minutes.',
 };
@@ -143,6 +145,7 @@ export function classifyAuthError(error: { code?: unknown; status?: unknown } | 
   if (code === 'invalid_credentials') return 'invalid-credentials';
   if (code === 'email_not_confirmed') return 'email-not-confirmed';
   if (code.startsWith('over_') || status === 429) return 'rate-limited';
+  if (code === 'captcha_failed') return 'captcha';
   if (code === 'weak_password') return 'weak-password';
   if (code === 'user_already_exists' || code === 'email_exists') return 'account-exists';
   if (code === 'same_password') return 'same-password';

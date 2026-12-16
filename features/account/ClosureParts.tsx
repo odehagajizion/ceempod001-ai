@@ -7,6 +7,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Checkbox, TextField, TextareaField } from '@/components/ui/Field';
 import { REMOVAL_NOTE_MAX } from '@/lib/closure';
 import { cancelClosureAction, carryOutClosureAction, requestClosureAction, type ClosureState } from './closure-actions';
+import { Turnstile } from './Turnstile';
 import styles from './settings.module.css';
 
 const IDLE: ClosureState = { status: 'idle' };
@@ -23,7 +24,13 @@ function Outcome({ state }: { state: ClosureState }) {
 }
 
 /** L3-2, L3-3, L3-7: ask to close the account, after re-entering the password and confirming. */
-export function CloseAccountForm({ mfaRequired }: { mfaRequired: boolean }) {
+export function CloseAccountForm({
+  mfaRequired,
+  captchaSiteKey = null,
+}: {
+  mfaRequired: boolean;
+  captchaSiteKey?: string | null;
+}) {
   const [state, act, pending] = useActionState(requestClosureAction, IDLE);
   const [confirming, setConfirming] = useState(false);
   const form = useRef<HTMLFormElement>(null);
@@ -39,6 +46,7 @@ export function CloseAccountForm({ mfaRequired }: { mfaRequired: boolean }) {
       <TextField label="Your password" name="password" type="password" autoComplete="current-password" required
         hint={mfaRequired ? 'You will also be asked for a code from your authenticator app.' : undefined} />
       <Checkbox name="understand" value="yes" label="I understand what is erased, what is kept for others, and that my account closes after 14 days." />
+      <Turnstile siteKey={captchaSiteKey} resetOn={state} />
       <Outcome state={state} />
       <Button variant="secondary" onClick={() => setConfirming(true)} disabled={pending}>
         Close my account
