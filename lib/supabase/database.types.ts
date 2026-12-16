@@ -125,14 +125,14 @@ isOneToOne: false
                   ]
                 },"members": {
                   Row: {
-                    "closing_at": string | null,"created_at": string,"id": string,"locale": string | null,"onboarding_completed_at": string | null,"time_zone": string | null
+                    "account_category": string | null,"closing_at": string | null,"created_at": string,"full_name": string | null,"id": string,"locale": string | null,"onboarding_completed_at": string | null,"time_zone": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "closing_at"?: string | null,"created_at"?: string,"id": string,"locale"?: string | null,"onboarding_completed_at"?: string | null,"time_zone"?: string | null
+                    "account_category"?: string | null,"closing_at"?: string | null,"created_at"?: string,"full_name"?: string | null,"id": string,"locale"?: string | null,"onboarding_completed_at"?: string | null,"time_zone"?: string | null
                   }
                   Update: {
-                    "closing_at"?: string | null,"created_at"?: string,"id"?: string,"locale"?: string | null,"onboarding_completed_at"?: string | null,"time_zone"?: string | null
+                    "account_category"?: string | null,"closing_at"?: string | null,"created_at"?: string,"full_name"?: string | null,"id"?: string,"locale"?: string | null,"onboarding_completed_at"?: string | null,"time_zone"?: string | null
                   }
                   Relationships: [
                     
@@ -153,6 +153,26 @@ isOneToOne: false
       foreignKeyName: "onboarding_answers_member_id_fkey"
       columns: ["member_id"]
 isOneToOne: true
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"organisation_registrations": {
+                  Row: {
+                    "category": string,"contact_position": string,"description": string,"id": string,"member_id": string,"name": string,"official_email": string,"status": string,"submitted_at": string,"website": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "category": string,"contact_position": string,"description": string,"id"?: string,"member_id": string,"name": string,"official_email": string,"status"?: string,"submitted_at"?: string,"website"?: string | null
+                  }
+                  Update: {
+                    "category"?: string,"contact_position"?: string,"description"?: string,"id"?: string,"member_id"?: string,"name"?: string,"official_email"?: string,"status"?: string,"submitted_at"?: string,"website"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "organisation_registrations_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
       referencedRelation: "members"
       referencedColumns: ["id"]
     }
@@ -319,6 +339,9 @@ isOneToOne: false
                            },
 "complete_onboarding":
 { Args: { "p_conduct_version": string,"p_time_zone"?: string }; Returns: string
+                           },
+"complete_registration":
+{ Args: { "p_age_18_plus": boolean,"p_age_version": string,"p_category": string,"p_full_name": string,"p_organisation"?: Json,"p_privacy_acknowledged": boolean,"p_privacy_version": string,"p_terms_agreed": boolean,"p_terms_version": string }; Returns: string
                            },
 "create_goal":
 { Args: { "p_focus_skill": string,"p_title": string,"p_why"?: string }; Returns: string

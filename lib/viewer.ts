@@ -34,6 +34,8 @@ export interface Viewer {
   timeZone?: string;
   /** Onboarding finished (members.onboarding_completed_at, C2); undefined when unreadable. */
   onboardingComplete?: boolean;
+  /** R1: registration is complete (a category is set, or onboarding finished before R1); undefined when unreadable. */
+  registered?: boolean;
   /** L3a: when the member asked to close their account (members.closing_at); undefined when not closing. */
   closingAt?: string;
 }
@@ -44,7 +46,8 @@ export const getViewer = cache(async (): Promise<Viewer> => {
   const supabase = await createAuthClient();
   if (!supabase) return SIGNED_OUT;
   const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) return SIGNED_OUT;
+  // R1: an identity whose email address is not confirmed is not a signed-in person, whatever its cookie says.
+  if (error || !data.user?.email_confirmed_at) return SIGNED_OUT;
   const userId = data.user.id;
   // Factor state from the Auth service's answer to getUser (fresh on every request), never from the token.
   const verifiedTotp = hasVerifiedTotp(data.user.factors);
@@ -69,16 +72,17 @@ type AuthClient = NonNullable<Awaited<ReturnType<typeof createAuthClient>>>;
 async function readMember(
   supabase: AuthClient,
   userId: string,
-): Promise<Pick<Viewer, 'timeZone' | 'onboardingComplete' | 'closingAt'>> {
+): Promise<Pick<Viewer, 'timeZone' | 'onboardingComplete' | 'registered' | 'closingAt'>> {
   const { data, error } = await supabase
     .from('members')
-    .select('time_zone, onboarding_completed_at, closing_at')
+    .select('time_zone, onboarding_completed_at, closing_at, account_category')
     .eq('id', userId)
     .maybeSingle();
   if (error || !data) return {};
   return {
     timeZone: typeof data.time_zone === 'string' && data.time_zone ? data.time_zone : undefined,
     onboardingComplete: data.onboarding_completed_at !== null,
+    registered: data.account_category !== null || data.onboarding_completed_at !== null,
     closingAt: typeof data.closing_at === 'string' ? data.closing_at : undefined,
   };
 }

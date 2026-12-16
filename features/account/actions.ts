@@ -2,7 +2,8 @@
 
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { authConfig, clientIpHeader } from '@/lib/auth/config';
+import { authConfig, clientIpHeader, turnstileSiteKey } from '@/lib/auth/config';
+import { logAuthEvent } from '@/lib/auth/events';
 import {
   FAILED_SIGN_IN_MIN_MS,
   FAILURE_MESSAGES,
@@ -22,6 +23,14 @@ import {
   readDeclarations,
   type DeclarationErrors,
 } from '@/lib/legal/declarations';
+import {
+  parseCategory,
+  readRegistration,
+  validateRegistration,
+  type RegistrationDetails,
+  type RegistrationErrors,
+} from '@/lib/registration';
+import { keepDraft } from '@/lib/registration-data';
 import { createAuthClient } from '@/lib/supabase/server';
 import { hasFreshRecovery } from '@/lib/viewer';
 
@@ -38,21 +47,33 @@ export type AuthFormState =
   | {
       status: 'error';
       message?: string;
-      fields?: CredentialErrors & DeclarationErrors;
+      fields?: CredentialErrors & DeclarationErrors & RegistrationErrors;
       email?: string;
       /** The declaration boxes that were ticked, so a refused form keeps them (L2). */
       ticked?: string[];
+      /** What was typed at sign-up, so a refused form keeps it (R1). Never the password. */
+      values?: RegistrationDetails;
     }
   | { status: 'check-email'; email?: string }
   | { status: 'sent' }
   | { status: 'updated' };
 
 const text = (v: FormDataEntryValue | null) => (typeof v === 'string' ? v : '');
-const failed = (f: AuthFailure, email?: string): AuthFormState => ({
-  status: 'error',
-  message: FAILURE_MESSAGES[f],
-  email,
-});
+const failed = (f: AuthFailure, email?: string): AuthFormState => {
+  if (f === 'rate-limited') logAuthEvent('rate-limited');
+  if (f === 'captcha') logAuthEvent('captcha-refused');
+  return { status: 'error', message: FAILURE_MESSAGES[f], email };
+};
+
+/**
+ * The CAPTCHA token from the form (R1). Supabase Auth checks it with the provider; this only refuses a form that has
+ * none, before anything is sent or counted. With no site key configured there is no CAPTCHA: token undefined.
+ */
+function captcha(form: FormData): { ok: boolean; token?: string } {
+  if (!turnstileSiteKey()) return { ok: true };
+  const token = text(form.get('cf-turnstile-response'));
+  return token && token.length <= 2048 ? { ok: true, token } : { ok: false };
+}
 
 /** The visitor's address, only from the header the host is trusted to set (null when none is configured). */
 async function visitor(): Promise<string | null> {
@@ -76,6 +97,8 @@ export async function signInAction(_: AuthFormState, form: FormData): Promise<Au
   if (hasErrors(fields)) return { status: 'error', fields, email };
   const supabase = await createAuthClient();
   if (!supabase) return failed('not-configured', email);
+  const challenge = captcha(form);
+  if (!challenge.ok) return failed('captcha', email);
   const account = accountKey(email);
   const client = await visitor();
   const accountFromClient = accountClientKey(account, client);
@@ -90,7 +113,11 @@ export async function signInAction(_: AuthFormState, form: FormData): Promise<Au
   let failure: AuthFailure | null = null;
   const started = Date.now();
   try {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+      options: { captchaToken: challenge.token },
+    });
     if (error) failure = classifyAuthError(error);
   } finally {
     // Only a wrong email or password stays counted (confirmed). A success, the service's own rate limit or an
@@ -135,27 +162,41 @@ async function allowEmail(email: string): Promise<boolean> {
 export async function signUpAction(_: AuthFormState, form: FormData): Promise<AuthFormState> {
   const email = text(form.get('email')).trim();
   const password = text(form.get('password'));
+  // R1: only the two known categories. It is what the person says they are, and gives no access.
+  const category = parseCategory(form.get('category')) ?? 'individual';
+  const values = { ...readRegistration(form, category), orgEmail: category === 'organisation' ? email.toLowerCase() : '' };
   // L2: no account without the three declarations, and none at all while the required policies are not published.
   // Checked here, on the server, so a direct request to this action cannot skip them. They are recorded after the
   // email address is confirmed (onboarding's last step), against the same versions.
   const declarations = openDeclarations();
-  if (!declarations) return { status: 'error', message: SIGN_UP_CLOSED, email };
+  if (!declarations) return { status: 'error', message: SIGN_UP_CLOSED, email, values };
   const ticked = declarations.map((d) => d.field).filter((f) => form.get(f) === 'yes');
   const declared = readDeclarations(form, declarations);
   const fields = {
+    // With email sign-up the organisation's official address is the sign-in address: one field, one message.
+    ...{ ...validateRegistration(values), orgEmail: undefined },
     ...validateCredentials('sign-up', email, password),
     ...(declared.ok ? {} : declared.errors),
   };
-  if (hasErrors(fields)) return { status: 'error', fields, email, ticked };
+  if (!declared.ok || Object.values(fields).some(Boolean))
+    return { status: 'error', fields, email, ticked, values };
+  const refuse = (f: AuthFailure): AuthFormState => ({ ...failed(f, email), ticked, values }) as AuthFormState;
   const config = authConfig();
   const supabase = await createAuthClient();
-  if (!config || !supabase) return failed('not-configured', email);
-  if (!(await allowEmail(email))) return failed('rate-limited', email);
-  // No metadata is sent: roles and participation are never set from the sign-up form.
+  if (!config || !supabase) return refuse('not-configured');
+  const challenge = captcha(form);
+  if (!challenge.ok) return refuse('captcha');
+  if (!(await allowEmail(email))) return refuse('rate-limited');
+  // Kept in this browser only, for every address alike, so the answer does not show whether it has an account.
+  await keepDraft({ via: 'email', email, details: values, versions: declared.versions });
+  // No metadata is sent: the category, roles and participation are never read from it.
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { emailRedirectTo: callbackUrl(config.siteUrl, '/onboarding') },
+    options: {
+      emailRedirectTo: callbackUrl(config.siteUrl, '/onboarding'),
+      captchaToken: challenge.token,
+    },
   });
   if (error) {
     const failure = classifyAuthError(error);
@@ -165,11 +206,50 @@ export async function signUpAction(_: AuthFormState, form: FormData): Promise<Au
     // The service's per-address email interval only applies to addresses that already have an account, so
     // reporting it would reveal them (C1 check V7). It gets the neutral answer too.
     if (isEmailInterval(error)) return { status: 'check-email', email };
-    return failed(failure, email);
+    return refuse(failure);
   }
-  // With email confirmation on (required for launch), there is no session until the link is opened.
-  if (!data.session) return { status: 'check-email', email };
-  redirect('/onboarding');
+  // With email confirmation on there is no session until the link is opened. A session here means confirmation is
+  // switched off in the Supabase project: nobody has proved the address is theirs, so the session is refused (R1).
+  if (data.session) {
+    logAuthEvent('confirmation-switched-off');
+    await supabase.auth.signOut({ scope: 'local' });
+    return refuse('unavailable');
+  }
+  return { status: 'check-email', email };
+}
+
+export type ResendState = { status: 'idle' } | { status: 'sent' } | { status: 'error'; message: string };
+
+/**
+ * Sends the confirmation email again (R1). Counted with the sign-up and reset emails for the address, so it cannot be
+ * used to flood someone. Every outcome that depends on the address gets the same answer.
+ */
+export async function resendConfirmationAction(_: ResendState, form: FormData): Promise<ResendState> {
+  const refuse = (f: AuthFailure): ResendState => {
+    failed(f);
+    return { status: 'error', message: FAILURE_MESSAGES[f] };
+  };
+  const email = text(form.get('email')).trim();
+  if (validateEmail(email)) return refuse('unavailable');
+  const config = authConfig();
+  const supabase = await createAuthClient();
+  if (!config || !supabase) return refuse('not-configured');
+  const challenge = captcha(form);
+  if (!challenge.ok) return refuse('captcha');
+  if (!(await allowEmail(email))) return refuse('rate-limited');
+  const { error } = await supabase.auth.resend({
+    type: 'signup',
+    email,
+    options: {
+      emailRedirectTo: callbackUrl(config.siteUrl, '/onboarding'),
+      captchaToken: challenge.token,
+    },
+  });
+  if (error && !isEmailInterval(error)) {
+    const failure = classifyAuthError(error);
+    if (failure === 'rate-limited' || failure === 'captcha') return refuse(failure);
+  }
+  return { status: 'sent' };
 }
 
 export async function requestPasswordResetAction(
@@ -182,9 +262,12 @@ export async function requestPasswordResetAction(
   const config = authConfig();
   const supabase = await createAuthClient();
   if (!config || !supabase) return failed('not-configured', email);
+  const challenge = captcha(form);
+  if (!challenge.ok) return failed('captcha', email);
   if (!(await allowEmail(email))) return failed('rate-limited', email);
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: callbackUrl(config.siteUrl, '/reset-password'),
+    captchaToken: challenge.token,
   });
   // Only a rate limit that does not depend on the address is reported (the service's per-IP limit; Ceempod's
   // own address-count limit is checked above). Any other outcome, including the service's per-address email
@@ -192,6 +275,8 @@ export async function requestPasswordResetAction(
   // used to find out which addresses have accounts.
   if (error && !isEmailInterval(error) && classifyAuthError(error) === 'rate-limited')
     return failed('rate-limited', email);
+  // The CAPTCHA answer does not depend on the address either.
+  if (error && classifyAuthError(error) === 'captcha') return failed('captcha', email);
   return { status: 'sent' };
 }
 

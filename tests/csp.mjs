@@ -6,7 +6,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as playwright from 'playwright';
-import { VIEWPORTS, root, sessionCookie, startServer, testPassword, tickDeclarations, useTestSession } from './lib.mjs';
+import { VIEWPORTS, fillName, root, sessionCookie, startServer, testPassword, tickDeclarations, useTestSession } from './lib.mjs';
 
 const ENGINE = process.env.BROWSER || 'chromium';
 if (!['chromium', 'webkit', 'firefox'].includes(ENGINE)) throw new Error(`Unknown BROWSER "${ENGINE}"`);
@@ -128,9 +128,10 @@ try {
   server.stub.setAutoConfirm(false);
   try {
     const up = await pageIn(false);
-    await up.goto(server.url + '/sign-up', { waitUntil: 'networkidle' });
+    await up.goto(server.url + '/sign-up?as=individual', { waitUntil: 'networkidle' });
     await up.fill('#auth-email', `csp-up-${Date.now()}@example.test`);
     await up.fill('#auth-password', testPassword());
+    await fillName(up); // R1
     await tickDeclarations(up); // L2 (the test policy fixture is on for this server)
     await up.click('button[type="submit"]');
     await up.waitForSelector('main [role="status"]', { timeout: 15000 });

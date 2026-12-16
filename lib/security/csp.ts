@@ -3,7 +3,9 @@
  *
  * What the app actually loads (inventory, 23 Nov 2026): its own scripts and styles (Next.js), self-hosted fonts
  * (/fonts), its own images and one data: image (the MFA QR code), and requests to its own origin only (Supabase is
- * called from the server, never from the browser). No third-party scripts, frames, fonts or analytics.
+ * called from the server, never from the browser). No third-party scripts, frames, fonts or analytics, with one
+ * exception (R1): when a Turnstile site key is set, the CAPTCHA's frame from challenges.cloudflare.com. Its script is
+ * added by the app's own code, which 'strict-dynamic' allows, so script-src names no other site.
  *
  * Scripts: a per-request nonce with 'strict-dynamic'. Next.js reads the nonce from this header and puts it on its
  * own scripts; nothing else runs. No 'unsafe-inline', and no 'unsafe-eval' outside development (React's dev build
@@ -21,11 +23,13 @@ export interface CspOptions {
   development?: boolean;
   /** The site is served over https (production and previews). */
   https?: boolean;
+  /** A Turnstile site key is set: allow the CAPTCHA's frame. */
+  captcha?: boolean;
 }
 
 const NONCE = /^[A-Za-z0-9+/_-]{16,}={0,2}$/;
 
-export function buildCsp({ nonce, development = false, https = false }: CspOptions): string {
+export function buildCsp({ nonce, development = false, https = false, captcha = false }: CspOptions): string {
   if (!NONCE.test(nonce)) throw new Error('invalid CSP nonce');
   const directives: [string, ...string[]][] = [
     ['default-src', "'self'"],
@@ -42,6 +46,7 @@ export function buildCsp({ nonce, development = false, https = false }: CspOptio
     ['font-src', "'self'"],
     ['connect-src', "'self'", ...(development ? ['ws:'] : [])],
     ['frame-src', "'none'"],
+    ...(captcha ? [['frame-src', 'https://challenges.cloudflare.com'] as [string, string]] : []),
     ['object-src', "'none'"],
     ['base-uri', "'none'"],
     ['form-action', "'self'"],

@@ -7,7 +7,14 @@ import { API, PUBLISHABLE, fixtureSession } from './setup.mjs';
 
 const AMARA = 'b1000000-0000-4000-8000-000000000001';
 const TUNDE = 'b1000000-0000-4000-8000-000000000002';
-const TABLES = ['members', 'profiles', 'role_assignments', 'declared_links', 'access_log_entries'];
+const TABLES = [
+  'members',
+  'profiles',
+  'role_assignments',
+  'declared_links',
+  'access_log_entries',
+  'organisation_registrations',
+];
 
 const rest = (path, token, init = {}) =>
   fetch(`${API}/rest/v1/${path}`, {

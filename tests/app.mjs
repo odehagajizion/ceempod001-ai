@@ -2,7 +2,7 @@
 // Usage: npm run build && node tests/app.mjs
 import AxeBuilder from '@axe-core/playwright';
 import { request as httpRequest } from 'node:http';
-import { startServer, newPage, pageFor, launch, open, useTestSession, sessionCookie, signInAs, testPassword, tickDeclarations, VIEWPORTS, TARGET } from './lib.mjs';
+import { startServer, newPage, pageFor, launch, open, useTestSession, sessionCookie, signInAs, testPassword, fillName, tickDeclarations, VIEWPORTS, TARGET } from './lib.mjs';
 
 if (TARGET !== 'next') { console.log('tests/app.mjs applies to the Next.js app only (TARGET=next).'); process.exit(0); }
 
@@ -225,6 +225,7 @@ const stubFromBrowser = (page) => {
 const signInWith = async (page, email, password) => {
   await page.fill('#auth-email', email);
   await page.fill('#auth-password', password);
+  await fillName(page); // R1: sign-up only
   await tickDeclarations(page); // L2: sign-up only (the test policy fixture is on for this server)
   // Wait for the server's answer (the action POST) and for the form to settle, never for a fixed time.
   await Promise.all([
@@ -235,7 +236,7 @@ const signInWith = async (page, email, password) => {
 };
 const rand = () => Math.random().toString(36).slice(2, 10);
 /** L2: the three declaration boxes, ticked (versions come from the page's hidden fields). */
-const DECLARED = { declare_age: 'yes', declare_terms: 'yes', declare_privacy: 'yes' };
+const DECLARED = { fullName: 'Ada Example', declare_age: 'yes', declare_terms: 'yes', declare_privacy: 'yes' };
 /** Focus moves after the re-render (an effect); wait up to 3 s for it, never skip the check. */
 const focusMovesTo = (page, id) => page.waitForFunction((x) => document.activeElement?.id === x, id, { timeout: 3000 }).then(() => true, () => false);
 const unescape = (v) => v.replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
@@ -271,7 +272,7 @@ await section('c1 sign-up, sign-out and sign-in', async () => {
   const direct = stubFromBrowser(page);
   const email = `new-${rand()}@example.test`;
   const password = testPassword();
-  await open(page, url('/sign-up'));
+  await open(page, url('/sign-up?as=individual'));
   check(!(await page.$('[data-backend-notice]')), 'with the auth service configured, sign-up no longer says accounts are closed');
   check((await page.$$('[data-declarations] input[type="checkbox"]')).length === 3, 'L2: sign-up shows the three declarations (test policy fixture on)');
   // Email confirmation on (Supabase's default, required for launch): the link in the email finishes sign-up.
@@ -286,11 +287,11 @@ await section('c1 sign-up, sign-out and sign-in', async () => {
     const back = confirmLink && new URL(new URL(confirmLink).searchParams.get('redirect_to') || '/', 'http://x');
     check(back?.origin === server.url && back.pathname === '/auth/callback' && back.searchParams.get('next') === '/onboarding', 'the confirmation link returns to this site (SITE_URL)', back?.toString());
     const other = await visitorPage();
-    await open(other, url('/sign-up'));
+    await open(other, url('/sign-up?as=individual'));
     await signInWith(other, email, testPassword());
     check((await other.textContent('main [role="status"]'))?.trim() === checkEmail && server.stub.mailTo(email) === confirmLink, 'signing up with a used address gets exactly the same answer, and no email', await other.textContent('main'));
     server.stub.setAutoConfirm(true);
-    await open(other, url('/sign-up'));
+    await open(other, url('/sign-up?as=individual'));
     await signInWith(other, email, testPassword());
     check((await other.textContent('main [role="status"]'))?.trim() === checkEmail && !(await other.$('main [role="alert"]')), 'with email confirmation off, a used address still gets no error message (full neutrality needs confirmation on)', await other.textContent('main'));
     await other.close();
@@ -548,8 +549,8 @@ await section('c1 answers do not reveal accounts (findings from the real-Supabas
     const resetKnown = await (await postForm('/forgot-password', forgot, { email: known })).text();
     const resetUnknown = await (await postForm('/forgot-password', forgot, { email: unknown })).text();
     check(resetKnown.includes('Check your email') && !resetKnown.includes('Too many attempts') && resetUnknown.includes('Check your email'), 'password reset inside the service’s email interval gets the same answer as an unknown address');
-    const signUp = await pageForm('/sign-up');
-    const upKnown = await (await postForm('/sign-up', signUp, { email: known, password: testPassword(), ...DECLARED })).text();
+    const signUp = await pageForm('/sign-up?as=individual');
+    const upKnown = await (await postForm('/sign-up?as=individual', signUp, { email: known, password: testPassword(), ...DECLARED })).text();
     check(upKnown.includes('Check your email') && !upKnown.includes('Too many attempts'), 'sign-up inside the service’s email interval gets the neutral “check your email” answer');
   } finally {
     server.stub.emailIntervalFor(known, false);
@@ -746,7 +747,8 @@ await section('ui-1a auth', async () => {
   await page.fill('#auth-password', 'x');
   await page.click('button[type="submit"]');
   check((await page.$eval('#auth-email', (e) => e.getAttribute('aria-invalid'))) === 'true', 'an invalid email address is rejected');
-  await open(page, url('/sign-up'));
+  await open(page, url('/sign-up?as=individual'));
+  await fillName(page); // R1
   await page.fill('#auth-email', 'ada@example.com');
   await page.fill('#auth-password', 'short');
   await page.click('button[type="submit"]');
@@ -1171,7 +1173,7 @@ await section('l2 sign-up declarations', async () => {
     'I have read Ceempod’s Privacy Policy and understand how my personal data is processed.',
   ];
   const page = await visitorPage();
-  await open(page, url('/sign-up'));
+  await open(page, url('/sign-up?as=individual'));
   const labels = await page.$$eval('[data-declarations] label', (ls) => ls.map((l) => l.textContent.trim()));
   check(JSON.stringify(labels) === JSON.stringify(LABELS), 'L2: three separate declarations, word for word', labels.join(' | '));
   const ticked = await page.$$eval('[data-declarations] input[type="checkbox"]', (bs) => bs.map((b) => b.checked));
@@ -1182,6 +1184,7 @@ await section('l2 sign-up declarations', async () => {
 
   // In the browser: a box left unticked stops the form, with a message for each, and nothing is sent.
   const email = `decl-${rand()}@example.test`;
+  await fillName(page); // R1
   await page.fill('#auth-email', email);
   await page.fill('#auth-password', testPassword());
   await page.check('input[name="declare_age"]');
@@ -1192,22 +1195,25 @@ await section('l2 sign-up declarations', async () => {
   check((await page.evaluate(() => document.activeElement?.getAttribute('name'))) === 'declare_terms', 'L2: focus moves to the first unticked declaration');
 
   // On the server: a direct request cannot skip the declarations or use a version that is no longer in force.
-  const form = await pageForm('/sign-up');
+  const form = await pageForm('/sign-up?as=individual');
   const direct = `direct-${rand()}@example.test`;
-  const none = await (await postForm('/sign-up', form, { email: direct, password: testPassword() })).text();
+  const none = await (await postForm('/sign-up?as=individual', form, { email: direct, password: testPassword() })).text();
   check(none.includes('Agree to the Terms of Service') && !none.includes('Check your email') && !server.stub.mailTo(direct),
     'L2 server side: a direct POST without the declarations creates no account');
-  const forged = await (await postForm('/sign-up', form, { email: direct, password: testPassword(), declare_age: 'on', declare_terms: 'on', declare_privacy: 'on' })).text();
+  const forged = await (await postForm('/sign-up?as=individual', form, { email: direct, password: testPassword(), declare_age: 'on', declare_terms: 'on', declare_privacy: 'on' })).text();
   check(!forged.includes('Check your email') && !server.stub.mailTo(direct), 'L2 server side: only the form\'s own "yes" counts as ticked');
   const staleForm = form.map(([n, v]) => [n, n === 'version_terms' ? '0.0' : v]);
-  const stale = await (await postForm('/sign-up', staleForm, { email: direct, password: testPassword(), ...DECLARED })).text();
+  const stale = await (await postForm('/sign-up?as=individual', staleForm, { email: direct, password: testPassword(), ...DECLARED })).text();
   check(stale.includes('A policy changed') && !server.stub.mailTo(direct), 'L2 server side: a version that is not in force is refused');
-  // The stand-in auto-confirms email here, so a successful sign-up has a session at once and is sent to onboarding
-  // (303), where the declarations are recorded; with confirmation on, it answers "Check your email" instead.
-  const okRes = await postForm('/sign-up', form, { email: direct, password: testPassword(), ...DECLARED });
+  // R1: email confirmation switched off in Supabase is refused, never a way in.
+  const offRes = await postForm('/sign-up?as=individual', form, { email: `off-${direct}`, password: testPassword(), ...DECLARED });
+  check(offRes.status === 200 && !(await offRes.text()).includes('Check your email') && !(offRes.headers.get('set-cookie') ?? '').match(/auth-token=[^;]{20}/),
+    'R1: if the auth service returns a session at sign-up (confirmation off), it is refused');
+  server.stub.setAutoConfirm(false);
+  const okRes = await postForm('/sign-up?as=individual', form, { email: direct, password: testPassword(), ...DECLARED });
   const ok = await okRes.text();
-  const toOnboarding = okRes.status === 303 && (okRes.headers.get('location') ?? '').includes('/onboarding');
-  check(toOnboarding || ok.includes('Check your email'), 'L2: with the three declarations, sign-up goes ahead (they are recorded after the email is confirmed)',
+  server.stub.setAutoConfirm(true);
+  check(ok.includes('Check your email'), 'L2: with the three declarations, sign-up goes ahead (they are recorded after the email is confirmed)',
     `${okRes.status} ${okRes.headers.get('location') ?? ''} ${['Too many attempts', 'not open', 'Agree to', 'policy changed'].filter((k) => ok.includes(k)).join(', ')}`);
   await page.close();
 

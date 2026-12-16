@@ -7,7 +7,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as playwright from 'playwright';
-import { VIEWPORTS, root, signInAs, startServer, testPassword, tickDeclarations, useTestSession } from './lib.mjs';
+import { VIEWPORTS, root, signInAs, startServer, testPassword, fillName, tickDeclarations, useTestSession } from './lib.mjs';
 
 const ENGINE = process.env.BROWSER || 'chromium';
 const results = [];
@@ -66,6 +66,12 @@ try {
   try {
     page = await ctx(false);
     await page.goto(server.url + '/sign-up', { waitUntil: 'networkidle' });
+    await axe(page, 'sign-up: how would you like to join');
+    await page.goto(server.url + '/sign-up?as=organisation', { waitUntil: 'networkidle' });
+    await page.click('button[type="submit"]');
+    await page.waitForSelector('#reg-orgName[aria-invalid="true"]');
+    await axe(page, 'sign-up: organisation form with every field missing');
+    await page.goto(server.url + '/sign-up?as=individual', { waitUntil: 'networkidle' });
     await page.fill('#auth-email', 'not-an-email');
     await page.fill('#auth-password', 'short');
     await page.click('button[type="submit"]');
@@ -73,6 +79,7 @@ try {
     await axe(page, 'sign-up: invalid email and short password (declarations unticked)');
     await page.fill('#auth-email', `a11y-up-${Date.now()}@example.test`);
     await page.fill('#auth-password', testPassword());
+    await fillName(page); // R1
     await tickDeclarations(page); // L2 (the test policy fixture is on for this server)
     await page.click('button[type="submit"]');
     await page.waitForSelector('main [role="status"]', { timeout: 15000 });

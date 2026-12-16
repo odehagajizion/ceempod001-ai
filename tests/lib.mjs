@@ -37,9 +37,10 @@ async function waitForHttp(url, child, ms) {
  * checks that set it are limited per address.
  * `policies`: 'fixture' (default) switches on the TEST-ONLY policy publication (lib/legal/test-fixture.ts), so sign-up
  * and the L2 declarations can be exercised; it is honoured only because SUPABASE_URL here is a loopback address.
+ * `env` adds settings for one suite (R1: GOOGLE_SIGN_IN, TURNSTILE_SITE_KEY, REGISTRATION_SECRET).
  * 'real' runs with the real registry, where nothing is published and sign-up is closed (fail closed).
  */
-export async function startServer(port, { auth = true, stub: stubOptions, siteUrl, policies = 'fixture' } = {}) {
+export async function startServer(port, { auth = true, stub: stubOptions, siteUrl, policies = 'fixture', env: extra = {} } = {}) {
   let child;
   let stub = null;
   if (TARGET === 'legacy') {
@@ -56,6 +57,8 @@ export async function startServer(port, { auth = true, stub: stubOptions, siteUr
       SUPABASE_URL: stub ? stub.url : '', SUPABASE_PUBLISHABLE_KEY: stub ? 'sb_publishable_local_test_stand_in' : '',
       SITE_URL: siteUrl ?? `http://localhost:${port}`, AUTH_CLIENT_IP_HEADER: 'x-real-ip',
       CEEMPOD_TEST_POLICY_FIXTURE: policies === 'fixture' ? 'on' : '',
+      GOOGLE_SIGN_IN: '', TURNSTILE_SITE_KEY: '', REGISTRATION_SECRET: 'local-test-only-registration-secret-0000',
+      ...extra,
     };
     child = spawn(process.execPath, [nextBin, 'start', '-H', '127.0.0.1', '-p', String(port)], {
       cwd: root, env, stdio: ['ignore', 'ignore', 'inherit'],
@@ -68,6 +71,12 @@ export async function startServer(port, { auth = true, stub: stubOptions, siteUr
 
 // Fonts come from Google Fonts. Blocking them makes renders deterministic and offline-safe
 // (system fallback fonts are used), so screenshots do not depend on network state.
+/** The name each sign-up form needs (R1). Organisation forms are filled in by their own suite. */
+export async function fillName(page) {
+  const name = await page.$('#reg-fullName');
+  if (name && !(await name.inputValue())) await name.fill('Ada Example');
+}
+
 /** Ticks the three L2 sign-up declarations, when the page shows them (test fixture on). */
 export async function tickDeclarations(page) {
   for (const name of ['declare_age', 'declare_terms', 'declare_privacy']) {

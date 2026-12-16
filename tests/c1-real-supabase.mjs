@@ -15,7 +15,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { tickDeclarations } from './lib.mjs';
+import { fillName, tickDeclarations } from './lib.mjs';
 
 const AUTH = process.env.C1_LOCAL_AUTH_URL ?? '';
 const MAIL = process.env.C1_LOCAL_MAIL_URL ?? '';
@@ -118,7 +118,10 @@ async function submitAuthForm(page, path, fields) {
   await page.goto(SITE + path, { waitUntil: 'networkidle' });
   for (const [sel, value] of Object.entries(fields)) await page.fill(sel, value);
   // L2: sign-up shows the three declarations when the TEST policy fixture is published (local stack only).
-  if (path === '/sign-up') await tickDeclarations(page);
+  if (path.startsWith('/sign-up')) {
+    await fillName(page); // R1
+    await tickDeclarations(page);
+  }
   await Promise.all([
     page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).origin === SITE),
     page.click('button[type="submit"]'),
@@ -126,7 +129,7 @@ async function submitAuthForm(page, path, fields) {
   await page.waitForFunction(() => !document.querySelector('form[aria-busy="true"]'));
   await page.waitForLoadState('networkidle');
 }
-const signUp = (page, e, p) => submitAuthForm(page, '/sign-up', { '#auth-email': e, '#auth-password': p });
+const signUp = (page, e, p) => submitAuthForm(page, '/sign-up?as=individual', { '#auth-email': e, '#auth-password': p });
 const signIn = (page, e, p) => submitAuthForm(page, '/sign-in', { '#auth-email': e, '#auth-password': p });
 const requestReset = (page, e) => submitAuthForm(page, '/forgot-password', { '#reset-email': e });
 const text = async (page, sel) => ((await page.$(sel)) ? (await page.textContent(sel))?.replace(/\s+/g, ' ').trim() : null);
@@ -153,6 +156,7 @@ function startApp() {
     SUPABASE_URL: AUTH,
     SUPABASE_PUBLISHABLE_KEY: KEY,
     SITE_URL: SITE,
+    REGISTRATION_SECRET: 'local-test-only-registration-secret-0000',
     AUTH_CLIENT_IP_HEADER: 'x-real-ip',
   };
   const child = spawn(process.execPath, [join(ROOT, 'node_modules', 'next', 'dist', 'bin', 'next'), 'start', '-H', '127.0.0.1', '-p', '3000'], {

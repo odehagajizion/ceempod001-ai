@@ -86,6 +86,7 @@ select is(
                   ('public.grant_role(p_member uuid, p_role text, p_reason text)', 'public.revoke_role(p_assignment uuid, p_reason text)',
                    'public.save_onboarding_step(p_step integer, p_answers jsonb)',
                    'public.complete_onboarding(p_conduct_version text, p_time_zone text)',
+                   'public.complete_registration(p_category text, p_full_name text, p_age_18_plus boolean, p_terms_agreed boolean, p_privacy_acknowledged boolean, p_terms_version text, p_privacy_version text, p_age_version text, p_organisation jsonb)',
                    'public.update_profile(p_changes jsonb)',
                    'public.set_profile_visibility(p_field text, p_audience text)',
                    'public.get_member_profile(p_member uuid, p_preview_as text)',
