@@ -8,8 +8,8 @@ export function Hero() {
         <div className="hero-copy">
           <span className="eyebrow">Experience · Collaborate · Contribute · Build</span>
           <h1>Real-world experience. <span className="ind">Built together.</span></h1>
-          <p className="lead">Ceempod is a real world experience ecosystem where people develop capabilities, work with others on practical projects, and experience the responsibilities, coordination and shared outcomes that shape professional work.</p>
-          <p className="p">Start with what you know. Take on meaningful responsibilities, work with people who bring different capabilities, contribute to shared deliverables and build evidence of what you can do.</p>
+          <p className="lead">Your potential deserves more than theory. It deserves the opportunity to be put into practice.</p>
+          <p className="p">Ceempod brings people, skills and ideas together through practical projects and collaborative work. Develop your abilities, take on responsibilities, work with others and build evidence of what you can do.</p>
           <div className="btn-row">
             <a className="btn btn-primary" href="https://app.ceempod.com/sign-up">Get Started <Icon name="arrow" /></a>
             <a className="btn btn-secondary" href="#how">Explore How It Works</a>

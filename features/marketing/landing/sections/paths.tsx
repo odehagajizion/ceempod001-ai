@@ -6,7 +6,7 @@ export function PathsSection() {
     <section className="sec soft" id="paths">
       <div className="wrap">
         <div className="sec-head">
-          <span className="eyebrow">One ecosystem. Different starting points.</span>
+          <span className="eyebrow">Ways to take part as an Individual</span>
           <h2>Different starting points. Shared experience. Room to grow.</h2>
         </div>
         <div className="aud">

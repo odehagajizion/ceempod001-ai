@@ -1,6 +1,7 @@
 export { Hero } from './hero';
 export { ProblemSection } from './problem';
 export { IntroSection } from './intro';
+export { AccountsSection } from './accounts';
 export { HowItWorksSection } from './how-it-works';
 export { EcosystemSection } from './ecosystem';
 export { BeginnerSection } from './beginner';

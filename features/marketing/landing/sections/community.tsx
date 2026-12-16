@@ -1,4 +1,5 @@
 import { Icon, UserGlyph } from '@/components/icons/Icon';
+import { STORIES } from '../content/positioning';
 
 // Migrated verbatim from legacy/static-landing/index.html lines 459-489.
 export function CommunitySection() {
@@ -31,6 +32,20 @@ export function CommunitySection() {
             <div className="post-h"><span className="av a4"><UserGlyph /></span><div>Founder<small>Looking for collaborators</small></div><span className="chip n">Project</span></div>
             <p>Looking for a front-end builder and a researcher to help shape an early idea.</p>
           </div>
+        </div>
+      </div>
+      <div className="wrap">
+        <div className="sub" id="stories">
+          <div className="sub-head">
+            <span className="eyebrow">Coming after our validation stage</span>
+            <h3>The work deserves to be seen. So do the people behind it.</h3>
+            <p className="p">Skills open doors, and stories help people walk through them. Once we have validated Ceempod with our first members, we will tell the stories of this ecosystem on screen, on record and in person.</p>
+          </div>
+          <ul className="stories">
+            {STORIES.map((x) => (
+              <li key={x.title} className="ev"><span className="ic"><Icon name={x.icon} /></span><h4>{x.title}</h4><p className="sm">{x.text}</p></li>
+            ))}
+          </ul>
         </div>
       </div>
     </section>

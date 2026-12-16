@@ -9,7 +9,7 @@ export function AiSection() {
           <span className="eyebrow">Intelligence with purpose</span>
           <h2>AI should help people become more capable, not replace their growth.</h2>
           <p className="lead">AI support within Ceempod is intended to make learning, collaboration and practical contribution more contextual and accessible.</p>
-          <p className="p">Where available, AI can support members as they understand project needs and prepare for meaningful contributions. It is not a substitute for human judgment, meaningful work, feedback or demonstrated competence.</p>
+          <p className="p">Where available, AI can support members as they understand project needs and prepare for meaningful contributions. It is not a substitute for human judgement, meaningful work, feedback or demonstrated competence.</p>
           <p className="p" style={{ color: '#10152D', fontWeight: '500' }}>The goal is to make collaboration more accessible, learning more contextual and progress more intentional.</p>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -27,7 +27,7 @@ export function AiSection() {
           <div className="ai-link">A support system, not a substitute for</div>
           <div className="aipanel h">
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><div className="avs"><span className="av"><UserGlyph /></span><span className="av a2"><UserGlyph /></span><span className="av a3"><UserGlyph /></span></div><p className="mk">People remain in charge of</p></div>
-            <div className="chips"><span className="chip big">Human judgment</span><span className="chip big">Meaningful work</span><span className="chip big">Feedback</span><span className="chip big">Demonstrated competence</span></div>
+            <div className="chips"><span className="chip big">Human judgement</span><span className="chip big">Meaningful work</span><span className="chip big">Feedback</span><span className="chip big">Demonstrated competence</span></div>
           </div>
         </div>
       </div>
