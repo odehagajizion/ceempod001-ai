@@ -8,7 +8,7 @@ import {
   resumeStep,
   timeZoneLabel,
 } from '@/lib/onboarding';
-import { openDeclarations } from '@/lib/legal/declarations';
+import { signUpDeclarations } from '@/lib/legal/sign-up';
 import { readMyPolicyStatus } from '@/lib/legal/declarations-data';
 import { parseMemberSkills } from '@/lib/skills';
 import { ROUTES } from '@/lib/routes';
@@ -25,7 +25,7 @@ export const metadata: Metadata = { title: ROUTES.onboarding.title };
 export default async function Page() {
   const viewer = await requireViewer('/onboarding');
   if (viewer.onboardingComplete) redirect('/home');
-  if (viewer.registered === false && openDeclarations()) redirect('/register/complete');
+  if (viewer.registered === false && signUpDeclarations()) redirect('/register/complete');
   const supabase = await createAuthClient();
   const [answers, profile, skills] = supabase
     ? await Promise.all([
@@ -63,7 +63,7 @@ export default async function Page() {
       initialSkills={parseMemberSkills(skills.data)}
       countries={countryOptions()}
       zones={knownTimeZones().map((z) => ({ value: z, label: timeZoneLabel(z) }))}
-      declarations={declared ? null : openDeclarations()}
+      declarations={declared ? null : signUpDeclarations()}
     />
   );
 }

@@ -10,7 +10,7 @@ import {
   type RegistrationDraft,
 } from '@/lib/auth/registration-draft';
 import { accountKey } from '@/lib/auth/throttle';
-import { openDeclarations } from '@/lib/legal/declarations';
+import { signUpDeclarations } from '@/lib/legal/sign-up';
 import {
   afterRegistration,
   organisationPayload,
@@ -95,7 +95,7 @@ export async function continueRegistration(
     .select('account_category, onboarding_completed_at')
     .eq('id', user.id)
     .maybeSingle();
-  if (error || !data || !openDeclarations()) return next;
+  if (error || !data || !signUpDeclarations()) return next;
   if (data.account_category || data.onboarding_completed_at) {
     await forgetDraft();
     return next;

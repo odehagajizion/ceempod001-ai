@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { CompleteRegistration } from '@/features/account/CompleteRegistration';
 import { accountKey } from '@/lib/auth/throttle';
-import { openDeclarations } from '@/lib/legal/declarations';
+import { signUpDeclarations } from '@/lib/legal/sign-up';
 import { parseCategory, type RegistrationDetails } from '@/lib/registration';
 import { readDraft } from '@/lib/registration-data';
 import { ROUTES } from '@/lib/routes';
@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: ROUTES.registerComplete.title };
 export default async function Page({ searchParams }: { searchParams: Promise<{ as?: string | string[] }> }) {
   const viewer = await requireViewer('/register/complete');
   if (viewer.registered) redirect(viewer.onboardingComplete ? '/home' : '/onboarding');
-  const declarations = openDeclarations();
+  const declarations = signUpDeclarations();
   if (!declarations) redirect('/onboarding');
   const { as } = await searchParams;
   const draft = await readDraft();

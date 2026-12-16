@@ -39,6 +39,6 @@ export const DECLARATIONS = [
 export type DeclarationField = (typeof DECLARATIONS)[number]['field'];
 export type DeclarationPolicy = (typeof DECLARATIONS)[number]['policy'];
 
-/** Shown when sign-up is closed because the required policies are not published (fail closed). */
+/** Shown while sign-up is closed: the required policies are not published, or payments are not ready (sign-up.ts). */
 export const SIGN_UP_CLOSED =
-  'Sign-up is not open yet. It opens when Ceempod’s Terms of Service, Privacy Policy and Age and Eligibility Policy are published.';
+  'Sign-up is not open yet. Ceempod is still preparing for launch.';

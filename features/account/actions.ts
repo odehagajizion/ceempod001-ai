@@ -19,10 +19,10 @@ import {
 import { accountClientKey, accountKey, authThrottle, clientAddress } from '@/lib/auth/throttle';
 import {
   SIGN_UP_CLOSED,
-  openDeclarations,
   readDeclarations,
   type DeclarationErrors,
 } from '@/lib/legal/declarations';
+import { signUpDeclarations } from '@/lib/legal/sign-up';
 import {
   parseCategory,
   readRegistration,
@@ -165,10 +165,10 @@ export async function signUpAction(_: AuthFormState, form: FormData): Promise<Au
   // R1: only the two known categories. It is what the person says they are, and gives no access.
   const category = parseCategory(form.get('category')) ?? 'individual';
   const values = { ...readRegistration(form, category), orgEmail: category === 'organisation' ? email.toLowerCase() : '' };
-  // L2: no account without the three declarations, and none at all while the required policies are not published.
+  // L2: no account without the three declarations, and none at all while sign-up is closed.
   // Checked here, on the server, so a direct request to this action cannot skip them. They are recorded after the
   // email address is confirmed (onboarding's last step), against the same versions.
-  const declarations = openDeclarations();
+  const declarations = signUpDeclarations();
   if (!declarations) return { status: 'error', message: SIGN_UP_CLOSED, email, values };
   const ticked = declarations.map((d) => d.field).filter((f) => form.get(f) === 'yes');
   const declared = readDeclarations(form, declarations);

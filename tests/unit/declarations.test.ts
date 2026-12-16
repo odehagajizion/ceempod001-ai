@@ -11,6 +11,7 @@ import {
   readDeclarations,
   type DeclarationItem,
 } from '../../lib/legal/declarations.ts';
+import { PAYMENTS_READY, signUpDeclarations } from '../../lib/legal/sign-up.ts';
 import { POLICY_LIST, visibleVersions } from '../../lib/legal/policies.ts';
 import {
   FIXTURE_POLICY_IDS,
@@ -36,6 +37,31 @@ test('the three declarations, word for word, each tied to its own policy (never 
 test('fail closed: with nothing published, the declarations are not open and sign-up stays closed', () => {
   assert.equal(openDeclarations(new Date('2030-01-01T00:00:00Z')), null);
   assert.match(SIGN_UP_CLOSED, /not open yet/);
+});
+
+test('sign-up needs payments as well: published policies alone do not open it (founder, 16 December 2026)', () => {
+  const published = () => [] as DeclarationItem[];
+  assert.equal(PAYMENTS_READY, false);
+  assert.equal(signUpDeclarations(new Date(), PAYMENTS_READY, published), null);
+  assert.equal(signUpDeclarations(new Date(), true, () => null), null);
+  assert.deepEqual(signUpDeclarations(new Date(), true, published), []);
+});
+
+test('everything that starts or completes a registration uses the sign-up gate, not the policies alone', () => {
+  for (const file of [
+    'app/(auth)/sign-up/page.tsx',
+    'app/(auth)/sign-in/page.tsx',
+    'app/(onboarding)/onboarding/page.tsx',
+    'app/(onboarding)/register/complete/page.tsx',
+    'features/account/actions.ts',
+    'features/account/registration-actions.ts',
+    'features/onboarding/actions.ts',
+    'lib/registration-data.ts',
+  ]) {
+    const source = readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
+    assert.match(source, /signUpDeclarations\(\)/, file);
+    assert.doesNotMatch(source, /openDeclarations\(/, file);
+  }
 });
 
 const items: DeclarationItem[] = DECLARATIONS.map((d) => ({
