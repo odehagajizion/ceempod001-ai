@@ -4,8 +4,9 @@
  * Approved Phase 0 repoints (F-06), preserved here:
  *   #capability -> #ecosystem, #venture -> #ecosystem, #guild -> #paths, #about -> #why
  *
- * Public policy pages and community guidelines are not linked until their public routes are
- * implemented. Participation links use confirmed app routes.
+ * Policy links open the app's public policy pages, which say "Not yet published" themselves until a policy is.
+ * There is no separate Cookie Policy: cookies are covered by the Privacy Policy. Participation links use confirmed
+ * app routes.
  */
 /** Registration. /sign-up asks how someone wants to join; `?as=` opens that category's form directly (R1). */
 export const SIGN_UP_URL = 'https://app.ceempod.com/sign-up';
@@ -40,8 +41,8 @@ export const FOOTER_NAV: readonly { title: string; links: readonly NavLink[] }[]
     links: [
       { label: 'Get Started', href: SIGN_UP_URL },
       { label: 'Sign In', href: 'https://app.ceempod.com/sign-in' },
-      { label: 'Bring an Idea', href: 'https://app.ceempod.com/discover' },
-      { label: 'Explore Opportunities', href: 'https://app.ceempod.com/discover' },
+      { label: 'Bring an Idea', href: 'https://app.ceempod.com/ventures/apply' },
+      { label: 'Browse Pods', href: 'https://app.ceempod.com/discover' },
     ],
   },
   {
@@ -49,16 +50,16 @@ export const FOOTER_NAV: readonly { title: string; links: readonly NavLink[] }[]
     links: [
       { label: 'About Ceempod', href: '#why' },
       { label: 'Guild', href: '#paths' },
-      { label: 'Community Guidelines', href: '#guidelines' },
+      { label: 'Community Guidelines', href: 'https://app.ceempod.com/legal/community-safety' },
       { label: 'Help & Support', href: 'https://app.ceempod.com/help' },
     ],
   },
   {
     title: 'Legal',
     links: [
-      { label: 'Privacy Policy', href: '#privacy' },
-      { label: 'Terms of Service', href: '#terms' },
-      { label: 'Cookie Policy', href: '#cookies' },
+      { label: 'Privacy Policy', href: 'https://app.ceempod.com/legal/privacy' },
+      { label: 'Terms of Service', href: 'https://app.ceempod.com/legal/terms' },
+      { label: 'All Policies', href: 'https://app.ceempod.com/legal' },
     ],
   },
 ];
