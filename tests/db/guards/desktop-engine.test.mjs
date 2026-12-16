@@ -113,9 +113,12 @@ describe('prepareRun with Docker Desktop verification', () => {
   };
 
   test('verified: engine commands run, pinned to the Docker Desktop pipe', () => {
+    // A clean machine on any platform: a home folder (USERPROFILE on Windows, HOME elsewhere) and a PATH without Podman,
+    // which GitHub's Linux runners ship. prepareRun inspects both again after desktopCheck, and must.
+    const clean = () => ({ ...optedIn(), HOME: emptyHome(), PATH: emptyHome() });
     for (const args of [['start'], ['test', 'db', 'supabase/tests/database'], ['status']]) {
-      const r = prepareRun({ ...base, args, env: optedIn(), desktopCheck: () => ({ ok: true }) });
-      expect(r.ok, args.join(' ')).toBe(true);
+      const r = prepareRun({ ...base, args, env: clean(), desktopCheck: () => ({ ok: true }) });
+      expect(r.ok, `${args.join(' ')}: ${r.reason ?? ''}`).toBe(true);
       expect(r.childEnv.DOCKER_HOST).toBe(DESKTOP_ENGINE_ENDPOINT);
     }
   });

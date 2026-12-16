@@ -105,7 +105,8 @@ export function clientIpHeader(): string | null {
 
 /**
  * Session cookies: HttpOnly (no browser code needs them), SameSite=Lax, Secure in production builds.
- * Browsers treat http://localhost as secure, so local production builds still work.
+ * Chromium and Firefox treat http://localhost as secure, so local production builds work there; Safari (WebKit) does not
+ * send these cookies over http, so signing in to a local production build does not hold in Safari. https is unaffected.
  */
 export const AUTH_COOKIE_OPTIONS = {
   httpOnly: true,
