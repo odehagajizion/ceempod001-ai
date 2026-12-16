@@ -1,10 +1,12 @@
-/** FAQ copy, verbatim from the Phase 0 page. `openByDefault` matches the legacy `open` attribute. */
+/** FAQ copy, from the Phase 0 page, plus who can join. `openByDefault` matches the legacy `open` attribute. */
 export interface FaqItem { question: string; answer: string; openByDefault?: boolean }
 
 export const FAQ_ITEMS: readonly FaqItem[] = [
-  { question: 'What is Ceempod?', openByDefault: true, answer: 'Ceempod is a real world experience ecosystem where people develop capabilities, collaborate on practical projects and experience the responsibilities, communication, coordination and shared work involved in moving ideas toward outcomes.' },
+  { question: 'What is Ceempod?', openByDefault: true, answer: 'Ceempod is a real-world experience ecosystem where people develop capabilities, collaborate on practical projects and experience the responsibilities, communication, coordination and shared work involved in moving ideas toward outcomes.' },
   { question: 'Do I need experience to join Ceempod?', openByDefault: true, answer: 'No. Ceempod is designed to support people at different stages of development, including beginners. Your starting point helps shape your learning and contribution pathway.' },
-  { question: 'Do I need to know how to code?', answer: 'No. Projects can require different kinds of capabilities. Research, design, communication, documentation, business development, analysis and other contributions can all be meaningful depending on the project.' },
+  { question: 'Are Learner and Builder different accounts?', answer: 'No. Both describe ways of taking part with one Individual account. You may be learning one skill while building with another, and that can change as you grow.' },
+  { question: 'Can my organisation take part?', answer: 'Ceempod is for companies, startups, NGOs and institutions as well as individuals. Our organisational offering is in development: we intend to make it possible to support projects, sponsor practical experiences and engage emerging talent, and we will introduce these in stages.' },
+  { question: 'Do I need to know how to code?', answer: 'No. Projects can require different kinds of capabilities. Research, finance, communications, storytelling, design, operations, people management, community work and many other contributions can all be meaningful, depending on the project.' },
   { question: 'What is a Pod?', answer: 'A Pod is a collaborative team working toward a shared project or venture objective. Members bring different capabilities, agree on responsibilities, coordinate tasks and contribute to shared outcomes.' },
   { question: 'How does Ceempod help me develop skills?', answer: 'Ceempod connects learning goals with practical participation. Members can develop skills through learning activities, project tasks, responsibilities, feedback and evidence of their contributions.' },
   { question: 'Can I bring my own idea?', answer: "Ceempod is designed to support members who want to bring forward ideas and explore venture-building opportunities, subject to the platform's proposal and review process." },

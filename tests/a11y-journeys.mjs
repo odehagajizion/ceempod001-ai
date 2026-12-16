@@ -36,6 +36,12 @@ async function axe(page, label) {
   record(`axe ${label}`, v.length === 0, v.slice(0, 4).join(' | '));
 }
 
+/** A page that redirected (to sign-in, say) must never be recorded as the page that was asked for. */
+const mustBeAt = (page, p) => {
+  const at = new URL(page.url()).pathname;
+  if (at !== p) throw new Error(`${p} opened ${at} in ${ENGINE}`);
+};
+
 const server = await startServer(3111);
 let state;
 const ctx = async (signedIn, extra = {}) => {
@@ -96,8 +102,7 @@ try {
     server.stub.setAutoConfirm(true);
   }
 
-  // Refresh the shared test session immediately before protected journeys. This avoids carrying
-  // a browser-engine-specific session across the preceding sign-up and recovery flows.
+  // Refresh the shared test session immediately before protected journeys.
   const ventureSession = await signInAs(browser, server, 'member@example.test');
   state = ventureSession.state;
 
@@ -153,6 +158,7 @@ try {
   for (const [p, signedIn] of [['/sign-in', false], ['/home', true], ['/ventures/apply', true], ['/settings/security', true]]) {
     page = await ctx(signedIn);
     await page.goto(server.url + p, { waitUntil: 'networkidle' });
+    mustBeAt(page, p);
     const bad = [];
     let stops = 0;
     for (let i = 0; i < 40; i++) {
@@ -184,6 +190,7 @@ try {
   for (const [p, signedIn] of [['/sign-in', false], ['/home', true], ['/ventures/apply', true]]) {
     page = await ctx(signedIn, { bypassCSP: true, viewport: VIEWPORTS.mobile });
     await page.goto(server.url + p, { waitUntil: 'networkidle' });
+    mustBeAt(page, p);
     await page.addStyleTag({ content: '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }' });
     const over = await page.evaluate(() => {
       const wide = document.documentElement.scrollWidth > innerWidth + 1;

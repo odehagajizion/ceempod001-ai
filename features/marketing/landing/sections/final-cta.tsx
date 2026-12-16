@@ -16,6 +16,7 @@ export function FinalCtaSection() {
               <a className="btn btn-light" href="https://app.ceempod.com/sign-up">Get Started with Ceempod <Icon name="arrow" /></a>
               <a className="btn btn-outline-w" href="#how">Explore How It Works</a>
             </div>
+            <p className="p">Here for a company, startup, NGO or institution? <a className="ulink" href="#join">See how organisations take part</a>.</p>
             <p className="micro">Start where you are. Experience what you can become.</p>
           </div>
           <svg className="cta-art" viewBox="0 0 380 380" aria-hidden="true">

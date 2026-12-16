@@ -113,6 +113,36 @@ await section('links', async () => {
   results.push(['INFO', 'known placeholder links (F-06, not changed in Phase 0)', known.join(', ')]);
 });
 
+// ---------- 3b. Individual and Organisation positioning: structure kept, honest wording, real destinations
+if (TARGET === 'next') await section('positioning', async () => {
+  const page = await newPage(browser, VIEWPORTS.desktop);
+  await open(page, server.url);
+  const r = await page.evaluate(() => ({
+    h1: document.querySelector('h1').textContent,
+    order: [...document.querySelectorAll('main > section')].map((e) => e.id || e.className),
+    join: [...document.querySelectorAll('#join a.btn')].map((a) => [a.textContent.trim(), a.getAttribute('href')]),
+    organisation: document.querySelector('[aria-labelledby="join-organisation"]').textContent,
+    stories: document.querySelector('#stories').textContent,
+    journey: [...document.querySelectorAll('#journey h4')].map((e) => e.textContent),
+    app: [...new Set([...document.querySelectorAll('a[href^="http"]')].map((a) => a.getAttribute('href')))].sort(),
+    text: document.querySelector('.lp').textContent,
+  }));
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  r.h1 === 'Real-world experience. Built together.' ? pass('brand headline kept') : fail('brand headline', r.h1);
+  // The order before this change, with the one added section ("join") after the introduction.
+  const order = ['hero', 'problem', 'intro', 'join', 'how', 'ecosystem', 'beginner', 'engine', 'evidence', 'members', 'community', 'crosspod', 'paths', 'ai', 'why', 'values', 'start', 'faq'];
+  same(r.order, order) ? pass('every section kept, in order; one added') : fail('section order', r.order.join(', '));
+  const signUp = 'https://app.ceempod.com/sign-up';
+  same(r.join, [['Join as an Individual', `${signUp}?as=individual`], ['Join as an Organisation', `${signUp}?as=organisation`]]) ? pass('each account button opens its own registration form') : fail('account buttons', JSON.stringify(r.join));
+  /in development/.test(r.organisation) ? pass('organisation tools are described as in development') : fail('organisation tools are not marked as in development');
+  /Coming after our validation stage/.test(r.stories) ? pass('storytelling is described as coming after validation') : fail('storytelling timing is missing');
+  same(r.journey, ['Explore', 'Practise', 'Contribute', 'Lead and Create', 'Mentor and Give Back']) ? pass('the five-stage journey') : fail('journey', r.journey.join(', '));
+  same(r.app, ['discover', 'help', 'sign-in', 'sign-up', 'sign-up?as=individual', 'sign-up?as=organisation'].map((p) => `https://app.ceempod.com/${p}`)) ? pass('app links: known addresses only') : fail('app links', r.app.join(', '));
+  const us = r.text.match(/\b(organiz\w+|practicing|artifacts?|judgment|résumé)\b/gi);
+  us ? fail('British spelling', us.join(', ')) : pass('British spelling');
+  await page.close();
+});
+
 // ---------- 4. Navigation menu behaviour (F-05)
 await section('menu', async () => {
   const m = await newPage(browser, VIEWPORTS.mobile); m.setDefaultTimeout(4000);

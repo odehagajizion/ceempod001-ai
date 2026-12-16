@@ -1,4 +1,5 @@
 import { Icon, UserGlyph } from '@/components/icons/Icon';
+import { CONNECTIONS, DISCIPLINES } from '../content/positioning';
 
 // Migrated verbatim from legacy/static-landing/index.html lines 224-301.
 export function EcosystemSection() {
@@ -6,7 +7,7 @@ export function EcosystemSection() {
     <section className="sec" id="ecosystem">
       <div className="wrap">
         <div className="sec-head">
-          <span className="eyebrow">Two pathways. One ecosystem.</span>
+          <span className="eyebrow">Two systems working together</span>
           <h2>Grow your capabilities. Put them to work.</h2>
           <p className="lead">Two connected systems create a continuous path: develop your capabilities, then put them into practice with others.</p>
         </div>
@@ -20,7 +21,7 @@ export function EcosystemSection() {
               <li><span className="tick"><Icon name="check" /></span>Discover skills relevant to your interests and goals.</li>
               <li><span className="tick"><Icon name="check" /></span>Identify gaps between your current capabilities and project needs.</li>
               <li><span className="tick"><Icon name="check" /></span>Follow guided learning pathways.</li>
-              <li><span className="tick"><Icon name="check" /></span>Practice through exercises and real project tasks.</li>
+              <li><span className="tick"><Icon name="check" /></span>Practise through exercises and real project tasks.</li>
               <li><span className="tick"><Icon name="check" /></span>Receive feedback and build evidence of your progress.</li>
               <li><span className="tick"><Icon name="check" /></span>Develop toward demonstrated competence.</li>
             </ul>
@@ -79,6 +80,26 @@ export function EcosystemSection() {
           </article>
         </div>
         <div className="sysay"><p className="say">Your learning can strengthen your contribution. Your contribution can deepen your learning.</p></div>
+        <div className="sub" id="connected">
+          <div className="sub-head">
+            <h3>How people, projects and organisations connect</h3>
+            <p className="p">Every part of the ecosystem gives the others something to build on.</p>
+          </div>
+          <ol className="flow">
+            {CONNECTIONS.map((c) => (
+              <li key={c.title}><span className="ic"><Icon name={c.icon} /></span><p><b>{c.title}</b> {c.text}</p></li>
+            ))}
+          </ol>
+        </div>
+        <div className="sub disc">
+          <div className="sub-head">
+            <h3>Every discipline has a place here</h3>
+            <p className="p">Good work takes more than technology. It takes people who can plan, budget, research, tell the story and bring a team together.</p>
+          </div>
+          <ul className="chips">
+            {DISCIPLINES.map((d) => <li key={d} className="chip big">{d}</li>)}
+          </ul>
+        </div>
       </div>
     </section>
   );

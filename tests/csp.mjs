@@ -86,6 +86,8 @@ try {
     for (const p of paths) {
       const page = await pageIn(signedIn);
       const res = await page.goto(server.url + p, { waitUntil: 'networkidle' });
+      // A signed-in page that fell back to sign-in would pass every check below without being tested.
+      if (signedIn && new URL(page.url()).pathname === '/sign-in') problems.push(`${p}: opened /sign-in, not signed in`);
       const pageNonce = nonceOf(res?.headers()['content-security-policy']);
       // Scripts in the server's HTML must carry this response's nonce. Scripts that those scripts add later
       // (Next.js chunks loaded on demand) are allowed by 'strict-dynamic' and carry no nonce of their own.
@@ -119,9 +121,12 @@ try {
   await page.fill('#auth-password', pw);
   await Promise.all([page.waitForURL('**/home', { timeout: 15000 }), page.click('button[type="submit"]')]);
   record('B-3 the sign-in form posts and signs in (form-action, server action)', new URL(page.url()).pathname === '/home');
+  // WebKit does not send the app's Secure cookie over http (see signInAs in lib.mjs), so it uses the shared session.
+  if (ENGINE === 'webkit') await page.context().addCookies((await signedInState()).cookies);
   await page.goto(server.url + '/settings/security', { waitUntil: 'networkidle' });
+  const settled = new URL(page.url()).pathname;
   const v1 = await page.evaluate(() => window.__csp.length);
-  record('B-4 signed-in navigation keeps working with no violations', v1 === 0 && page.__console.length === 0, page.__console.slice(0, 2).join(' | '));
+  record('B-4 signed-in navigation keeps working with no violations', v1 === 0 && page.__console.length === 0 && settled === '/settings/security', [settled, ...page.__console.slice(0, 2)].join(' | '));
   await page.context().close();
 
   // Sign-up with email confirmation on, as in production (the stand-in auto-confirms unless told otherwise).

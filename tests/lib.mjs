@@ -113,19 +113,31 @@ export const VIEWPORTS = {
 /** A password for a test account: random for every run, never stored in the repository. */
 export const testPassword = () => 'T-' + randomBytes(12).toString('base64url');
 
+const isWebKit = (browser) => browser.browserType().name() === 'webkit';
+
 /**
  * Creates an account in the auth stand-in and signs in to it through the real sign-in form, so the session
  * cookies are the ones the app itself set. Returns the browser storage state for that session.
+ *
+ * WebKit never sends a Secure cookie over http, not even to localhost (Chromium does), and these checks run on
+ * http://localhost. So for WebKit the same form is used in Chromium, and only the test's copy of that cookie loses its
+ * Secure flag. The app still sets it Secure: tests/app.mjs checks that. On https, WebKit needs none of this.
  */
 export async function signInAs(browser, server, email, password = testPassword(), userOptions) {
   server.stub.createUser(email, password, userOptions);
-  const page = await newPage(browser, VIEWPORTS.desktop, { signedIn: false });
+  const signer = isWebKit(browser) ? await chromium.launch() : browser;
+  const page = await newPage(signer, VIEWPORTS.desktop, { signedIn: false });
   await page.goto(server.url + '/sign-in', { waitUntil: 'networkidle' });
   await page.fill('#auth-email', email);
   await page.fill('#auth-password', password);
   await Promise.all([page.waitForURL('**/home'), page.click('button[type="submit"]')]);
   const state = await page.context().storageState();
   await page.close();
+  if (signer !== browser) {
+    await signer.close();
+    state.cookies = state.cookies.map((c) => ({ ...c, secure: false }));
+  }
+  if (!state.cookies.some((c) => /^sb-.+-auth-token/.test(c.name))) throw new Error(`no session cookie after signing in as ${email}`);
   return { state, email, password };
 }
 

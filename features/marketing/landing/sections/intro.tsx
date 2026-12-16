@@ -19,7 +19,7 @@ export function IntroSection() {
           <text className="vc" x="260" y="296" textAnchor="middle">Ceempod</text>
         </svg>
         <div className="col">
-          <span className="eyebrow">Meet Ceempod · A real world experience ecosystem</span>
+          <span className="eyebrow">Meet Ceempod · A real-world experience ecosystem</span>
           <h2>An environment to experience what it means to work, contribute and build together.</h2>
           <p className="lead">Ceempod connects people, skills, ideas and projects in one environment for practical, collaborative experience.</p>
           <p className="p">Work with people who bring complementary capabilities. Understand shared goals, take on responsibilities, coordinate tasks, exchange feedback and contribute to tangible project outcomes.</p>

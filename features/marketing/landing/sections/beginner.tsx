@@ -19,9 +19,9 @@ export function BeginnerSection() {
           <ul className="path">
             <li className="pstep"><span className="ic"><Icon name="compass" /></span>Researching a problem people experience.</li>
             <li className="pstep"><span className="ic"><Icon name="layers" /></span>Reviewing a prototype and sharing observations.</li>
-            <li className="pstep"><span className="ic"><Icon name="file" /></span>Organizing project information.</li>
+            <li className="pstep"><span className="ic"><Icon name="file" /></span>Organising project information.</li>
             <li className="pstep"><span className="ic"><Icon name="chat" /></span>Helping document a team's progress.</li>
-            <li className="pstep"><span className="ic"><Icon name="target" /></span>Practicing a new skill through a guided task.</li>
+            <li className="pstep"><span className="ic"><Icon name="target" /></span>Practising a new skill through a guided task.</li>
             <li className="pstep"><span className="ic"><Icon name="flag" /></span>Contributing to a small piece of a larger project.</li>
             <li className="pend">Every meaningful contribution can become a step toward greater capability.</li>
           </ul>

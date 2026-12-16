@@ -7,6 +7,13 @@
  * Public policy pages and community guidelines are not linked until their public routes are
  * implemented. Participation links use confirmed app routes.
  */
+/** Registration. /sign-up asks how someone wants to join; `?as=` opens that category's form directly (R1). */
+export const SIGN_UP_URL = 'https://app.ceempod.com/sign-up';
+export const JOIN_URLS = {
+  individual: `${SIGN_UP_URL}?as=individual`,
+  organisation: `${SIGN_UP_URL}?as=organisation`,
+} as const;
+
 export interface NavLink { label: string; href: string }
 
 export const PRIMARY_NAV: readonly NavLink[] = [
@@ -31,7 +38,7 @@ export const FOOTER_NAV: readonly { title: string; links: readonly NavLink[] }[]
   {
     title: 'Participate',
     links: [
-      { label: 'Get Started', href: 'https://app.ceempod.com/sign-up' },
+      { label: 'Get Started', href: SIGN_UP_URL },
       { label: 'Sign In', href: 'https://app.ceempod.com/sign-in' },
       { label: 'Bring an Idea', href: 'https://app.ceempod.com/discover' },
       { label: 'Explore Opportunities', href: 'https://app.ceempod.com/discover' },
