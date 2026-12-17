@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { AuthPanel } from '@/features/account/AuthPanel';
 import { authConfig, googleSignInEnabled, turnstileSiteKey } from '@/lib/auth/config';
 import { noticeReason, safeNext } from '@/lib/auth/policy';
-import { openDeclarations } from '@/lib/legal/declarations';
+import { signUpDeclarations } from '@/lib/legal/sign-up';
 import { ROUTES } from '@/lib/routes';
 
 export const metadata: Metadata = { title: ROUTES.signIn.title };
@@ -20,7 +20,7 @@ export default async function Page({
       reason={noticeReason(reason)}
       next={typeof next === 'string' ? safeNext(next) : ''}
       available={authConfig() !== null}
-      google={googleSignInEnabled() && openDeclarations() !== null}
+      google={googleSignInEnabled() && signUpDeclarations() !== null}
       captchaSiteKey={turnstileSiteKey()}
     />
   );

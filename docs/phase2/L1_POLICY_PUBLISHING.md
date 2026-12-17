@@ -6,6 +6,17 @@
 
 **Not pushed, merged or deployed.** No database change was made.
 
+## Founder approval, 16 December 2026
+The founder approved the Terms of Service 1.0, the Privacy Policy 1.0 and the Age and Eligibility Policy 1.0 in chat. **They are not published.** Founder approval is one of the conditions; these are still open:
+- independent Nigerian legal counsel's review (required before publication by the founder's decision of 24 November 2026, and enforced by the registry);
+- the registered office ("To be inserted" in the Terms, "To be confirmed" in the Privacy Policy) and the Data Protection Officer position;
+- the contact addresses legal@, privacy@ and safety@ceempod.com ("pending verification");
+- the cookie inventory, which the Privacy Policy says must be verified before publication;
+- the publication and effective dates, and the draft wording inside each text;
+- terms for payments: the Terms have none yet, and payments are planned before sign-up opens.
+
+Sign-up also waits for the payment gateway, separately from the policies (`lib/legal/sign-up.ts`).
+
 ## What L1 delivers
 | Route | What it is |
 |---|---|
