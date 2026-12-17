@@ -277,6 +277,10 @@ jobs:
       - name: Registration journeys
         if: always()
         run: npm run test:registration
+      # P1: the joining fee, against local stand-ins for Supabase and Paystack. No real payment service is contacted.
+      - name: Joining fee journeys
+        if: always()
+        run: npm run test:payments
       - run: npm run test:checks
       # K release readiness: the Content-Security-Policy and security headers in all three engines.
       - name: CSP and security headers (Chromium)

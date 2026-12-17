@@ -10,6 +10,7 @@ import {
 } from '@/lib/onboarding';
 import { signUpDeclarations } from '@/lib/legal/sign-up';
 import { readMyPolicyStatus } from '@/lib/legal/declarations-data';
+import { joiningFeeDue } from '@/lib/payments/data';
 import { parseMemberSkills } from '@/lib/skills';
 import { ROUTES } from '@/lib/routes';
 import { createAuthClient } from '@/lib/supabase/server';
@@ -26,6 +27,8 @@ export default async function Page() {
   const viewer = await requireViewer('/onboarding');
   if (viewer.onboardingComplete) redirect('/home');
   if (viewer.registered === false && signUpDeclarations()) redirect('/register/complete');
+  // P1: member access needs the joining fee, whichever way someone joined. The database refuses to finish without it.
+  if (await joiningFeeDue(viewer)) redirect('/register/payment');
   const supabase = await createAuthClient();
   const [answers, profile, skills] = supabase
     ? await Promise.all([

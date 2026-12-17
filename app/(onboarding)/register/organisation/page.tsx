@@ -5,6 +5,7 @@ import { ErrorState } from '@/components/ui/Display';
 import styles from '@/features/account/account.module.css';
 import { formatInZone } from '@/lib/onboarding';
 import { readMyOrganisationRegistration, type OrganisationRegistration } from '@/lib/registration-data';
+import { joiningFeeDue } from '@/lib/payments/data';
 import { ROUTES } from '@/lib/routes';
 import { requireViewer } from '@/lib/viewer';
 
@@ -25,6 +26,7 @@ export default async function Page() {
   const viewer = await requireViewer('/register/organisation');
   const registration = await readMyOrganisationRegistration(viewer.userId ?? '');
   if (registration === null) redirect('/home');
+  const feeDue = await joiningFeeDue(viewer);
   return (
     <section className={styles.panel} aria-labelledby="organisation-title" data-organisation-registration>
       <h1 id="organisation-title" className={styles.title}>
@@ -44,7 +46,11 @@ export default async function Page() {
             </p>
             <p>{STATUS[registration.status].text}</p>
           </div>
-          <p className={styles.lead}>Your own account is ready. You can use Ceempod as a member in the meantime.</p>
+          <p className={styles.lead}>
+            {feeDue
+              ? 'Registering an organisation is free. To take part yourself as a member, you pay the individual joining fee once.'
+              : 'Your own account is ready. You can use Ceempod as a member in the meantime.'}
+          </p>
         </>
       )}
       <div className={styles.actions}>
