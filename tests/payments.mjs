@@ -93,6 +93,11 @@ try {
     check(at(page) === '/onboarding' && states(email) === 'paid', 'paid: on to setting up a profile', page.url());
     await open(page, `${base}/register/payment`);
     check(at(page) === '/onboarding', 'paid: the payment page is not shown again', page.url());
+    await open(page, `${base}/ventures/apply`);
+    check(
+      (await text(page)).includes('Finish setting up first') && (await page.locator('main form').count()) === 0,
+      'paid but not set up: a venture application waits for setup',
+    );
     await page.close();
   }
   // Cancels, then tries again.
@@ -236,6 +241,11 @@ try {
     );
     await open(page, `${base}/onboarding`);
     check(at(page) === '/register/payment', 'organisation: not a way round the fee for member access', page.url());
+    await open(page, `${base}/ventures/apply`);
+    check(
+      (await text(page)).includes('Finish setting up first') && (await page.locator('main form').count()) === 0,
+      'organisation, unpaid: no venture application form',
+    );
     await page.close();
   }
   // The fee switched off, as it is when the migration is applied.

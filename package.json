@@ -33,7 +33,7 @@
     "db:reset:cli": "node scripts/db/run-supabase.mjs db reset",
     "db:seed": "node scripts/db/seed-test-users.mjs",
     "db:lint": "node scripts/db/run-supabase.mjs db lint",
-    "db:test": "npm run db:link-state && npm run db:test:run1 && npm run db:test:post-run && npm run db:test:api && npm run db:test:post-api",
+    "db:test": "npm run db:link-state && npm run db:test:run1 && npm run db:test:post-run && npm run db:test:policy-fixture && npm run db:test:api && npm run db:test:post-api",
     "db:test:run1": "node scripts/db/run-supabase.mjs test db supabase/tests/database",
     "db:test:post-run": "node scripts/db/run-supabase.mjs test db supabase/tests/post-run",
     "db:test:api": "vitest run --project db tests/db/api",

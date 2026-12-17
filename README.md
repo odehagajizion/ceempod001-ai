@@ -69,7 +69,7 @@ The database is developed and tested **only** on a disposable local Supabase sta
 | `db:reset` | Rebuilds the local database from migrations, then creates the fixture accounts. Needs `CEEMPOD_CONFIRM_LOCAL_RESET=reset-local-database` every time. |
 | `db:seed` | Creates the ten synthetic `@example.test` fixture accounts through the local Auth admin API. Test fixtures only: not Ceempod identities, no roles. |
 | `db:lint` | Database lint, shown through an allowlist. |
-| `db:test` | Link-state, pgTAP run 1 (`supabase/tests/database`, T1–T9), run 2 (`supabase/tests/post-run`, the probes are gone), then Vitest `tests/db/api` (V1, V2, V7 informational). |
+| `db:test` | Link-state, pgTAP run 1 (`supabase/tests/database`, T1–T9), run 2 (`supabase/tests/post-run`, the probes are gone), the TEST policy fixture (onboarding cannot finish without published policies), then Vitest `tests/db/api` (V1, V2, V7 informational). |
 | `db:types`, `db:types:check` | Writes `lib/supabase/database.types.ts` from the local database / fails on drift (D-6). |
 | `db:guard` | Scans the repository for hosted-project references (runs in CI). |
 | `test:guards` | Tooling tests that need no database (V3–V6, V8, wrapper). |
