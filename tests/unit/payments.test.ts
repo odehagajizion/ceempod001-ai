@@ -34,7 +34,11 @@ test('the amount shown at sign-up is the last amount any migration sets', () => 
 
 test('the migration drops nothing, fixes every search_path and switches nothing on', () => {
   const sql = MIGRATION.replace(/--.*$/gm, '');
-  assert.doesNotMatch(sql, /\b(drop|truncate)\b|delete from|enabled = true/i);
+  // The word truncate may appear only where the payment records refuse it, and it must appear there.
+  const refusals = ["tg_op in ('DELETE', 'TRUNCATE')", 'before truncate on private.joining_payments'];
+  for (const phrase of refusals) assert.equal(sql.split(phrase).length, 2, phrase);
+  const rest = refusals.reduce((text, phrase) => text.replace(phrase, ''), sql);
+  assert.doesNotMatch(rest, /\b(drop|truncate)\b|delete from|enabled = true/i);
   assert.equal((sql.match(/security definer/gi) ?? []).length, 4);
   assert.equal((sql.match(/security definer set search_path = ''/gi) ?? []).length, 4);
 });
