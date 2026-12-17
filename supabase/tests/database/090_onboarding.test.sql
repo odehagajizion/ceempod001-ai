@@ -79,9 +79,6 @@ select is((select count(*)::int from public.onboarding_answers), 1, 'RLS: A read
 -- ---------------------------------------------------------------------------- member B: isolation, completion
 select set_config('request.jwt.claims', '{"sub":"b1000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1"}', true);
 select is((select count(*)::int from public.onboarding_answers), 0, 'RLS: B cannot read A''s answers');
-select throws_ok($$select public.complete_onboarding('draft-1', 'Africa/Lagos')$$, '22023', null,
-  'complete: refused without a display name');
-select lives_ok($$select public.save_onboarding_step(1, '{"display_name":"Bola"}')$$, 'B saves step 1 only');
 -- P1 step 2 (20261217130000): no way round the age, Terms and Privacy declarations, even by calling the database directly.
 select throws_ok($$select public.complete_onboarding('draft-1', 'Africa/Lagos')$$, '55000',
   'the required policies are not published: onboarding cannot finish yet', 'complete: refused while the policies are not published');
@@ -100,6 +97,9 @@ select m.id, p.policy_id, p.version, private.declaration_for(p.policy_id),
        case when p.policy_id = 'privacy' then 'acknowledged' else 'accepted' end, 'signup', p.content_sha256
 from public.members m cross join private.policy_publications p where m.id in ('b1000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000002');
 set local role authenticated;
+select throws_ok($$select public.complete_onboarding('draft-1', 'Africa/Lagos')$$, '22023', 'a display name is required',
+  'complete: refused without a display name');
+select lives_ok($$select public.save_onboarding_step(1, '{"display_name":"Bola"}')$$, 'B saves step 1 only');
 select throws_ok($$select public.complete_onboarding('draft-0', 'Africa/Lagos')$$, '22023', null,
   'complete: refused with any version but the current conduct code');
 select throws_ok($$select public.complete_onboarding('draft-1', null)$$, '22023', null,
