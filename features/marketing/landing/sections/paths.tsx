@@ -38,11 +38,11 @@ export function PathsSection() {
             <div className="gtxt">
               <span className="ic"><Icon name="shield" /></span>
               <h3>For Guild Members</h3>
-              <p className="p">Help guide collaboration, support member development, review project progress and strengthen the quality of the Ceempod ecosystem.</p>
-              <a className="tlink" href="#paths">Learn About Guild <Icon name="arrow" /></a>
+              <p className="p">Review evidence of members' work, give feedback on venture proposals, look into safety reports and help strengthen the quality of the Ceempod ecosystem.</p>
+              <a className="tlink" href="#faq">Read About the Guild <Icon name="arrow" /></a>
             </div>
             <div className="mock">
-              <div className="mock-h"><span className="dot"></span>Guild command centre<span className="sp"></span><span className="illus">Illustrative concept</span></div>
+              <div className="mock-h"><span className="dot"></span>Guild command centre<span className="sp"></span><span className="illus">Future concept</span></div>
               <div className="mock-b" style={{ padding: '12px' }}>
                 <div className="gd">
                   <div className="gt">

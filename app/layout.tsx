@@ -6,15 +6,16 @@ import '@/styles/fonts.css';
 import '@/styles/tokens.css';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE.url),
   title: { default: SITE.landingTitle, template: `%s · ${SITE.name}` },
   description: SITE.description,
-  icons: { icon: { url: '/assets/favicon.svg', type: 'image/svg+xml' } },
   openGraph: {
     type: 'website',
     siteName: SITE.name,
     title: SITE.landingTitle,
     description: SITE.description,
   },
+  twitter: { card: 'summary_large_image' },
 };
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1 };

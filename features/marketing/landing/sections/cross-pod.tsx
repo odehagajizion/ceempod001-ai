@@ -6,7 +6,7 @@ export function CrossPodSection() {
     <section className="sec" id="crosspod">
       <div className="wrap">
         <div className="sec-head">
-          <span className="eyebrow">Connected by opportunity</span>
+          <span className="eyebrow">Future vision · Connected by opportunity</span>
           <h2>Your team doesn't have to build alone.</h2>
           <p className="lead">Sometimes the people who can help your project move forward are working in another team.</p>
         </div>
@@ -45,12 +45,12 @@ export function CrossPodSection() {
         <div className="xp-list"><span className="chip">Shared knowledge</span><span className="chip">Peer feedback</span><span className="chip">Mentorship</span><span className="chip">Complementary expertise</span><span className="chip a">Joint project opportunities</span></div>
 
         <div className="xp-text">
-          <p className="p">Ceempod is designed to support collaboration across pods through shared knowledge, peer feedback, mentorship, complementary expertise and joint project opportunities.</p>
-          <p className="p" style={{ color: '#10152D', fontWeight: '500' }}>Your pod can maintain its own focus while connecting with others when collaboration creates value.</p>
+          <p className="p">Each Pod works on its own today. In future, we want Pods to be able to support one another through shared knowledge, peer feedback, mentorship, complementary expertise and joint project opportunities.</p>
+          <p className="p" style={{ color: '#10152D', fontWeight: '500' }}>Your pod would keep its own focus while connecting with others when collaboration creates value.</p>
         </div>
         <div className="xp-foot">
           <p className="say">Independent teams. Shared opportunities. Greater possibilities.</p>
-          <a className="btn btn-primary" href="#crosspod">Discover Cross-Pod Collaboration <Icon name="arrow" /></a>
+          <a className="btn btn-primary" href="#how">See How Pods Work Today <Icon name="arrow" /></a>
         </div>
       </div>
     </section>

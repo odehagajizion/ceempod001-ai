@@ -3,27 +3,28 @@ import type { IconName } from '@/components/icons/Icon';
 /** How the two audiences meet. Organisations are described as developing, because their tools are not built yet. */
 export const CONNECTIONS: readonly { icon: IconName; title: string; text: string }[] = [
   { icon: 'users', title: 'Individuals', text: 'bring knowledge, skills, interests and ideas.' },
-  { icon: 'layers', title: 'Pods', text: 'create the environment for working together.' },
-  { icon: 'target', title: 'Projects', text: 'provide direction, responsibilities and practical outcomes.' },
+  { icon: 'layers', title: 'Pods', text: 'give them a shared place to agree a purpose and coordinate through tasks, check-ins and messages.' },
+  { icon: 'target', title: 'Projects', text: 'turn knowledge into responsibilities and practical outcomes, with evidence a reviewer can assess.' },
   { icon: 'brief', title: 'Organisations', text: 'can support, sponsor or engage in project opportunities as our organisational offering develops.' },
-  { icon: 'globe', title: 'The ecosystem', text: 'connects taking part with professional experience and future possibilities.' },
+  { icon: 'globe', title: 'The ecosystem', text: 'connects that experience with growth, leadership and new ventures.' },
 ];
 
 /** Landing-page copy only. It is not the app's interest list (lib/onboarding.ts) and changes nothing there. */
 export const DISCIPLINES: readonly string[] = [
   'Business and entrepreneurship',
-  'Accounting and finance',
-  'Economics',
+  'Finance, accounting and economics',
   'Communications and public relations',
-  'Photography and filmmaking',
+  'Marketing and growth',
+  'Media, photography and creative production',
   'Writing and storytelling',
   'Research and analysis',
-  'Operations and project management',
-  'Human resources and administration',
+  'Project and operations management',
+  'Human resources and organisational development',
+  'Administration and coordination',
   'Community development and social impact',
-  'Technology and design',
-  'Leadership and teamwork',
-  'Negotiation and problem-solving',
+  'Design and product development',
+  'Technology and digital development',
+  'Leadership, teamwork, negotiation and problem-solving',
 ];
 
 /** Conceptual stages of development: not account roles, levels or qualifications. */
@@ -39,7 +40,7 @@ export const JOURNEY: readonly { title: string; text: string }[] = [
 export const STORIES: readonly { icon: IconName; title: string; text: string }[] = [
   { icon: 'users', title: 'Member journeys', text: 'How people grew, what they tried and what they learned.' },
   { icon: 'flag', title: 'Project stories', text: 'The work, the decisions and the outcomes behind each project.' },
-  { icon: 'chat', title: 'Interviews and conversations', text: 'Recorded discussions with professionals, founders and mentors.' },
+  { icon: 'chat', title: 'Interviews and conversations', text: 'Recorded discussions with professionals and founders, and experiences of mentorship.' },
   { icon: 'spark', title: 'Live sessions', text: 'Open conversations where members can listen, ask and take part.' },
   { icon: 'cal', title: 'In-person events', text: 'Gatherings that bring the ecosystem into the same room.' },
   { icon: 'globe', title: 'Impact and partner stories', text: 'Community impact, lessons and partnerships, shared with a wider audience.' },

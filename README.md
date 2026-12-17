@@ -95,7 +95,7 @@ components/
 features/                  marketing/landing (the landing page), design-system (/design demos)
 lib/                       routes.ts (route registry), viewer.ts (signed-out until batch C1), site.ts
 styles/                    tokens.css (single source of tokens), fonts.css (self-hosted), landing.css
-public/                    assets/ (logos, favicon), fonts/ (Inter, Plus Jakarta Sans + OFL licences)
+public/                    assets/ (logos), fonts/ (Inter, Plus Jakarta Sans + OFL licences)
 legacy/static-landing/     Phase 0 static page, kept as the visual reference
 tests/                     unit/, checks.mjs, app.mjs, visual.mjs, legacy-parity.mjs
 docs/                      phase0/, phase1/, phase2/ (readiness plan, batch reports, evidence)
