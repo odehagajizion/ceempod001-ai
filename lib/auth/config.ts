@@ -15,6 +15,8 @@
  *                             the Supabase project's settings, never here.
  *   REGISTRATION_SECRET       optional: 32 or more random characters (lib/auth/registration-draft.ts).
  *
+ * On Vercel these three are set for the Production environment only (see hostedDatabaseAllowed below).
+ *
  * They are deliberately NOT `NEXT_PUBLIC_*`: those are copied into the build output, and the app has no
  * browser-side auth client. When any of the first three is missing or unsafe, authentication is "not
  * configured" (fail closed): sign-in sends nothing, and protected pages and the email-link callback answer
@@ -73,12 +75,30 @@ export function parseAuthConfig(
   return { url: origin, key, siteUrl };
 }
 
+/**
+ * Preview isolation: on Vercel, only the production deployment may use a hosted database. Preview and development
+ * deployments run unfinished code, so they get no auth settings even when the variables are set for them by mistake.
+ * On Vercel without a known environment it refuses too. A database on this machine is always allowed, and outside
+ * Vercel (local work, CI) nothing changes. VERCEL and VERCEL_ENV are Vercel's own system variables.
+ */
+export function hostedDatabaseAllowed(
+  databaseUrl: string,
+  vercel: string | undefined,
+  vercelEnv: string | undefined,
+): boolean {
+  if (!vercel && !vercelEnv) return true;
+  return vercelEnv === 'production' || LOOPBACK.has(new URL(databaseUrl).hostname);
+}
+
+/** The only place the app reads its database address, so every database connection passes the check above. */
 export function authConfig(): AuthConfig | null {
-  return parseAuthConfig(
+  const config = parseAuthConfig(
     process.env.SUPABASE_URL,
     process.env.SUPABASE_PUBLISHABLE_KEY,
     process.env.SITE_URL,
   );
+  if (!config || !hostedDatabaseAllowed(config.url, process.env.VERCEL, process.env.VERCEL_ENV)) return null;
+  return config;
 }
 
 /** Google is offered only when the operator says the provider is switched on. Off by default. */

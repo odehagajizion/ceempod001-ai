@@ -1,9 +1,9 @@
 // Batch C1: authentication rules (lib/auth/policy.ts) and auth settings (lib/auth/config.ts).
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { parseAuthConfig } from '../../lib/auth/config.ts';
+import { authConfig, hostedDatabaseAllowed, parseAuthConfig } from '../../lib/auth/config.ts';
 import { PILOT_LIMITS, Throttle, accountClientKey, accountKey, clientAddress } from '../../lib/auth/throttle.ts';
 import {
   FAILURE_MESSAGES,
@@ -267,4 +267,52 @@ test('auth settings: https or loopback http only, a fixed site URL, and never a 
   assert.equal(cfg('https://auth.example.org', key, 'javascript:alert(1)'), null);
   assert.equal(cfg('https://auth.example.org', key, 'https://app.example.org/')?.siteUrl, site);
   assert.equal(cfg('http://127.0.0.1:54321', key, 'http://localhost:3000')?.siteUrl, 'http://localhost:3000');
+});
+
+test('preview isolation: on Vercel only the production deployment may use a hosted database', () => {
+  const hosted = 'https://pilot.example.org';
+  const local = 'http://127.0.0.1:54321';
+  assert.equal(hostedDatabaseAllowed(hosted, '1', 'production'), true);
+  assert.equal(hostedDatabaseAllowed(hosted, '1', 'preview'), false);
+  assert.equal(hostedDatabaseAllowed(hosted, '1', 'development'), false);
+  assert.equal(hostedDatabaseAllowed(hosted, '1', 'staging'), false, 'a custom environment');
+  assert.equal(hostedDatabaseAllowed(hosted, '1', undefined), false, 'on Vercel, environment unknown');
+  assert.equal(hostedDatabaseAllowed(hosted, undefined, 'preview'), false);
+  assert.equal(hostedDatabaseAllowed(local, '1', 'development'), true, 'a database on this machine');
+  assert.equal(hostedDatabaseAllowed(hosted, undefined, undefined), true, 'outside Vercel nothing changes');
+});
+
+test('preview isolation: a preview with the production settings still gets no database', () => {
+  const names = ['SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'SITE_URL', 'VERCEL', 'VERCEL_ENV'];
+  const before = names.map((n) => [n, process.env[n]] as const);
+  try {
+    process.env.SUPABASE_URL = 'https://pilot.example.org';
+    process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_abcdefgh';
+    process.env.SITE_URL = 'https://app.example.org';
+    process.env.VERCEL = '1';
+    process.env.VERCEL_ENV = 'preview';
+    assert.equal(authConfig(), null);
+    process.env.VERCEL_ENV = 'production';
+    assert.equal(authConfig()?.url, 'https://pilot.example.org');
+  } finally {
+    for (const [n, v] of before) {
+      if (v === undefined) delete process.env[n];
+      else process.env[n] = v;
+    }
+  }
+});
+
+test('preview isolation: nothing else in the app reads the database settings', () => {
+  const readers = ['app', 'features', 'lib']
+    .flatMap((dir) =>
+      readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' }).map(
+        (f) => `${dir}/${f.replaceAll('\\', '/')}`,
+      ),
+    )
+    .concat('proxy.ts')
+    .filter((f) => /\.tsx?$/.test(f))
+    .filter((f) => /env\W+SUPABASE_/.test(readFileSync(join(root, f), 'utf8')))
+    .sort();
+  // test-fixture.ts only checks that the address is on this machine; it never connects.
+  assert.deepEqual(readers, ['lib/auth/config.ts', 'lib/legal/test-fixture.ts']);
 });
