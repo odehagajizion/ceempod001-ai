@@ -428,7 +428,7 @@ body{margin:0}
 .cta h2{color:#fff;font-size:48px}
 .cta .eyebrow{color:#E3E1FF}
 .cta .p{color:#EEF0FF}
-.cta .micro{color:#E3E1FF}
+.cta .micro,.cta .note{color:#E3E1FF}
 .cta .lead{color:#fff}
 .cta-art{width:100%;max-width:380px;justify-self:center;height:auto}
 @media (min-width:600px) and (max-width:1023px){

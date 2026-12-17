@@ -1,4 +1,5 @@
 import { Icon } from '@/components/icons/Icon';
+import { RegistrationNote } from '../RegistrationNote';
 
 // Migrated verbatim from legacy/static-landing/index.html lines 678-707.
 export function FinalCtaSection() {
@@ -16,6 +17,7 @@ export function FinalCtaSection() {
               <a className="btn btn-light" href="https://app.ceempod.com/sign-up">Get Started with Ceempod <Icon name="arrow" /></a>
               <a className="btn btn-outline-w" href="#how">Explore How It Works</a>
             </div>
+            <RegistrationNote />
             <p className="p">Here for a company, startup, NGO or institution? <a className="ulink" href="#join">See how organisations take part</a>.</p>
             <p className="micro">Start where you are. Experience what you can become.</p>
           </div>

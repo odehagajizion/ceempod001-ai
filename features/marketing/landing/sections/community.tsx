@@ -7,16 +7,16 @@ export function CommunitySection() {
     <section className="sec soft" id="community">
       <div className="wrap split s57">
         <div className="col">
-          <span className="eyebrow">Grow with people who are building</span>
+          <span className="eyebrow">In development · Grow with people who are building</span>
           <h2>Your next breakthrough might begin with a conversation.</h2>
-          <p className="lead">Ceempod brings people together to exchange ideas, share knowledge, ask questions and discover opportunities to collaborate.</p>
-          <p className="p">Learn from the experiences of others. Share your progress. Ask for feedback. Discover projects and resources relevant to your interests.</p>
-          <p className="p">The community is designed around constructive interaction and meaningful participation, not popularity contests.</p>
+          <p className="lead">Today, conversation on Ceempod happens inside Pods, and in direct messages between people who share one.</p>
+          <p className="p">We are planning a wider community space where members can ask questions, share progress, exchange feedback and find relevant projects and resources.</p>
+          <p className="p">It will be designed around constructive interaction and meaningful participation, not popularity contests.</p>
           <p className="p" style={{ color: '#10152D', fontWeight: '500' }}>Here, your questions can matter. Your ideas can find collaborators. Your progress can inspire someone else.</p>
-          <div className="btn-row" style={{ marginTop: '8px' }}><a className="btn btn-primary" href="#community">Explore the Community <Icon name="arrow" /></a></div>
+          <div className="btn-row" style={{ marginTop: '8px' }}><a className="btn btn-primary" href="#join">See How to Take Part <Icon name="arrow" /></a></div>
         </div>
         <div className="mock">
-          <div className="mock-h"><span className="dot"></span>Community<span className="sp"></span><span className="illus">Illustrative concept</span></div>
+          <div className="mock-h"><span className="dot"></span>Community<span className="sp"></span><span className="illus">Future concept</span></div>
           <div className="tabs"><span className="tab-i on">Questions</span><span className="tab-i">Progress</span><span className="tab-i">Projects</span><span className="tab-i">Resources</span></div>
           <div className="post">
             <div className="post-h"><span className="av"><UserGlyph /></span><div>Learner<small>Asking for help</small></div><span className="chip">Question</span></div>

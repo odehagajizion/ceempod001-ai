@@ -1,4 +1,5 @@
 import { Icon } from '@/components/icons/Icon';
+import { RegistrationNote } from '../RegistrationNote';
 
 // Migrated verbatim from legacy/static-landing/index.html lines 67-116.
 export function Hero() {
@@ -9,12 +10,13 @@ export function Hero() {
           <span className="eyebrow">Experience · Collaborate · Contribute · Build</span>
           <h1>Real-world experience. <span className="ind">Built together.</span></h1>
           <p className="lead">Your potential deserves more than theory. It deserves the opportunity to be put into practice.</p>
-          <p className="p">Ceempod brings people, skills and ideas together through practical projects and collaborative work. Develop your abilities, take on responsibilities, work with others and build evidence of what you can do.</p>
+          <p className="p">Ceempod is a professional experience and collaboration ecosystem for individuals and organisations. It brings people, skills and ideas together through practical projects and collaborative work. Develop your abilities, take on responsibilities, work with others and build evidence of what you can do.</p>
           <div className="btn-row">
             <a className="btn btn-primary" href="https://app.ceempod.com/sign-up">Get Started <Icon name="arrow" /></a>
             <a className="btn btn-secondary" href="#how">Explore How It Works</a>
           </div>
-          <p className="micro">The experience between learning and working.</p>
+          <RegistrationNote />
+          <p className="micro">Where learning becomes experience, and experience creates opportunity.</p>
         </div>
 
         <figure className="hv" aria-label="Illustration: a pod of people with complementary skills working around one shared project">
@@ -45,7 +47,7 @@ export function Hero() {
                 <div className="task"><span className="st d"><Icon name="check" /></span>Research the problem</div>
                 <div className="task"><span className="st p"></span>Review a prototype</div>
                 <div className="task hide-m"><span className="st"></span>Organise project info</div>
-                <div className="ms"><Icon name="flag" />Next milestone · Prototype review</div>
+                <div className="ms"><Icon name="flag" />Next due · Prototype review</div>
               </div>
             </div>
           </div>

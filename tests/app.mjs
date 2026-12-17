@@ -167,6 +167,9 @@ await section('keyboard', async () => {
   const sheetOpen = !!(await page.$('dialog[open]'));
   await page.keyboard.press('Escape');
   check(sheetOpen && !(await page.$('dialog[open]')), 'sheet: opens and closes with Escape');
+  // The browser sends the dialog's close event, which returns focus to the opener, just after the dialog closes.
+  const focusBack = await page.waitForFunction(() => document.activeElement?.textContent?.trim() === 'Open filter sheet').then(() => true, () => false);
+  check(focusBack, 'sheet: focus returns to the opener');
 
   const firstTab = page.getByRole('tab').first();
   await firstTab.focus();

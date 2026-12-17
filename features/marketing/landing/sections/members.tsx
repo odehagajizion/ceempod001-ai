@@ -18,14 +18,14 @@ export function MembersSection() {
                 <p className="mk">Skills</p>
                 <div className="skill"><div className="skill-r">User research<small>Demonstrated</small></div><div className="seg"><i className="on"></i><i className="on"></i><i className="on"></i></div></div>
                 <div className="skill"><div className="skill-r">Prototyping<small>Practising</small></div><div className="seg"><i className="on"></i><i className="on"></i><i></i></div></div>
-                <div className="skill"><div className="skill-r">Facilitation<small>Developing</small></div><div className="seg"><i className="on"></i><i></i><i></i></div></div>
+                <div className="skill"><div className="skill-r">Facilitation<small>Exploring</small></div><div className="seg"><i className="on"></i><i></i><i></i></div></div>
               </div>
               <div className="pbox">
                 <p className="mk">Contributions</p>
                 <ul className="tl">
                   <li><span className="ic"><Icon name="file" /></span><div>Interview summary<small>Work artefact</small></div></li>
                   <li><span className="ic"><Icon name="chat" /></span><div>Prototype review notes<small>Feedback received</small></div></li>
-                  <li><span className="ic"><Icon name="award" /></span><div>Guided task completed<small>Competency evidence</small></div></li>
+                  <li><span className="ic"><Icon name="award" /></span><div>Learning goal finished<small>Reviewed evidence</small></div></li>
                 </ul>
               </div>
             </div>
@@ -36,7 +36,7 @@ export function MembersSection() {
           <span className="eyebrow">Your growth, made visible</span>
           <h2>Build a profile that reflects your journey, not just your CV.</h2>
           <p className="lead">Your Ceempod profile can evolve as you do.</p>
-          <p className="p">Showcase your interests, learning goals, developing skills, project contributions and work.</p>
+          <p className="p">Share your interests, the skills you are building or can contribute, and reviewed evidence of your work. Every part stays private until you choose who can see it.</p>
           <p className="p">Whether you're starting out or building on years of experience, your profile can help others understand:</p>
           <ul className="checks">
             <li><span className="tick"><Icon name="check" /></span>What you're interested in.</li>

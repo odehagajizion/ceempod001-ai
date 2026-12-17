@@ -1,5 +1,6 @@
 import { Icon } from '@/components/icons/Icon';
 import { JOIN_URLS } from '../content/navigation';
+import { RegistrationNote } from '../RegistrationNote';
 
 /**
  * The two account categories. Learner and Builder describe how an Individual takes part; they are not account types.
@@ -14,6 +15,7 @@ export function AccountsSection() {
           <span className="eyebrow">Who Ceempod is for</span>
           <h2>One ecosystem. Two ways to participate.</h2>
           <p className="lead">People grow by doing meaningful work. Organisations grow by engaging the people who will do it next. Ceempod brings them into the same ecosystem.</p>
+          <RegistrationNote />
         </div>
         <div className="acc">
           <article className="card acc-card" aria-labelledby="join-individual">
@@ -26,6 +28,7 @@ export function AccountsSection() {
             <ul className="checks">
               <li><span className="tick"><Icon name="check" /></span>Set learning goals and put new skills into practice.</li>
               <li><span className="tick"><Icon name="check" /></span>Join a Pod, or start one around your own idea.</li>
+              <li><span className="tick"><Icon name="check" /></span>Work with people from complementary disciplines.</li>
               <li><span className="tick"><Icon name="check" /></span>Take on responsibilities in shared, practical work.</li>
               <li><span className="tick"><Icon name="check" /></span>Build evidence of what you contributed and learned.</li>
             </ul>
@@ -42,10 +45,11 @@ export function AccountsSection() {
             <p className="p">Join as an Organisation if you want to engage emerging talent, support practical experience and create opportunities through projects, partnerships and collaboration.</p>
             <p className="lbl">What we are building towards:</p>
             <ul className="checks">
-              <li><span className="tick"><Icon name="flag" /></span>Supporting practical projects with real direction.</li>
-              <li><span className="tick"><Icon name="flag" /></span>Sponsoring experiences that help people grow.</li>
+              <li><span className="tick"><Icon name="flag" /></span>Bringing forward relevant projects and challenges.</li>
+              <li><span className="tick"><Icon name="flag" /></span>Supporting practical experience and professional development.</li>
               <li><span className="tick"><Icon name="flag" /></span>Meeting emerging talent through the work they do.</li>
-              <li><span className="tick"><Icon name="flag" /></span>Partnering on causes, communities and ideas that matter.</li>
+              <li><span className="tick"><Icon name="flag" /></span>Exploring partnerships on causes, communities and ideas that matter.</li>
+              <li><span className="tick"><Icon name="flag" /></span>Collaborating with individuals and the wider ecosystem.</li>
             </ul>
             <p className="note">Organisations register through a contact person and are reviewed before they take part. Organisation tools are in development and will be introduced in stages.</p>
             <a className="btn btn-secondary" href={JOIN_URLS.organisation}>Join as an Organisation <Icon name="arrow" /></a>
