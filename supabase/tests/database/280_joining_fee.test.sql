@@ -18,7 +18,7 @@ create function pg_temp.sign(ref text, amount bigint, currency text, mode text, 
   returns text language sql as $$
   select encode(extensions.hmac(concat_ws('|', 'v1', ref, amount, currency, mode, provider, at), key, 'sha256'), 'hex')
 $$;
-create function pg_temp.confirm(ref text, provider text, amount bigint default 10000, mode text default 'test') returns text language sql as $$
+create function pg_temp.confirm(ref text, provider text, amount bigint default 200000, mode text default 'test') returns text language sql as $$
   select public.confirm_joining_payment(ref, amount, 'NGN', mode, provider, 1797500000,
                                         pg_temp.sign(ref, amount, 'NGN', mode, provider, 1797500000))
 $$;
@@ -41,7 +41,7 @@ select ok(not exists (select 1 from unnest(array['anon', 'authenticated', 'servi
 select ok(not exists (select 1 from unnest(array['get_my_joining_fee()', 'start_joining_payment()', 'confirm_joining_payment(text, bigint, text, text, text, bigint, text)']) f
                       where has_function_privilege('anon', 'public.' || f, 'EXECUTE')), 'shape: visitors cannot call the functions');
 select is((select enabled::text || ' ' || amount_kobo || ' ' || mode || ' ' || coalesce(signing_key, 'no key') from private.joining_fee_settings),
-  'false 10000 test no key', 'as applied: off, the NGN 100 test amount, test mode, no key');
+  'false 200000 test no key', 'as applied: off, NGN 2,000, test mode, no key');
 select is((select count(*)::int from information_schema.columns where table_schema = 'private' and table_name = 'joining_payments'
            and column_name ~ 'card|bank|email|name|pan|cvv'), 0, 'shape: no card, bank, name or email is stored');
 
@@ -61,7 +61,7 @@ reset role;
 select throws_ok($$update private.joining_fee_settings set enabled = true$$, '23514', null, 'the fee cannot be switched on without a signing key');
 select lives_ok(format('update private.joining_fee_settings set enabled = true, signing_key = %L', pg_temp.key()), 'an operator switches it on');
 select is((select metadata::text from audit.events where action = 'joining_fee.settings_changed'),
-  '{"mode": "test", "enabled": true, "amount_kobo": 10000, "key_changed": true}', 'the change is recorded, without the key');
+  '{"mode": "test", "enabled": true, "amount_kobo": 200000, "key_changed": true}', 'the change is recorded, without the key');
 
 -- -------------------------------------------------------------------------------------------- an individual
 set local role authenticated;
@@ -74,7 +74,7 @@ select pg_temp.act_as('b1000000-0000-4000-8000-000000000001');
 select throws_ok($$select public.start_joining_payment()$$, '55000', 'there is nothing to pay', 'a member from before the fee never pays');
 
 select pg_temp.act_as(pg_temp.uid(1));
-select is(public.get_my_joining_fee(), '{"required": true, "paid": false, "amount_kobo": 10000, "currency": "NGN", "mode": "test", "open": []}'::jsonb,
+select is(public.get_my_joining_fee(), '{"required": true, "paid": false, "amount_kobo": 200000, "currency": "NGN", "mode": "test", "open": []}'::jsonb,
   'on: the fee is asked for');
 select throws_ok(format($$select public.complete_onboarding(%L, 'Africa/Lagos')$$, 'draft-1'), '55000', 'pay the joining fee first',
   'unpaid: onboarding cannot finish');
@@ -83,18 +83,18 @@ select lives_ok($$insert into refs select 'b', public.start_joining_payment() ->
 select is(jsonb_array_length(public.get_my_joining_fee() -> 'open'), 2, 'both are listed, to be checked with Paystack');
 select is(public.get_my_joining_fee() ->> 'paid', 'false', 'starting a payment is not paying');
 
-select throws_ok(format($$select public.confirm_joining_payment(%L, 10000, 'NGN', 'test', '77', 1797500000, repeat('0', 64))$$, pg_temp.ref('a')),
+select throws_ok(format($$select public.confirm_joining_payment(%L, 200000, 'NGN', 'test', '77', 1797500000, repeat('0', 64))$$, pg_temp.ref('a')),
   '42501', 'this payment is not confirmed', 'a made-up signature is refused');
-select throws_ok(format($$select public.confirm_joining_payment(%L, 10000, 'NGN', 'test', '77', 1797500000, null)$$, pg_temp.ref('a')),
+select throws_ok(format($$select public.confirm_joining_payment(%L, 200000, 'NGN', 'test', '77', 1797500000, null)$$, pg_temp.ref('a')),
   '42501', null, 'no signature is refused');
-select throws_ok(format($$select public.confirm_joining_payment(%1$L, 10000, 'NGN', 'test', '77', 1797500000, pg_temp.sign(%1$L, 10000, 'NGN', 'test', '77', 1797500000, 'some-other-key'))$$, pg_temp.ref('a')),
+select throws_ok(format($$select public.confirm_joining_payment(%1$L, 200000, 'NGN', 'test', '77', 1797500000, pg_temp.sign(%1$L, 200000, 'NGN', 'test', '77', 1797500000, 'some-other-key'))$$, pg_temp.ref('a')),
   '42501', null, 'a signature made with another key is refused');
-select throws_ok(format($$select public.confirm_joining_payment(%1$L, 10000, 'NGN', 'test', '78', 1797500000, pg_temp.sign(%1$L, 10000, 'NGN', 'test', '77', 1797500000))$$, pg_temp.ref('a')),
+select throws_ok(format($$select public.confirm_joining_payment(%1$L, 200000, 'NGN', 'test', '78', 1797500000, pg_temp.sign(%1$L, 200000, 'NGN', 'test', '77', 1797500000))$$, pg_temp.ref('a')),
   '42501', null, 'a signature does not carry over to changed facts');
-select throws_ok(format($$select public.confirm_joining_payment(%1$L, 10000, 'NGN', null, '77', 1797500000, pg_temp.sign(%1$L, 10000, 'NGN', null, '77', 1797500000))$$, pg_temp.ref('a')),
+select throws_ok(format($$select public.confirm_joining_payment(%1$L, 200000, 'NGN', null, '77', 1797500000, pg_temp.sign(%1$L, 200000, 'NGN', null, '77', 1797500000))$$, pg_temp.ref('a')),
   '42501', null, 'a missing fact is refused even when signed');
 select throws_ok(format($$select pg_temp.confirm(%L, '77', 5000)$$, pg_temp.ref('a')), '22023', null, 'a different amount is refused, even signed');
-select throws_ok(format($$select pg_temp.confirm(%L, '77', 10000, 'live')$$, pg_temp.ref('a')), '22023', null, 'a different mode is refused, even signed');
+select throws_ok(format($$select pg_temp.confirm(%L, '77', 200000, 'live')$$, pg_temp.ref('a')), '22023', null, 'a different mode is refused, even signed');
 select throws_ok($$select pg_temp.confirm('ceempod-00000000000000000000000000000000', '77')$$, 'P0002', null, 'an unknown reference is refused');
 select is(public.get_my_joining_fee() ->> 'paid', 'false', 'after every refusal it is still unpaid');
 

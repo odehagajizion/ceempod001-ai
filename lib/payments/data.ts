@@ -1,5 +1,5 @@
 import 'server-only';
-import { paymentsLaunched } from '@/lib/legal/sign-up';
+import { PAYMENTS_READY } from '@/lib/legal/sign-up';
 import { createAuthClient } from '@/lib/supabase/server';
 import type { Viewer } from '@/lib/viewer';
 import { feeIsDue, parseJoiningFee, signPayment, type JoiningFee } from './joining-fee';
@@ -23,7 +23,7 @@ export async function readMyJoiningFee(): Promise<JoiningFee | null> {
 /** Whether this person must pay before going on. Nobody who finished onboarding is ever asked. */
 export async function joiningFeeDue(viewer: Viewer): Promise<boolean> {
   if (viewer.onboardingComplete !== false) return false;
-  return feeIsDue(await readMyJoiningFee(), paymentsLaunched());
+  return feeIsDue(await readMyJoiningFee(), PAYMENTS_READY);
 }
 
 export type Settled = 'paid' | 'unpaid' | 'pending' | 'unknown';

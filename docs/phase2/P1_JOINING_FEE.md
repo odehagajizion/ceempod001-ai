@@ -1,7 +1,7 @@
 # P1: the one-off joining fee (Paystack)
 
 Founder decisions, 17 December 2026: Paystack; Individuals pay once, after confirming their email address; registering an
-organisation is free for now; start with a test amount. The test amount is NGN 100. **The real amount is not decided.**
+organisation is free for now. The fee is **NGN 2,000**.
 
 ## What happens
 
@@ -27,7 +27,7 @@ take part as a member, otherwise choosing "organisation" would be a way round th
 ## What is off
 
 Applying the migration changes nothing for anyone: the fee is off and there is no signing key. Sign-up stays closed until
-ALL of these are true: `PAYMENTS_READY` is true, `JOINING_FEE.isTestAmount` is false, the server has a Paystack LIVE key
+ALL of these are true: `PAYMENTS_READY` is true, the server has a Paystack LIVE key
 and a signing key, and the policies are published.
 
 ## Switching it on (operator)
@@ -41,11 +41,11 @@ and a signing key, and the policies are published.
    ```
 
 3. Pay once with one of Paystack's published test cards, cancel once, and pay once without returning to the site.
-4. To go live, a reviewed change sets the real amount in a migration and in `lib/payments/format.ts`, then
-   `isTestAmount: false` and `PAYMENTS_READY = true`. The operator sets the live key and `mode = 'live'`.
+4. To go live, a reviewed change sets `PAYMENTS_READY = true`. The operator sets the live key and `mode = 'live'`.
 
 Changing the signing key: switch the fee off, change both places, switch it on. Unfinished payments are checked again
-with the new key. Changing the amount: unfinished payments keep the amount they were started with.
+with the new key. Changing the amount: a reviewed change to both a new migration and
+`lib/payments/format.ts`. Unfinished payments keep the amount they were started with.
 
 ## Refunds
 
@@ -66,7 +66,7 @@ select reference, provider_id, amount_kobo, paid_at from private.joining_payment
 
 ## Needed before launch
 
-- The real amount and the refund rule.
+- The refund rule.
 - The lawyer's review of the fee, refunds, and sending a member's email address to Paystack. The Terms, Privacy Policy
   and Retention drafts do not mention any of these yet.
 - A Paystack business account approved for live payments.

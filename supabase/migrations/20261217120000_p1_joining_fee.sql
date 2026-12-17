@@ -25,8 +25,8 @@ create table private.joining_fee_settings (
 );
 alter table private.joining_fee_settings enable row level security;
 revoke all on private.joining_fee_settings from public, anon, authenticated, service_role;
--- NGN 100: a TEST amount. The real fee is a later, reviewed change.
-insert into private.joining_fee_settings (amount_kobo) values (10000);
+-- NGN 2,000 (founder, 17 December 2026).
+insert into private.joining_fee_settings (amount_kobo) values (200000);
 
 -- Never removed; every change is recorded. The signing key itself never reaches the audit trail.
 create function private.joining_fee_settings_rules() returns trigger

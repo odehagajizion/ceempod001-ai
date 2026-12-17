@@ -59,10 +59,10 @@ try {
   // Pays, the ordinary way.
   {
     const { page, email, note } = await join();
-    check(note.includes('Joining costs ₦100, paid once'), 'sign-up: the fee is shown before the form', note);
+    check(note.includes('Joining costs ₦2,000, paid once'), 'sign-up: the fee is shown before the form', note);
     check(at(page) === '/register/payment', 'individual: after confirming the email address, the fee comes next', page.url());
     check(
-      (await page.textContent('[data-fee-amount]')) === '₦100' && !!(await page.$('[data-test-mode]')),
+      (await page.textContent('[data-fee-amount]')) === '₦2,000' && !!(await page.$('[data-test-mode]')),
       'payment page: the amount, and that this is test mode',
     );
     check(!(await page.$('main input:not([type="hidden"])')), 'payment page: nowhere to type card details');
@@ -84,7 +84,7 @@ try {
     await toCheckout(page);
     const sent = paystack.transactions.get(stub.payments(email)[0][0]);
     check(
-      sent.amount === 10000 && sent.currency === 'NGN' && sent.email === email,
+      sent.amount === 200000 && sent.currency === 'NGN' && sent.email === email,
       'Paystack is asked for the amount in the database, for this person',
     );
     check(sent.sent.join() === 'amount,callback_url,currency,email,reference', 'Paystack is sent nothing else', sent.sent.join());

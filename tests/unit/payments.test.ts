@@ -6,7 +6,7 @@ import { JOINING_FEE, formatNaira } from '../../lib/payments/format.ts';
 import { feeIsDue, parseJoiningFee, parseStarted, signPayment, type JoiningFee } from '../../lib/payments/joining-fee.ts';
 import { initialize, paystackConfig, verify } from '../../lib/payments/paystack.ts';
 import { buildCsp } from '../../lib/security/csp.ts';
-import { PAYMENTS_READY, paymentsLaunched, signUpAnnounced } from '../../lib/legal/sign-up.ts';
+import { PAYMENTS_READY, signUpAnnounced } from '../../lib/legal/sign-up.ts';
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 const MIGRATION = read('supabase/migrations/20261217120000_p1_joining_fee.sql');
@@ -16,12 +16,9 @@ const secret = (mode: string) => ['sk', mode, 'a'.repeat(40)].join('_');
 const REF = `ceempod-${'0123456789abcdef'.repeat(2)}`;
 const FEE: JoiningFee = { required: true, paid: false, amountKobo: 10_000, mode: 'test', open: [] };
 
-test('sign-up stays closed: the switch is off, and the test amount alone would keep it closed', () => {
+test('the fee is NGN 2,000, and sign-up stays closed while the payments switch is off', () => {
   assert.equal(PAYMENTS_READY, false);
-  assert.equal(JOINING_FEE.isTestAmount, true);
-  assert.equal(paymentsLaunched(true, true), false, 'a test amount can never launch');
-  assert.equal(paymentsLaunched(false, false), false);
-  assert.equal(paymentsLaunched(true, false), true);
+  assert.equal(formatNaira(JOINING_FEE.amountKobo), '₦2,000');
   assert.equal(signUpAnnounced(), false);
 });
 

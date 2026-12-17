@@ -51,7 +51,7 @@ export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, ac
   const members = new Map(); // user id -> { account_category, full_name, declared }
   const organisations = []; // { member_id, ... }
   const payments = new Map(); // reference -> { member_id, amount_kobo, status, provider_id }
-  let fee = joiningFee && { required: true, mode: 'test', amountKobo: 10000, ...joiningFee };
+  let fee = joiningFee && { required: true, mode: 'test', amountKobo: 200000, ...joiningFee };
   const memberOf = (u) => {
     if (!members.has(u.id)) members.set(u.id, { account_category: null, full_name: null, declared: false });
     return members.get(u.id);
