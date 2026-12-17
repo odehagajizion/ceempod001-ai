@@ -23,14 +23,16 @@
 //   database: true   the few data calls registration makes: the caller's own `members` and
 //                    `organisation_registrations` rows, get_my_policy_status and complete_registration. It imitates the
 //                    answers only. The real rules are tested by pgTAP (270_registration.test.sql).
+//   joiningFee: {...}  P1: imitates the joining fee functions, for `database: true`: { signingKey, amountKobo }.
+//                    setJoiningFee(change) alters it. The real rules are pgTAP's (280).
 //   /authorize       "Google": nextGoogle() decides who comes back, or what goes wrong.
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 
 const b64u = (v) => Buffer.from(typeof v === 'string' ? v : JSON.stringify(v)).toString('base64url');
 const token = () => randomBytes(24).toString('base64url');
 
-export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, accessTtl = 3600, reuseInterval = 10, captcha = false, database = false } = {}) {
+export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, accessTtl = 3600, reuseInterval = 10, captcha = false, database = false, joiningFee = null } = {}) {
   // autoConfirm on: sign-up returns a session at once (email confirmation off). Off (Supabase's default):
   // sign-up sends a confirmation link, and an address that already has an account gets the same answer.
   let autoConfirm = autoConfirmAtStart;
@@ -48,6 +50,8 @@ export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, ac
   let google = null; // what the next "Google" visit answers (test control)
   const members = new Map(); // user id -> { account_category, full_name, declared }
   const organisations = []; // { member_id, ... }
+  const payments = new Map(); // reference -> { member_id, amount_kobo, status, provider_id }
+  let fee = joiningFee && { required: true, mode: 'test', amountKobo: 10000, ...joiningFee };
   const memberOf = (u) => {
     if (!members.has(u.id)) members.set(u.id, { account_category: null, full_name: null, declared: false });
     return members.get(u.id);
@@ -158,6 +162,30 @@ export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, ac
       if (p === '/rest/v1/organisation_registrations' && own('member_id')) return row(organisations.find((o) => o.member_id === me.id));
       if (p === '/rest/v1/role_assignments') return send(200, []);
       if (p === '/rest/v1/rpc/get_my_policy_status') return send(200, { open: true, pending: memberOf(me).declared ? [] : ['terms', 'privacy', 'age_eligibility'], history: [] });
+      if (fee && p.startsWith('/rest/v1/rpc/') && p.includes('joining')) {
+        const mine = [...payments].filter(([, x]) => x.member_id === me.id);
+        const paid = mine.some(([, x]) => x.status === 'paid');
+        const asked = { amount_kobo: fee.amountKobo, currency: 'NGN', mode: fee.mode };
+        if (p.endsWith('/get_my_joining_fee')) {
+          const open = mine.filter(([, x]) => x.status === 'started').map(([r]) => r).reverse();
+          return send(200, { required: fee.required, paid, ...asked, open });
+        }
+        if (p.endsWith('/start_joining_payment')) {
+          if (!fee.required || paid) return send(400, { code: '55000', message: 'there is nothing to pay' });
+          const reference = `ceempod-${randomBytes(16).toString('hex')}`;
+          payments.set(reference, { member_id: me.id, amount_kobo: fee.amountKobo, status: 'started' });
+          return send(200, { reference, ...asked });
+        }
+        const facts = ['v1', b.p_reference, b.p_amount_kobo, b.p_currency, b.p_mode, b.p_provider_id, b.p_paid_at].join('|');
+        if (b.p_signature !== createHmac('sha256', fee.signingKey).update(facts).digest('hex'))
+          return send(403, { code: '42501', message: 'this payment is not confirmed' });
+        const x = payments.get(b.p_reference);
+        if (x?.member_id !== me.id) return send(404, { code: 'P0002', message: 'no such payment' });
+        if (x.amount_kobo !== b.p_amount_kobo || b.p_mode !== fee.mode)
+          return send(400, { code: '22023', message: 'the payment does not match what was asked for' });
+        if (x.status === 'started') Object.assign(x, { status: paid ? 'duplicate' : 'paid', provider_id: b.p_provider_id });
+        return send(200, x.status);
+      }
       if (p === '/rest/v1/rpc/complete_registration') {
         const m = memberOf(me);
         if (m.account_category) return send(200, m.account_category);
@@ -319,6 +347,13 @@ export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, ac
       const all = [...users.values()].filter((x) => x.email === email.toLowerCase());
       const u = all[0];
       return { accounts: all.length, providers: u?.providers ?? ['email'], member: u ? members.get(u.id) ?? null : null, organisations: organisations.filter((o) => o.member_id === u?.id) };
+    },
+    /** P1: changes the imitated fee settings ({ required, mode, amountKobo, signingKey }). */
+    setJoiningFee(change) { fee = { ...fee, ...change }; },
+    /** P1: an account's payments, oldest first: [reference, { amount_kobo, status, provider_id }]. */
+    payments(email) {
+      const target = users.get(email.toLowerCase());
+      return [...payments].filter(([, x]) => target && x.member_id === target.id);
     },
     mailTo: (email) => mail.get(email.toLowerCase()) ?? null,
     /** Switches email confirmation off (true) or on (false) for the sign-ups that follow. */

@@ -110,6 +110,11 @@ export function describe(e: LogEntry): Described {
       return { ...base, what: 'Created your account', detail: '' };
     case 'organisation.registered':
       return { ...base, what: 'Sent an organisation registration', detail: '' };
+    // P1: the joining fee. Amounts and references are not repeated here.
+    case 'joining_fee.paid':
+      return { ...base, what: 'Paid your joining fee', detail: '' };
+    case 'joining_fee.duplicate':
+      return { ...base, what: 'Made a second joining fee payment, marked for refund', detail: '' };
     case 'goal.created':
       return { ...base, what: 'Added a learning goal', detail: d.focus_skill ? `Skill: ${skill(d.focus_skill)}` : '' };
     case 'goal.closed':

@@ -16,6 +16,7 @@ import {
 import { readDeclarations } from '@/lib/legal/declarations';
 import { signUpDeclarations } from '@/lib/legal/sign-up';
 import { readMyPolicyStatus } from '@/lib/legal/declarations-data';
+import { joiningFeeDue } from '@/lib/payments/data';
 import { skillsFromForm, skillsPayload, validateMemberSkills, type SkillErrors } from '@/lib/skills';
 import { createAuthClient } from '@/lib/supabase/server';
 import { requireViewer } from '@/lib/viewer';
@@ -91,6 +92,7 @@ export async function saveStepAction(_: OnboardingState, form: FormData): Promis
 /** Finishes onboarding once: conduct-code acceptance, completion and their audit events (database, C-13). */
 export async function completeAction(_: OnboardingState, form: FormData): Promise<OnboardingState> {
   const viewer = await requireViewer('/onboarding');
+  if (await joiningFeeDue(viewer)) redirect('/register/payment'); // P1; the database refuses as well
   if (form.get('conduct') !== 'accepted') return fail(MESSAGES.conduct, {});
   if (authThrottle.blocked('onboardingPerAccount', key(viewer.userId)))
     return fail(MESSAGES.limited);

@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { turnstileSiteKey } from '@/lib/auth/config';
+import { paystackConfig } from '@/lib/payments/paystack';
 import { buildCsp, createNonce } from '@/lib/security/csp';
 import { updateSession } from '@/lib/supabase/proxy';
 
@@ -16,6 +17,7 @@ export async function proxy(request: NextRequest) {
     development: process.env.NODE_ENV === 'development',
     https: (process.env.SITE_URL ?? '').startsWith('https://'),
     captcha: turnstileSiteKey() !== null,
+    checkoutOrigin: paystackConfig()?.checkoutOrigin,
   });
   // Set before updateSession builds its responses, so they forward these request headers to rendering.
   request.headers.set('content-security-policy', csp);

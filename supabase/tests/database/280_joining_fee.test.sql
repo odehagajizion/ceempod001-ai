@@ -1,0 +1,133 @@
+-- P1: the joining fee (20261217120000). One transaction, rolled back. U1 and U2 are new individuals, U3 registers an
+-- organisation, U4 has not registered. A (b1…0001) stands for a member who finished onboarding before the fee.
+begin;
+create extension if not exists pgtap with schema extensions;
+grant usage on schema extensions to anon, authenticated, service_role;
+grant execute on all functions in schema extensions to anon, authenticated, service_role;
+select plan(50);
+
+create function pg_temp.uid(n int) returns uuid language sql immutable as $$
+  select ('d2000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid
+$$;
+create function pg_temp.act_as(who uuid) returns void language sql as $$
+  select set_config('request.jwt.claims', jsonb_build_object('sub', who, 'role', 'authenticated', 'aal', 'aal1')::text, true)
+$$;
+create function pg_temp.key() returns text language sql immutable as $$ select 'pgtap-only-signing-key-0123456789abcdef' $$;
+-- The app server's signature over exactly these facts.
+create function pg_temp.sign(ref text, amount bigint, currency text, mode text, provider text, at bigint, key text default pg_temp.key())
+  returns text language sql as $$
+  select encode(extensions.hmac(concat_ws('|', 'v1', ref, amount, currency, mode, provider, at), key, 'sha256'), 'hex')
+$$;
+create function pg_temp.confirm(ref text, provider text, amount bigint default 10000, mode text default 'test') returns text language sql as $$
+  select public.confirm_joining_payment(ref, amount, 'NGN', mode, provider, 1797500000,
+                                        pg_temp.sign(ref, amount, 'NGN', mode, provider, 1797500000))
+$$;
+create temp table refs (label text primary key, reference text not null);
+grant select, insert on refs to authenticated;
+create function pg_temp.ref(l text) returns text language sql as $$ select reference from refs where label = l $$;
+grant execute on all functions in schema pg_temp to authenticated;
+
+insert into auth.users (id, email, aud, role, email_confirmed_at)
+select pg_temp.uid(n), format('p1.%s@review.test', n), 'authenticated', 'authenticated', now() from generate_series(1, 4) n;
+update public.members set account_category = 'individual' where id in (pg_temp.uid(1), pg_temp.uid(2));
+update public.members set account_category = 'organisation' where id = pg_temp.uid(3);
+update public.profiles set display_name = 'Payer' where member_id in (pg_temp.uid(1), pg_temp.uid(2), pg_temp.uid(3));
+update public.members set onboarding_completed_at = now() where id = 'b1000000-0000-4000-8000-000000000001';
+
+-- ------------------------------------------------------------------------------------------- shape, and off
+select ok(not exists (select 1 from unnest(array['anon', 'authenticated', 'service_role']) r, unnest(array['private.joining_fee_settings', 'private.joining_payments']) t
+                      where has_table_privilege(r, t, 'SELECT, INSERT, UPDATE, DELETE')),
+  'shape: no API role reads or writes the settings (which hold the signing key) or the payments');
+select ok(not exists (select 1 from unnest(array['get_my_joining_fee()', 'start_joining_payment()', 'confirm_joining_payment(text, bigint, text, text, text, bigint, text)']) f
+                      where has_function_privilege('anon', 'public.' || f, 'EXECUTE')), 'shape: visitors cannot call the functions');
+select is((select enabled::text || ' ' || amount_kobo || ' ' || mode || ' ' || coalesce(signing_key, 'no key') from private.joining_fee_settings),
+  'false 10000 test no key', 'as applied: off, the NGN 100 test amount, test mode, no key');
+select is((select count(*)::int from information_schema.columns where table_schema = 'private' and table_name = 'joining_payments'
+           and column_name ~ 'card|bank|email|name|pan|cvv'), 0, 'shape: no card, bank, name or email is stored');
+
+select is(pg_temp.sign('ceempod-0123456789abcdef0123456789abcdef', 10000, 'NGN', 'test', '77', 1797500000),
+  '9da36bc6c51e1435bf1a9a7e436b30e43ea43049edfc2561f35fc274635ed3fd',
+  'the database and the app compute the same signature (tests/unit/payments.test.ts checks the same value)');
+
+set local role authenticated;
+select pg_temp.act_as(pg_temp.uid(1));
+select is(public.get_my_joining_fee() ->> 'required', 'false', 'off: no fee is asked for');
+select throws_ok($$select public.start_joining_payment()$$, '55000', 'there is no joining fee to pay', 'off: no payment can start');
+select pg_temp.act_as(pg_temp.uid(2));
+select lives_ok(format($$select public.complete_onboarding(%L, 'Africa/Lagos')$$, 'draft-1'), 'off: onboarding finishes as before');
+select throws_ok($$select pg_temp.confirm('ceempod-00000000000000000000000000000000', '1')$$, '42501', 'this payment is not confirmed',
+  'without a signing key nothing can be confirmed');
+reset role;
+select throws_ok($$update private.joining_fee_settings set enabled = true$$, '23514', null, 'the fee cannot be switched on without a signing key');
+select lives_ok(format('update private.joining_fee_settings set enabled = true, signing_key = %L', pg_temp.key()), 'an operator switches it on');
+select is((select metadata::text from audit.events where action = 'joining_fee.settings_changed'),
+  '{"mode": "test", "enabled": true, "amount_kobo": 10000, "key_changed": true}', 'the change is recorded, without the key');
+
+-- -------------------------------------------------------------------------------------------- an individual
+set local role authenticated;
+select pg_temp.act_as(null);
+select throws_ok($$select public.get_my_joining_fee()$$, '42501', null, 'signed out: refused');
+select throws_ok($$select public.start_joining_payment()$$, '42501', null, 'signed out: cannot start');
+select pg_temp.act_as(pg_temp.uid(4));
+select throws_ok($$select public.start_joining_payment()$$, '55000', 'finish registering first', 'registration comes first');
+select pg_temp.act_as('b1000000-0000-4000-8000-000000000001');
+select throws_ok($$select public.start_joining_payment()$$, '55000', 'there is nothing to pay', 'a member from before the fee never pays');
+
+select pg_temp.act_as(pg_temp.uid(1));
+select is(public.get_my_joining_fee(), '{"required": true, "paid": false, "amount_kobo": 10000, "currency": "NGN", "mode": "test", "open": []}'::jsonb,
+  'on: the fee is asked for');
+select throws_ok(format($$select public.complete_onboarding(%L, 'Africa/Lagos')$$, 'draft-1'), '55000', 'pay the joining fee first',
+  'unpaid: onboarding cannot finish');
+select lives_ok($$insert into refs select 'a', public.start_joining_payment() ->> 'reference'$$, 'a payment starts');
+select lives_ok($$insert into refs select 'b', public.start_joining_payment() ->> 'reference'$$, 'a second attempt gets its own reference');
+select is(jsonb_array_length(public.get_my_joining_fee() -> 'open'), 2, 'both are listed, to be checked with Paystack');
+select is(public.get_my_joining_fee() ->> 'paid', 'false', 'starting a payment is not paying');
+
+select throws_ok(format($$select public.confirm_joining_payment(%L, 10000, 'NGN', 'test', '77', 1797500000, repeat('0', 64))$$, pg_temp.ref('a')),
+  '42501', 'this payment is not confirmed', 'a made-up signature is refused');
+select throws_ok(format($$select public.confirm_joining_payment(%L, 10000, 'NGN', 'test', '77', 1797500000, null)$$, pg_temp.ref('a')),
+  '42501', null, 'no signature is refused');
+select throws_ok(format($$select public.confirm_joining_payment(%1$L, 10000, 'NGN', 'test', '77', 1797500000, pg_temp.sign(%1$L, 10000, 'NGN', 'test', '77', 1797500000, 'some-other-key'))$$, pg_temp.ref('a')),
+  '42501', null, 'a signature made with another key is refused');
+select throws_ok(format($$select public.confirm_joining_payment(%1$L, 10000, 'NGN', 'test', '78', 1797500000, pg_temp.sign(%1$L, 10000, 'NGN', 'test', '77', 1797500000))$$, pg_temp.ref('a')),
+  '42501', null, 'a signature does not carry over to changed facts');
+select throws_ok(format($$select public.confirm_joining_payment(%1$L, 10000, 'NGN', null, '77', 1797500000, pg_temp.sign(%1$L, 10000, 'NGN', null, '77', 1797500000))$$, pg_temp.ref('a')),
+  '42501', null, 'a missing fact is refused even when signed');
+select throws_ok(format($$select pg_temp.confirm(%L, '77', 5000)$$, pg_temp.ref('a')), '22023', null, 'a different amount is refused, even signed');
+select throws_ok(format($$select pg_temp.confirm(%L, '77', 10000, 'live')$$, pg_temp.ref('a')), '22023', null, 'a different mode is refused, even signed');
+select throws_ok($$select pg_temp.confirm('ceempod-00000000000000000000000000000000', '77')$$, 'P0002', null, 'an unknown reference is refused');
+select is(public.get_my_joining_fee() ->> 'paid', 'false', 'after every refusal it is still unpaid');
+
+select pg_temp.act_as(pg_temp.uid(3));
+select throws_ok(format($$select pg_temp.confirm(%L, '77')$$, pg_temp.ref('a')), 'P0002', null, 'another person cannot use someone else''s payment');
+select pg_temp.act_as(pg_temp.uid(1));
+select is(pg_temp.confirm(pg_temp.ref('a'), '77'), 'paid', 'a confirmed payment counts');
+select is(pg_temp.confirm(pg_temp.ref('a'), '77'), 'paid', 'confirming it again changes nothing');
+select is(public.get_my_joining_fee() ->> 'paid', 'true', 'the fee is paid');
+select is(pg_temp.confirm(pg_temp.ref('b'), '79'), 'duplicate', 'a second successful payment is marked for refund');
+select throws_ok($$select public.start_joining_payment()$$, '55000', 'there is nothing to pay', 'nobody can start paying twice');
+select lives_ok(format($$select public.complete_onboarding(%L, 'Africa/Lagos')$$, 'draft-1'), 'paid: onboarding finishes');
+select is((select string_agg(action, ',' order by action) from public.access_log_entries where action like 'joining_fee.%'),
+  'joining_fee.duplicate,joining_fee.paid', 'the member sees their own payments in their access log');
+
+-- ------------------------------------------------------------------------------------ organisation, attempts
+select pg_temp.act_as(pg_temp.uid(3));
+select throws_ok(format($$select public.complete_onboarding(%L, 'Africa/Lagos')$$, 'draft-1'), '55000', 'pay the joining fee first',
+  'registering an organisation is not a way round the fee for member access');
+select lives_ok($$select public.start_joining_payment() from generate_series(1, 10)$$, 'ten attempts in a day are allowed');
+select throws_ok($$select public.start_joining_payment()$$, '54000', null, 'an eleventh is not');
+reset role;
+
+-- --------------------------------------------------------------------------------------- records, test to live
+select throws_ok($$delete from private.joining_payments$$, '42501', null, 'payment records are never deleted');
+select throws_ok($$update private.joining_payments set amount_kobo = 1 where status = 'paid'$$, '42501', null, 'a paid record never changes');
+select throws_ok($$delete from private.joining_fee_settings$$, '42501', null, 'the settings are never removed');
+select lives_ok($$update private.joining_fee_settings set mode = 'live'$$, 'an operator moves to live mode');
+select is(private.joining_fee_ok(pg_temp.uid(1)), false, 'a test payment does not count once the fee is live');
+select lives_ok(format('delete from auth.users where id = %L', pg_temp.uid(1)), 'deleting the account works');
+select is((select string_agg(status || ':' || coalesce(member_id::text, 'nobody'), ',' order by status) from private.joining_payments where provider_id in ('77', '79')),
+  'duplicate:nobody,paid:nobody', 'the accounting records stay, without the person');
+select is((select count(*)::int from private.joining_payments where status = 'started' and member_id = pg_temp.uid(3)), 10, 'other people''s records are untouched');
+
+select * from finish();
+rollback;

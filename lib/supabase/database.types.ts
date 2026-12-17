@@ -343,6 +343,9 @@ isOneToOne: false
 "complete_registration":
 { Args: { "p_age_18_plus": boolean,"p_age_version": string,"p_category": string,"p_full_name": string,"p_organisation"?: Json,"p_privacy_acknowledged": boolean,"p_privacy_version": string,"p_terms_agreed": boolean,"p_terms_version": string }; Returns: string
                            },
+"confirm_joining_payment":
+{ Args: { "p_amount_kobo": number,"p_currency": string,"p_mode": string,"p_paid_at": number,"p_provider_id": string,"p_reference": string,"p_signature": string }; Returns: string
+                           },
 "create_goal":
 { Args: { "p_focus_skill": string,"p_title": string,"p_why"?: string }; Returns: string
                            },
@@ -422,6 +425,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_my_closure":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_my_joining_fee":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_my_lead_proposals":
@@ -585,6 +591,9 @@ isOneToOne: false
                            },
 "start_direct":
 { Args: { "p_member": string }; Returns: string
+                           },
+"start_joining_payment":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "start_revision":
 { Args: { "p_evidence": string }; Returns: string
