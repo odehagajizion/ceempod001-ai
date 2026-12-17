@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { AuthPanel, SignUpChoice } from '@/features/account/AuthPanel';
 import { authConfig, googleSignInEnabled, turnstileSiteKey } from '@/lib/auth/config';
-import { openDeclarations } from '@/lib/legal/declarations';
+import { signUpDeclarations } from '@/lib/legal/sign-up';
 import { parseCategory } from '@/lib/registration';
 import { ROUTES } from '@/lib/routes';
 
@@ -10,13 +10,13 @@ export const metadata: Metadata = { title: ROUTES.signUp.title };
 
 /**
  * Rendered per request, so the "accounts are open" check reads this server's settings, not the build's. L2: the
- * declarations are those in force now; none (sign-up closed) while the required policies are not published.
+ * declarations are those in force now; none while sign-up is closed (lib/legal/sign-up.ts).
  * R1: how to join comes first, then that category's form (`?as=`). It picks a form; it grants nothing.
  */
 export default async function Page({ searchParams }: { searchParams: Promise<{ as?: string | string[] }> }) {
   await connection();
   const category = parseCategory((await searchParams).as);
-  const declarations = openDeclarations();
+  const declarations = signUpDeclarations();
   if (!category && declarations) return <SignUpChoice available={authConfig() !== null} />;
   return (
     <AuthPanel

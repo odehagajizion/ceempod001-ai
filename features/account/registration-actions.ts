@@ -4,7 +4,8 @@ import { redirect } from 'next/navigation';
 import { authConfig, googleSignInEnabled } from '@/lib/auth/config';
 import { FAILURE_MESSAGES, safeNext } from '@/lib/auth/policy';
 import { authThrottle } from '@/lib/auth/throttle';
-import { SIGN_UP_CLOSED, openDeclarations, readDeclarations, type DeclarationErrors } from '@/lib/legal/declarations';
+import { SIGN_UP_CLOSED, readDeclarations, type DeclarationErrors } from '@/lib/legal/declarations';
+import { signUpDeclarations } from '@/lib/legal/sign-up';
 import { completeRegistration, forgetDraft, keepDraft } from '@/lib/registration-data';
 import {
   parseCategory,
@@ -29,7 +30,7 @@ export async function startGoogleAction(_: GoogleState, form: FormData): Promise
   const supabase = await createAuthClient();
   if (!googleSignInEnabled() || !config || !supabase)
     return { status: 'error', message: FAILURE_MESSAGES['not-configured'] };
-  if (!openDeclarations()) return { status: 'error', message: SIGN_UP_CLOSED };
+  if (!signUpDeclarations()) return { status: 'error', message: SIGN_UP_CLOSED };
   const category = parseCategory(form.get('category'));
   if (category) await keepDraft({ via: 'google', category });
   const next = category ? '/onboarding' : safeNext(form.get('next'));
@@ -70,7 +71,7 @@ export async function completeRegistrationAction(_: CompleteState, form: FormDat
   const viewer = await requireViewer('/register/complete');
   const category = parseCategory(form.get('category')) ?? 'individual';
   const values = readRegistration(form, category);
-  const declarations = openDeclarations();
+  const declarations = signUpDeclarations();
   const ticked = (declarations ?? []).map((d) => d.field).filter((f) => form.get(f) === 'yes');
   if (!declarations) return { status: 'error', message: SIGN_UP_CLOSED, values, ticked };
   const declared = readDeclarations(form, declarations);
