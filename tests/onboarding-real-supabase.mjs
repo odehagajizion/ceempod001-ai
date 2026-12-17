@@ -72,6 +72,14 @@ async function axeSerious(page) {
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')
     .map((v) => v.id);
 }
+/** True once the error summary has focus: it moves just after the summary appears, so this waits (up to 5 s). */
+const errorsFocused = (page) =>
+  page
+    .waitForFunction(() => document.activeElement?.id === 'onboarding-errors', null, { timeout: 5000 })
+    .then(
+      () => true,
+      () => false,
+    );
 async function signIn(page, email) {
   await page.goto(SITE + '/sign-in', { waitUntil: 'networkidle' });
   await page.fill('#auth-email', email);
@@ -149,9 +157,7 @@ try {
       stage = 'empty name';
       await first.click('button:has-text("Save and continue")');
       await first.waitForSelector('#onboarding-errors', { timeout: 5000 });
-      const focused = await first.evaluate(
-        () => document.activeElement?.id === 'onboarding-errors',
-      );
+      const focused = await errorsFocused(first);
       stage = 'step 1';
       await first.getByLabel('Display name').fill('Eze');
       await first.getByLabel('Country (optional)').selectOption('GH');
@@ -212,7 +218,7 @@ try {
       const linkRefused = ((await second.textContent('#onboarding-errors')) ?? '').includes(
         'Design: Links must be full https:// addresses.',
       );
-      const summaryFocused = await second.evaluate(() => document.activeElement?.id === 'onboarding-errors');
+      const summaryFocused = await errorsFocused(second);
       stage = 'skills: fixed link, saved';
       await design.getByLabel('Design link 1 (optional)').fill('https://example.com/portfolio');
       await saveAndWait(second, 'When can you take part?');

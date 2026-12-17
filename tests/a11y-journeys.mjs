@@ -96,6 +96,8 @@ try {
     await page.fill('#reset-email', 'someone@example.test');
     await page.click('button[type="submit"]');
     await page.waitForSelector('[role="status"]', { timeout: 15000 });
+    // As above: the title can stream in after the confirmation.
+    await page.waitForFunction(() => document.title.trim().length > 0, null, { timeout: 15000 });
     await axe(page, 'forgot password: neutral confirmation');
     await page.context().close();
   } finally {
