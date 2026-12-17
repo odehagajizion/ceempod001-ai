@@ -19,7 +19,7 @@ insert into allow_list values
   ('public.complete_registration(p_category text, p_full_name text, p_age_18_plus boolean, p_terms_agreed boolean, p_privacy_acknowledged boolean, p_terms_version text, p_privacy_version text, p_age_version text, p_organisation jsonb)', 'authenticated'),
   -- P1: the caller's own joining fee (amount from the settings; a payment counts only with the app server's signature)
   ('public.get_my_joining_fee()', 'authenticated'),
-  ('public.start_joining_payment()', 'authenticated'),
+  ('public.start_joining_payment(p_checked text[])', 'authenticated'),
   ('public.confirm_joining_payment(p_reference text, p_amount_kobo bigint, p_currency text, p_mode text, p_provider_id text, p_paid_at bigint, p_signature text)', 'authenticated'),
   -- C3: the member's own profile edits and visibility, and reading a profile through the one visibility rule
   ('public.update_profile(p_changes jsonb)', 'authenticated'),

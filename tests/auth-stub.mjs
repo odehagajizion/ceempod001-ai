@@ -51,6 +51,7 @@ export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, ac
   const members = new Map(); // user id -> { account_category, full_name, declared }
   const organisations = []; // { member_id, ... }
   const payments = new Map(); // reference -> { member_id, amount_kobo, status, provider_id }
+  let startsMeanwhile = false;
   let fee = joiningFee && { required: true, mode: 'test', amountKobo: 200000, ...joiningFee };
   const memberOf = (u) => {
     if (!members.has(u.id)) members.set(u.id, { account_category: null, full_name: null, declared: false });
@@ -167,13 +168,23 @@ export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, ac
         const paid = mine.some(([, x]) => x.status === 'paid');
         const asked = { amount_kobo: fee.amountKobo, currency: 'NGN', mode: fee.mode };
         if (p.endsWith('/get_my_joining_fee')) {
-          const open = mine.filter(([, x]) => x.status === 'started').map(([r]) => r).reverse();
+          const open = mine.filter(([, x]) => ['started', 'replaced'].includes(x.status)).map(([r]) => r).reverse();
           return send(200, { required: fee.required, paid, ...asked, open });
         }
         if (p.endsWith('/start_joining_payment')) {
           if (!fee.required || paid) return send(400, { code: '55000', message: 'there is nothing to pay' });
-          const reference = `ceempod-${randomBytes(16).toString('hex')}`;
-          payments.set(reference, { member_id: me.id, amount_kobo: fee.amountKobo, status: 'started' });
+          const add = () => {
+            const reference = `ceempod-${randomBytes(16).toString('hex')}`;
+            payments.set(reference, { member_id: me.id, amount_kobo: fee.amountKobo, status: 'started' });
+            return reference;
+          };
+          if (startsMeanwhile) add();
+          startsMeanwhile = false;
+          const unfinished = [...payments].filter(([, x]) => x.member_id === me.id && x.status === 'started');
+          if (unfinished.some(([r]) => !(b.p_checked ?? []).includes(r)))
+            return send(500, { code: '55006', message: 'another payment has already been started' });
+          for (const [, x] of unfinished) x.status = 'replaced';
+          const reference = add();
           return send(200, { reference, ...asked });
         }
         const facts = ['v1', b.p_reference, b.p_amount_kobo, b.p_currency, b.p_mode, b.p_provider_id, b.p_paid_at].join('|');
@@ -183,7 +194,7 @@ export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, ac
         if (x?.member_id !== me.id) return send(404, { code: 'P0002', message: 'no such payment' });
         if (x.amount_kobo !== b.p_amount_kobo || b.p_mode !== fee.mode)
           return send(400, { code: '22023', message: 'the payment does not match what was asked for' });
-        if (x.status === 'started') Object.assign(x, { status: paid ? 'duplicate' : 'paid', provider_id: b.p_provider_id });
+        if (['started', 'replaced'].includes(x.status)) Object.assign(x, { status: paid ? 'duplicate' : 'paid', provider_id: b.p_provider_id });
         return send(200, x.status);
       }
       if (p === '/rest/v1/rpc/complete_registration') {
@@ -350,6 +361,8 @@ export async function startAuthStub({ autoConfirm: autoConfirmAtStart = true, ac
     },
     /** P1: changes the imitated fee settings ({ required, mode, amountKobo, signingKey }). */
     setJoiningFee(change) { fee = { ...fee, ...change }; },
+    /** P1: another request starts a payment just before the next one does (a double click, two tabs). */
+    startPaymentMeanwhile() { startsMeanwhile = true; },
     /** P1: an account's payments, oldest first: [reference, { amount_kobo, status, provider_id }]. */
     payments(email) {
       const target = users.get(email.toLowerCase());

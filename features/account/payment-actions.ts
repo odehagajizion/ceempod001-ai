@@ -15,6 +15,7 @@ const MESSAGES = {
   unavailable: 'Payments are not available just now. You have not been charged. Try again shortly.',
   checking: 'We could not check an earlier payment, so we have not started another. Try again in a few minutes.',
   pending: 'Your earlier payment is still being processed. Wait a few minutes, then choose “Check my payment”.',
+  started: 'A payment has already been started, perhaps in another tab. Finish it there, or wait a moment and try again.',
   limited: 'Too many attempts. Wait a while, then try again.',
 } as const;
 const fail = (message: string): PaymentState => ({ status: 'error', message });
@@ -40,7 +41,9 @@ export async function startPaymentAction(): Promise<PaymentState> {
   if (earlier === 'unknown') return fail(MESSAGES.checking);
   if (earlier === 'pending') return fail(MESSAGES.pending);
 
-  const { data, error } = await supabase.rpc('start_joining_payment');
+  const { data, error } = await supabase.rpc('start_joining_payment', { p_checked: fee.open });
+  // 55006: another request started one since this one looked. Nobody is sent to pay twice.
+  if (error?.code === '55006') return fail(MESSAGES.started);
   const started = error ? null : parseStarted(data);
   if (!started || started.mode !== config.mode) {
     logPaymentEvent('start-refused');

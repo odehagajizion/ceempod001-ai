@@ -593,7 +593,7 @@ isOneToOne: false
 { Args: { "p_member": string }; Returns: string
                            },
 "start_joining_payment":
-{ Args: Record<PropertyKey, never>; Returns: Json
+{ Args: { "p_checked"?: string[] }; Returns: Json
                            },
 "start_revision":
 { Args: { "p_evidence": string }; Returns: string

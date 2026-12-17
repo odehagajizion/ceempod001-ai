@@ -11,6 +11,14 @@
 --   * No card or bank detail reaches Ceempod. A payment row holds the amount, the times and the references only.
 
 create extension if not exists pgcrypto with schema extensions;
+-- "if not exists" also passes when pgcrypto sits in another schema, so check the function itself: a wrong setup stops this
+-- migration (and changes nothing) instead of failing at somebody's first payment.
+do $$
+begin
+  if to_regprocedure('extensions.hmac(text, text, text)') is null then
+    raise exception 'pgcrypto must be installed in the extensions schema (extensions.hmac is missing)';
+  end if;
+end $$;
 
 -- ------------------------------------------------------------------------------------------------- settings
 create table private.joining_fee_settings (
@@ -52,38 +60,47 @@ create table private.joining_payments (
   amount_kobo bigint not null check (amount_kobo > 0),
   currency text not null check (currency = 'NGN'),
   mode text not null check (mode in ('test', 'live')),
-  -- duplicate: paid, but this member had already paid. To be refunded in Paystack.
-  status text not null default 'started' check (status in ('started', 'paid', 'duplicate')),
+  -- started: the member's one unfinished payment. replaced: Paystack said it was not paid, so another was started; it
+  -- still counts if the money arrives after all. duplicate: paid, but they had already paid: to be refunded in Paystack.
+  status text not null default 'started' check (status in ('started', 'replaced', 'paid', 'duplicate')),
   provider_id text unique check (provider_id is null or provider_id ~ '^[0-9]{1,30}$'),
   started_at timestamptz not null default clock_timestamp(),
   paid_at timestamptz,
   constraint joining_payments_paid_is_complete
-    check ((status = 'started') = (provider_id is null) and (provider_id is null) = (paid_at is null))
+    check ((status in ('started', 'replaced')) = (provider_id is null) and (provider_id is null) = (paid_at is null))
 );
 create unique index joining_payments_one_paid on private.joining_payments (member_id, mode) where status = 'paid';
+-- Whatever happens at the same time, nobody has two unfinished payments.
+create unique index joining_payments_one_started on private.joining_payments (member_id, mode) where status = 'started';
 create index joining_payments_by_member on private.joining_payments (member_id, started_at desc);
 alter table private.joining_payments enable row level security;
 revoke all on private.joining_payments from public, anon, authenticated, service_role;
 
--- Never deleted. A row changes once, from started to paid or duplicate; or it loses its member (account deletion).
+-- Never deleted. A row only moves forward: started, perhaps replaced, then paid or duplicate. Or it loses its member
+-- (account deletion).
 create function private.joining_payments_rules() returns trigger
   language plpgsql set search_path = '' as $$
 begin
-  if tg_op = 'DELETE' then
+  if tg_op in ('DELETE', 'TRUNCATE') then
     raise exception 'payment records are never deleted' using errcode = '42501';
   end if;
   if pg_trigger_depth() > 1 and private.only_detached(to_jsonb(old), to_jsonb(new), array['member_id']) then
     return new;
   end if;
-  if old.status = 'started' and new.status in ('paid', 'duplicate')
+  if old.status = 'started' and new.status = 'replaced' and (to_jsonb(new) - 'status') = (to_jsonb(old) - 'status') then
+    return new;
+  end if;
+  if old.status in ('started', 'replaced') and new.status in ('paid', 'duplicate')
      and (to_jsonb(new) - 'status' - 'provider_id' - 'paid_at') = (to_jsonb(old) - 'status' - 'provider_id' - 'paid_at') then
     return new;
   end if;
-  raise exception 'a payment record changes only once, when it is paid' using errcode = '42501';
+  raise exception 'a payment record only changes when it is replaced or paid' using errcode = '42501';
 end $$;
 revoke all on function private.joining_payments_rules() from public, anon, authenticated, service_role;
 create trigger joining_payments_rules before update or delete on private.joining_payments
   for each row execute function private.joining_payments_rules();
+create trigger joining_payments_no_truncate before truncate on private.joining_payments
+  for each statement execute function private.joining_payments_rules();
 
 -- A payment made in test mode never counts once the fee is live.
 create function private.joining_fee_ok(p_member uuid) returns boolean
@@ -113,12 +130,15 @@ begin
     'paid', exists (select 1 from private.joining_payments p where p.member_id = me and p.status = 'paid' and p.mode = s.mode),
     'open', (select coalesce(jsonb_agg(o.reference order by o.started_at desc), '[]'::jsonb)
              from (select p.reference, p.started_at from private.joining_payments p
-                   where p.member_id = me and p.status = 'started' and p.mode = s.mode
+                   where p.member_id = me and p.status in ('started', 'replaced') and p.mode = s.mode
                    order by p.started_at desc limit 10) o));
 end $$;
 
 -- Starts one payment for the CALLING member. The amount comes from the settings, never from the caller.
-create function public.start_joining_payment() returns jsonb
+-- p_checked: the unfinished payments the app has just checked with Paystack and found unpaid. An unfinished payment that
+-- is not among them was started meanwhile (a double click, another tab), so this call is refused. The lock on the member
+-- makes simultaneous calls take turns; joining_payments_one_started holds even without it.
+create function public.start_joining_payment(p_checked text[] default '{}') returns jsonb
   language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := auth.uid();
@@ -150,6 +170,12 @@ begin
       where p.member_id = me and p.started_at > now() - interval '1 day') >= 10 then
     raise exception 'at most 10 payment attempts a day' using errcode = '54000';
   end if;
+  if exists (select 1 from private.joining_payments p
+             where p.member_id = me and p.mode = s.mode and p.status = 'started'
+               and p.reference <> all (coalesce(p_checked, '{}'))) then
+    raise exception 'another payment has already been started' using errcode = '55006';
+  end if;
+  update private.joining_payments set status = 'replaced' where member_id = me and mode = s.mode and status = 'started';
   insert into private.joining_payments (reference, member_id, amount_kobo, currency, mode)
   values (ref, me, s.amount_kobo, s.currency, s.mode);
   return jsonb_build_object('reference', ref, 'amount_kobo', s.amount_kobo, 'currency', s.currency, 'mode', s.mode);
@@ -196,7 +222,7 @@ begin
   if p.amount_kobo <> p_amount_kobo or p.currency <> p_currency or p.mode <> p_mode or p_mode <> s.mode then
     raise exception 'the payment does not match what was asked for' using errcode = '22023';
   end if;
-  if p.status <> 'started' then
+  if p.status in ('paid', 'duplicate') then
     return p.status;
   end if;
   outcome := case when exists (select 1 from private.joining_payments o
@@ -212,7 +238,7 @@ do $$
 declare
   f text;
 begin
-  foreach f in array array['public.get_my_joining_fee()', 'public.start_joining_payment()',
+  foreach f in array array['public.get_my_joining_fee()', 'public.start_joining_payment(text[])',
                            'public.confirm_joining_payment(text, bigint, text, text, text, bigint, text)'] loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f);
     execute format('grant execute on function %s to authenticated', f);

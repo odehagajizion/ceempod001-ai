@@ -20,9 +20,14 @@ take part as a member, otherwise choosing "organisation" would be a way round th
 - The amount and reference come from the database, never from the browser.
 - The app's server asks Paystack, then signs the answer with a key known only to the server and the database. The
   database refuses anything unsigned, or whose amount, currency or mode differs. Members cannot mark themselves as paid.
+- One unfinished payment at a time. To start another, the app must name every unfinished payment it has just checked with
+  Paystack; the database refuses if a different one was started meanwhile (a double click, two tabs), and a unique index
+  holds even if that check were wrong. The earlier one is marked `replaced`. If its money arrives after all, it still
+  counts, or is marked `duplicate` if they had already paid.
 - Test payments never count once the fee is in live mode.
 - Ceempod stores the amount, times, Paystack's payment number and its own reference. Never card or bank details.
-- Payment records are never deleted. When an account is deleted, its record stays without the person.
+- Payment records are never deleted, not even all at once. When an account is deleted, its record stays without the
+  person; the audit trail keeps the payment reference next to the old member id.
 
 ## What is off
 
@@ -61,6 +66,10 @@ select reference, provider_id, amount_kobo, paid_at from private.joining_payment
 
 - No Paystack webhook. Receiving one needs a database door open to visitors, which the security rules do not allow.
   Someone who pays and never returns stays unpaid in Ceempod until they come back; Paystack's dashboard shows them.
+- Someone who leaves a Paystack page open, starts again, and then pays on both pages is charged twice. Paystack cannot be
+  stopped from here: the second payment is marked `duplicate`, to be refunded.
+- If an account is deleted while a payment is unfinished and that payment then succeeds, Ceempod cannot record it. It
+  shows only in Paystack's dashboard, under the same reference.
 - A refund made in Paystack does not change the record in Ceempod or close the account.
 - Only tested against a stand-in for Paystack. Step 3 above is still needed.
 

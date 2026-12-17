@@ -105,7 +105,7 @@ try {
     await open(page, `${base}/home`);
     check(at(page) === '/register/payment', 'cancelled: still unpaid', page.url());
     await toCheckout(page);
-    check(stub.payments(email).length === 2, 'trying again uses a new reference');
+    check(states(email) === 'replaced,started', 'trying again uses a new reference, and the first is no longer the open one', states(email));
     await page.click('#pay');
     await arrives(page, '/onboarding');
     check(at(page) === '/onboarding', 'trying again works', page.url());
@@ -147,6 +147,21 @@ try {
       'paid twice: one counts, the other is marked for refund',
       states(email),
     );
+    await page.close();
+  }
+  // Two requests at the same moment: the other one starts its payment first.
+  {
+    const { page, email } = await join();
+    stub.startPaymentMeanwhile();
+    await pay(page);
+    const message = await error(page);
+    check(
+      message.includes('already been started') && at(page) === '/register/payment' && states(email) === 'started',
+      'two requests at once: only one payment starts, and the other request is told so',
+      `${message} ${states(email)}`,
+    );
+    await toCheckout(page);
+    check(states(email) === 'replaced,started', 'two requests at once: trying again later works', states(email));
     await page.close();
   }
   // Answers that must never count as paid.
