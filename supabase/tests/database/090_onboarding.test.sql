@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 grant usage on schema extensions to anon, authenticated, service_role;
 grant execute on all functions in schema extensions to anon, authenticated, service_role;
-select plan(53);
+select plan(56);
 
 
 -- ------------------------------------------------------------------------------- shape and privileges
@@ -82,6 +82,24 @@ select is((select count(*)::int from public.onboarding_answers), 0, 'RLS: B cann
 select throws_ok($$select public.complete_onboarding('draft-1', 'Africa/Lagos')$$, '22023', null,
   'complete: refused without a display name');
 select lives_ok($$select public.save_onboarding_step(1, '{"display_name":"Bola"}')$$, 'B saves step 1 only');
+-- P1 step 2 (20261217130000): no way round the age, Terms and Privacy declarations, even by calling the database directly.
+select throws_ok($$select public.complete_onboarding('draft-1', 'Africa/Lagos')$$, '55000',
+  'the required policies are not published: onboarding cannot finish yet', 'complete: refused while the policies are not published');
+reset role;
+-- Test versions, rolled back with everything else. The declarations themselves are checked in 170_policy_acceptance.
+insert into private.policy_publications (policy_id, version, published_on, effective_on, content_sha256, member_action_required)
+select p, '1.0', current_date - 2, current_date - 1, repeat('a', 64), true from unnest(array['terms', 'privacy', 'age_eligibility']) p;
+set local role authenticated;
+select throws_ok($$select public.complete_onboarding('draft-1', 'Africa/Lagos')$$, '22023', 'the sign-up declarations must be made first',
+  'complete: refused when they are published but not declared');
+select is((select onboarding_completed_at from public.members where id = 'b1000000-0000-4000-8000-000000000002'), null,
+  'complete: after both refusals B is still not a member with access');
+reset role;
+insert into public.policy_acceptances (member_id, policy_id, version, declaration, kind, source, content_sha256)
+select m.id, p.policy_id, p.version, private.declaration_for(p.policy_id),
+       case when p.policy_id = 'privacy' then 'acknowledged' else 'accepted' end, 'signup', p.content_sha256
+from public.members m cross join private.policy_publications p where m.id in ('b1000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000002');
+set local role authenticated;
 select throws_ok($$select public.complete_onboarding('draft-0', 'Africa/Lagos')$$, '22023', null,
   'complete: refused with any version but the current conduct code');
 select throws_ok($$select public.complete_onboarding('draft-1', null)$$, '22023', null,

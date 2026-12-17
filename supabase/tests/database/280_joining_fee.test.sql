@@ -33,6 +33,13 @@ update public.members set account_category = 'individual' where id in (pg_temp.u
 update public.members set account_category = 'organisation' where id = pg_temp.uid(3);
 update public.profiles set display_name = 'Payer' where member_id in (pg_temp.uid(1), pg_temp.uid(2), pg_temp.uid(3));
 update public.members set onboarding_completed_at = now() where id = 'b1000000-0000-4000-8000-000000000001';
+-- Onboarding needs published, declared policies whatever the fee (20261217130000): test versions, rolled back.
+insert into private.policy_publications (policy_id, version, published_on, effective_on, content_sha256, member_action_required)
+select p, '1.0', current_date - 2, current_date - 1, repeat('a', 64), true from unnest(array['terms', 'privacy', 'age_eligibility']) p;
+insert into public.policy_acceptances (member_id, policy_id, version, declaration, kind, source, content_sha256)
+select m.id, p.policy_id, p.version, private.declaration_for(p.policy_id),
+       case when p.policy_id = 'privacy' then 'acknowledged' else 'accepted' end, 'signup', p.content_sha256
+from public.members m cross join private.policy_publications p where m.id in (select pg_temp.uid(n) from generate_series(1, 4) n);
 
 -- ------------------------------------------------------------------------------------------- shape, and off
 select ok(not exists (select 1 from unnest(array['anon', 'authenticated', 'service_role']) r, unnest(array['private.joining_fee_settings', 'private.joining_payments']) t
