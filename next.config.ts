@@ -1,4 +1,6 @@
 import type { NextConfig } from 'next';
+import { PHASE_PRODUCTION_BUILD } from 'next/constants';
+import { databaseBuildProblem } from './lib/auth/config';
 import { LEGACY_REDIRECTS } from './lib/routes';
 
 const nextConfig: NextConfig = {
@@ -38,4 +40,8 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default function config(phase: string): NextConfig {
+  const problem = phase === PHASE_PRODUCTION_BUILD ? databaseBuildProblem() : null;
+  if (problem) throw new Error(problem);
+  return nextConfig;
+}
