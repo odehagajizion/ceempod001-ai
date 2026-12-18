@@ -42,7 +42,7 @@ export const ROUTES = {
   onboarding: { href: '/onboarding', title: 'Onboarding', area: 'onboarding', status: 'live', purpose: 'A five-step onboarding after you sign up, saved to your account as you go. Your answers stay private.' },
 
   // The five destinations (handoff §1, §7)
-  appHome: { href: '/home', title: 'Home', area: 'member', status: 'interface', plannedBatch: 'Data after batch C1 and the B1 database', purpose: 'Your next step, Pod updates and anything waiting for you.' },
+  appHome: { href: '/home', title: 'Home', area: 'member', status: 'live', purpose: 'Your Pods, tasks assigned to you, notices, your learning goal and your next step.' },
   learn: { href: '/learn', title: 'Learn', area: 'member', status: 'live', purpose: 'One learning goal at a time, with evidence of your work saved to your account.' },
   discover: { href: '/discover', title: 'Discover', area: 'member', status: 'live', purpose: 'Find an open Pod and ask to join; ventures and pathways come later.' },
   pods: { href: '/pods', title: 'My Pods', area: 'member', status: 'live', purpose: 'Your Pods and your requests to join. Each Pod page is for its members only.' },

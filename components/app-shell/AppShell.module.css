@@ -42,6 +42,7 @@
   z-index: var(--cp-z-shell);
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--cp-space-4);
   padding: 0 var(--cp-space-6);
   background: #fff;
@@ -57,13 +58,6 @@
 
 .logo svg { display: block; height: 30px; width: auto; }
 
-.notice {
-  flex: 1;
-  margin: 0;
-  font-size: 14px;
-  color: var(--cp-text-muted);
-  text-align: right;
-}
 
 /* Account menu */
 .account { position: relative; }
@@ -167,19 +161,6 @@
   box-shadow: inset 3px 0 0 var(--cp-primary);
 }
 
-/* Compact preview notice: hidden on desktop (the top bar shows it), visible on tablet and phone. */
-.noticeCompact {
-  display: none;
-  margin: 0 0 var(--cp-space-5);
-  padding: var(--cp-space-2) var(--cp-space-3);
-  border: 1px solid var(--cp-border-strong);
-  border-radius: var(--cp-radius-sm);
-  background: #fff;
-  font-size: 14px;
-  line-height: 1.4;
-  color: var(--cp-text-muted);
-}
-
 .main {
   grid-area: main;
   padding: var(--cp-space-12) var(--cp-space-10);
@@ -202,9 +183,6 @@
   .navLabel { font-size: 12px; line-height: 1.2; }
   .navLink[aria-current='page'] { box-shadow: inset 0 0 0 2px var(--cp-tint-2); }
   .main { padding: var(--cp-space-8) var(--cp-space-6); }
-  .notice { display: none; }
-  .noticeCompact { display: block; }
-  .top { justify-content: space-between; }
 }
 
 /* Phone: bottom tab bar. */
