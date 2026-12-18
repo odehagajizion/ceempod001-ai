@@ -324,7 +324,7 @@ const FAQ: { q: string; a: ReactNode }[] = [
   },
   {
     q: 'Why does the app say things are “not connected yet”?',
-    a: 'Ceempod is in preview. The screens work, but accounts and saved data are not switched on yet. Nothing you enter is sent anywhere, and no example data is shown in place of real data.',
+    a: 'Ceempod is in preview, and some parts are still being built. Home, Learn, Discover, My Pods and Inbox use your account’s saved data: Home shows your own Pods, tasks assigned to you, notices and learning goal. A few features, such as notification settings, are not switched on yet. Where a page says “not connected yet”, that part is not active yet, and no example data is shown in place of real data.',
   },
 ];
 

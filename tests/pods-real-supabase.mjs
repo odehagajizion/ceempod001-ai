@@ -3,6 +3,8 @@
 //
 // Inputs (scripts/db/export-local-env.mjs): C1_LOCAL_AUTH_URL, C1_LOCAL_AUTH_KEY (public key only).
 // Fixture accounts: kojo.member (04) starts a Pod; halima.reviewer (05) asks to join; outsider (10) is not a member.
+// tunde.founder (02) is the dashboard's waiting member (PD-2b): no fixture or earlier CI step puts that account in a
+// Pod, unlike halima, whom the TEST lead fixture makes a member of "Lead test Pod" before this suite runs (PD-9).
 // Each finishes onboarding first through the C2 functions if needed. The Pod is closed at the end. Results go to
 // test-results/pods-real-supabase.json. No password or token is logged.
 import AxeBuilder from '@axe-core/playwright';
@@ -24,6 +26,7 @@ const ROOT = join(import.meta.dirname, '..');
 const FOUNDER = 'kojo.member@example.test';
 const JOINER = 'halima.reviewer@example.test';
 const OUTSIDER = 'outsider@example.test';
+const WAITER = 'tunde.founder@example.test';
 const POD = 'Accessible city maps';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -94,6 +97,17 @@ async function ensureOnboarded(email, name) {
   }
   await c.auth.signOut({ scope: 'local' }); // this client only
 }
+/** Runs `fn` with a real session for a fixture account (public key, so RLS and the database functions apply). */
+async function asMember(email, fn) {
+  const c = createClient(AUTH, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  const s = await c.auth.signInWithPassword({ email, password: LOCAL_ONLY_FIXTURE_PASSWORD });
+  if (s.error) throw new Error('fixture sign-in failed');
+  try {
+    return await fn(c);
+  } finally {
+    await c.auth.signOut({ scope: 'local' }); // this client only
+  }
+}
 async function signIn(page, email) {
   await page.goto(SITE + '/sign-in', { waitUntil: 'networkidle' });
   await page.fill('#auth-email', email);
@@ -108,11 +122,13 @@ try {
   await ensureOnboarded(FOUNDER, 'Kojo');
   await ensureOnboarded(JOINER, 'Halima');
   await ensureOnboarded(OUTSIDER, 'Out Sider');
+  await ensureOnboarded(WAITER, 'Tunde');
   await waitForApp();
   browser = await chromium.launch();
   const founder = await (await browser.newContext()).newPage();
   const joiner = await (await browser.newContext()).newPage();
   const outsider = await (await browser.newContext()).newPage();
+  const waiter = await (await browser.newContext()).newPage();
 
   // PD-1: start a Pod (errors first, by keyboard for the focus skills); the Founder lands on the Pod page.
   await check('PD-1', 'Start a Pod: errors first, then saved; the creator is its Founder', async () => {
@@ -163,21 +179,51 @@ try {
       `card: "${cardText.slice(0, 160)}"; Founder private: ${privateFounder}; no fit labels: ${noFit}; My Pods lists it: ${listed}; axe serious: ${axe.length}`];
   }, joiner);
 
-  // PD-2b: /home reads the same data: the joiner's request waits, the Founder sees one request to answer.
-  await check('PD-2b', 'Dashboard: the request waits on the joiner\u2019s /home; the Founder\u2019s /home shows the Pod and 1 request', async () => {
-    await joiner.goto(SITE + '/home', { waitUntil: 'networkidle' });
-    const jReq = (await part(joiner, '[data-dashboard-requests]')).includes(POD);
-    const jNotMember = !((await part(joiner, '[data-dashboard-pods]')).includes(POD));
-    const jMain = await mainText(joiner);
-    const jWaiting = jMain.includes('Your request to join is waiting') && !jMain.includes('not connected yet');
-    const jAxe = await axeSerious(joiner);
-    await founder.goto(SITE + '/home', { waitUntil: 'networkidle' });
-    const fPods = (await part(founder, '[data-dashboard-pods]')).replace(/\s+/g, ' ');
-    const fOk = fPods.includes(POD) && fPods.includes('Founder') && fPods.includes('1 request to answer');
-    const fNoNames = !/Halima/.test(await mainText(founder));
-    return [jReq && jNotMember && jWaiting && fOk && fNoNames && jAxe.length === 0,
-      `joiner: request listed ${jReq}, not shown as member ${jNotMember}, waiting step ${jWaiting}, axe serious ${jAxe.length}; Founder: "${fPods.slice(0, 160)}", no member names ${fNoNames}`];
-  }, joiner);
+  // PD-2b: /home reads the same data. A member with no Pod (WAITER) who asks to join sees the request waiting; the
+  // joiner's request is listed and the Pod is not shown as theirs; the Founder's /home counts the requests to answer.
+  // WAITER withdraws afterwards (also after a failure) so the Founder has exactly the joiner's request again for PD-3.
+  await check('PD-2b', 'Dashboard: a member with no Pod sees their request waiting on /home; the joiner\u2019s request is listed, not as a Pod; the Founder\u2019s /home counts requests', async () => {
+    stage = 'the waiting member asks to join';
+    const podId = podPath.split('/').pop();
+    const requestId = await asMember(WAITER, async (c) => {
+      const r = await c.rpc('request_to_join', { p_pod: podId, p_note: 'I would like to help with the maps.', p_label: 'learner' });
+      if (r.error) throw new Error(`request_to_join failed: ${r.error.code}`);
+      return r.data;
+    });
+    try {
+      stage = 'sign in as the waiting member';
+      await signIn(waiter, WAITER);
+      await waiter.goto(SITE + '/home', { waitUntil: 'networkidle' });
+      const wNoPod = !(await waiter.$('[data-dashboard-pods]')) && (await mainText(waiter)).includes('Your Pods');
+      const wReq = (await part(waiter, '[data-dashboard-requests]')).includes(POD);
+      const wMain = await mainText(waiter);
+      const wWaiting = wMain.includes('Your request to join is waiting') && !wMain.includes('Find a Pod') && !wMain.includes('not connected yet');
+      const wAxe = await axeSerious(waiter);
+      stage = 'the joiner\u2019s /home';
+      await joiner.goto(SITE + '/home', { waitUntil: 'networkidle' });
+      const jReq = (await part(joiner, '[data-dashboard-requests]')).includes(POD);
+      const jNotMember = !((await part(joiner, '[data-dashboard-pods]')).includes(POD));
+      stage = 'the Founder\u2019s /home with two requests';
+      await founder.goto(SITE + '/home', { waitUntil: 'networkidle' });
+      const fTwo = await part(founder, '[data-dashboard-pods]');
+      const fTwoOk = fTwo.includes(POD) && fTwo.includes('Founder') && fTwo.includes('2 requests to answer');
+      const fNoNames = !/Halima|Tunde/.test(await mainText(founder));
+      stage = 'the waiting member withdraws';
+      await asMember(WAITER, async (c) => {
+        const w = await c.rpc('withdraw_request', { p_request: requestId });
+        if (w.error) throw new Error(`withdraw_request failed: ${w.error.code}`);
+      });
+      await founder.goto(SITE + '/home', { waitUntil: 'networkidle' });
+      const fOne = await part(founder, '[data-dashboard-pods]');
+      const fOneOk = fOne.includes(POD) && fOne.includes('1 request to answer');
+      return [wNoPod && wReq && wWaiting && wAxe.length === 0 && jReq && jNotMember && fTwoOk && fOneOk && fNoNames,
+        `waiting member: no Pod ${wNoPod}, request listed ${wReq}, waiting step ${wWaiting}, axe serious ${wAxe.length}; joiner: request listed ${jReq}, not shown as member ${jNotMember}; ` +
+          `Founder: "${fTwo.slice(0, 120)}" then "${fOne.slice(0, 120)}", no member names ${fNoNames}`];
+    } finally {
+      // Best effort: if the check stopped before the withdrawal, take the request back so PD-3 sees one request.
+      await asMember(WAITER, (c) => c.rpc('withdraw_request', { p_request: requestId })).catch(() => {});
+    }
+  }, waiter);
 
   // PD-3: the Founder sees the request with its note and accepts.
   await check('PD-3', 'Founder: the request shows with its note; Accept makes them a member', async () => {
