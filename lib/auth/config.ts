@@ -15,6 +15,8 @@
  *                             the Supabase project's settings, never here.
  *   REGISTRATION_SECRET       optional: 32 or more random characters (lib/auth/registration-draft.ts).
  *
+ * On Vercel these three are set for the Production environment only (see hostedDatabaseAllowed below).
+ *
  * They are deliberately NOT `NEXT_PUBLIC_*`: those are copied into the build output, and the app has no
  * browser-side auth client. When any of the first three is missing or unsafe, authentication is "not
  * configured" (fail closed): sign-in sends nothing, and protected pages and the email-link callback answer
@@ -73,12 +75,50 @@ export function parseAuthConfig(
   return { url: origin, key, siteUrl };
 }
 
+/**
+ * Preview isolation: a hosted database may be used only by a deployment that Vercel itself marks as production.
+ * Everything else (preview, development, an unknown or missing environment, another host, this machine) may use only
+ * a database on the same machine. VERCEL_ENV is Vercel's own system variable; when it is missing the answer is no.
+ */
+export function hostedDatabaseAllowed(databaseUrl: string, vercelEnv: string | undefined): boolean {
+  return vercelEnv === 'production' || LOOPBACK.has(new URL(databaseUrl).hostname);
+}
+
+/**
+ * Called by next.config.ts during `next build`. A hosted database address is set, but this build could not use it and
+ * is not marked as a preview or development build: stop, so a release that would lock everyone out is never created
+ * and the live one stays. Returns the reason, or null. Never includes a value.
+ */
+export function databaseBuildProblem(env: Record<string, string | undefined> = {
+  SUPABASE_URL: process.env.SUPABASE_URL,
+  SUPABASE_PUBLISHABLE_KEY: process.env.SUPABASE_PUBLISHABLE_KEY,
+  SITE_URL: process.env.SITE_URL,
+  VERCEL_ENV: process.env.VERCEL_ENV,
+}): string | null {
+  if (!env.SUPABASE_URL || env.VERCEL_ENV === 'preview' || env.VERCEL_ENV === 'development') return null;
+  const origin = parseOrigin(env.SUPABASE_URL, { pathAllowed: true });
+  if (origin && LOOPBACK.has(new URL(origin).hostname)) return null;
+  if (env.VERCEL_ENV !== 'production')
+    return (
+      'Build stopped: a hosted database is configured, but this build cannot verify that it is a Vercel Production, ' +
+      'Preview or Development deployment (VERCEL_ENV is missing or not recognised). In Vercel, check that ' +
+      '"Enable access to System Environment Variables" is ticked. No values are shown.'
+    );
+  return parseAuthConfig(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, env.SITE_URL)
+    ? null
+    : 'Build stopped: this Production build cannot verify its database configuration. SUPABASE_URL, ' +
+        'SUPABASE_PUBLISHABLE_KEY or SITE_URL is missing or not valid. No values are shown.';
+}
+
+/** The only place the app reads its database address, so every database connection passes the check above. */
 export function authConfig(): AuthConfig | null {
-  return parseAuthConfig(
+  const config = parseAuthConfig(
     process.env.SUPABASE_URL,
     process.env.SUPABASE_PUBLISHABLE_KEY,
     process.env.SITE_URL,
   );
+  if (!config || !hostedDatabaseAllowed(config.url, process.env.VERCEL_ENV)) return null;
+  return config;
 }
 
 /** Google is offered only when the operator says the provider is switched on. Off by default. */

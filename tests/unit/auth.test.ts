@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { parseAuthConfig } from '../../lib/auth/config.ts';
+import { authConfig, databaseBuildProblem, hostedDatabaseAllowed, parseAuthConfig } from '../../lib/auth/config.ts';
 import { PILOT_LIMITS, Throttle, accountClientKey, accountKey, clientAddress } from '../../lib/auth/throttle.ts';
 import {
   FAILURE_MESSAGES,
@@ -267,4 +267,57 @@ test('auth settings: https or loopback http only, a fixed site URL, and never a 
   assert.equal(cfg('https://auth.example.org', key, 'javascript:alert(1)'), null);
   assert.equal(cfg('https://auth.example.org', key, 'https://app.example.org/')?.siteUrl, site);
   assert.equal(cfg('http://127.0.0.1:54321', key, 'http://localhost:3000')?.siteUrl, 'http://localhost:3000');
+});
+
+test('preview isolation: a hosted database needs a production deployment; everything else fails closed', () => {
+  const hosted = 'https://pilot.example.org';
+  assert.equal(hostedDatabaseAllowed(hosted, 'production'), true);
+  for (const env of ['preview', 'development', 'staging', 'Production', ' production', '', undefined])
+    assert.equal(hostedDatabaseAllowed(hosted, env), false, String(env));
+  for (const local of ['http://127.0.0.1:54321', 'http://localhost:54321', 'http://[::1]:54321'])
+    for (const env of ['preview', 'development', undefined]) assert.equal(hostedDatabaseAllowed(local, env), true);
+});
+
+test('preview isolation: a release that could not reach its database is not built', () => {
+  const ok = {
+    SUPABASE_URL: 'https://pilot.example.org',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_abcdefgh',
+    SITE_URL: 'https://app.example.org',
+    VERCEL_ENV: 'production',
+  };
+  assert.equal(databaseBuildProblem(ok), null);
+  for (const unknown of [undefined, '', 'staging', 'Production']) {
+    const problem = databaseBuildProblem({ ...ok, VERCEL_ENV: unknown }) ?? '';
+    assert.match(problem, /cannot verify .* Vercel Production/, String(unknown));
+  }
+  // The reasons name settings, never their values.
+  for (const problem of [databaseBuildProblem({ ...ok, VERCEL_ENV: undefined }), databaseBuildProblem({ ...ok, SITE_URL: '' })])
+    assert.ok(problem && !problem.includes(ok.SUPABASE_URL) && !problem.includes(ok.SUPABASE_PUBLISHABLE_KEY), problem ?? '');
+  for (const broken of [{ SUPABASE_PUBLISHABLE_KEY: '' }, { SITE_URL: undefined }, { SUPABASE_URL: 'not a url' }])
+    assert.ok(databaseBuildProblem({ ...ok, ...broken }), JSON.stringify(broken));
+  // Builds that must keep working: no settings at all (the landing project), previews, CI and local stacks.
+  assert.equal(databaseBuildProblem({ VERCEL_ENV: 'production' }), null);
+  assert.equal(databaseBuildProblem({ ...ok, VERCEL_ENV: 'preview' }), null);
+  assert.equal(databaseBuildProblem({ SUPABASE_URL: 'http://127.0.0.1:54321' }), null);
+});
+
+test('preview isolation: a preview with the production settings still gets no database', () => {
+  const names = ['SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'SITE_URL', 'VERCEL_ENV'];
+  const before = names.map((n) => [n, process.env[n]] as const);
+  try {
+    process.env.SUPABASE_URL = 'https://pilot.example.org';
+    process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_abcdefgh';
+    process.env.SITE_URL = 'https://app.example.org';
+    process.env.VERCEL_ENV = 'preview';
+    assert.equal(authConfig(), null);
+    delete process.env.VERCEL_ENV;
+    assert.equal(authConfig(), null, 'Vercel system variables switched off');
+    process.env.VERCEL_ENV = 'production';
+    assert.equal(authConfig()?.url, 'https://pilot.example.org');
+  } finally {
+    for (const [n, v] of before) {
+      if (v === undefined) delete process.env[n];
+      else process.env[n] = v;
+    }
+  }
 });
