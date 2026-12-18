@@ -59,6 +59,8 @@ async function axeSerious(page) {
 const waitText = (page, text) =>
   page.waitForFunction((t) => document.querySelector('main')?.textContent?.includes(t), text, { timeout: 20000 });
 const mainText = async (page) => ((await page.textContent('main')) ?? '').replace(/\s+/g, ' ');
+/** The text of one part of the page, or '' when the page has no such part (no waiting for it to appear). */
+const part = async (page, selector) => ((await (await page.$(selector))?.textContent()) ?? '').replace(/\s+/g, ' ');
 
 function startApp() {
   return spawn(process.execPath, [join(ROOT, 'node_modules', 'next', 'dist', 'bin', 'next'), 'start', '-H', '127.0.0.1', '-p', '3000'], {
@@ -161,6 +163,22 @@ try {
       `card: "${cardText.slice(0, 160)}"; Founder private: ${privateFounder}; no fit labels: ${noFit}; My Pods lists it: ${listed}; axe serious: ${axe.length}`];
   }, joiner);
 
+  // PD-2b: /home reads the same data: the joiner's request waits, the Founder sees one request to answer.
+  await check('PD-2b', 'Dashboard: the request waits on the joiner\u2019s /home; the Founder\u2019s /home shows the Pod and 1 request', async () => {
+    await joiner.goto(SITE + '/home', { waitUntil: 'networkidle' });
+    const jReq = (await part(joiner, '[data-dashboard-requests]')).includes(POD);
+    const jNotMember = !((await part(joiner, '[data-dashboard-pods]')).includes(POD));
+    const jMain = await mainText(joiner);
+    const jWaiting = jMain.includes('Your request to join is waiting') && !jMain.includes('not connected yet');
+    const jAxe = await axeSerious(joiner);
+    await founder.goto(SITE + '/home', { waitUntil: 'networkidle' });
+    const fPods = (await part(founder, '[data-dashboard-pods]')).replace(/\s+/g, ' ');
+    const fOk = fPods.includes(POD) && fPods.includes('Founder') && fPods.includes('1 request to answer');
+    const fNoNames = !/Halima/.test(await mainText(founder));
+    return [jReq && jNotMember && jWaiting && fOk && fNoNames && jAxe.length === 0,
+      `joiner: request listed ${jReq}, not shown as member ${jNotMember}, waiting step ${jWaiting}, axe serious ${jAxe.length}; Founder: "${fPods.slice(0, 160)}", no member names ${fNoNames}`];
+  }, joiner);
+
   // PD-3: the Founder sees the request with its note and accepts.
   await check('PD-3', 'Founder: the request shows with its note; Accept makes them a member', async () => {
     await founder.goto(SITE + podPath, { waitUntil: 'networkidle' });
@@ -192,6 +210,18 @@ try {
     const hidden = res?.status() === 404 && !(await mainText(outsider)).includes(POD);
     return [both && noRequests && hidden && coverageOk && coverageAxe.length === 0,
       `members: ${JSON.stringify(rows.map((r) => r.replace(/\s+/g, ' ').trim()))}; no requests for a member: ${noRequests}; coverage: ${coverageOk} ("${coverageText.slice(0, 140)}"); axe serious: ${coverageAxe.length}; outsider: HTTP ${res?.status()}`];
+  }, outsider);
+
+  // PD-4b: once accepted, the Pod is on the member's /home; it never appears on a non-member's /home.
+  await check('PD-4b', 'Dashboard: the new member\u2019s /home lists the Pod; the outsider\u2019s /home does not', async () => {
+    await joiner.goto(SITE + '/home', { waitUntil: 'networkidle' });
+    const jPods = (await part(joiner, '[data-dashboard-pods]')).replace(/\s+/g, ' ');
+    const jOk = jPods.includes(POD) && jPods.includes('Learner') && !jPods.includes('request to answer');
+    const jNoRequest = !((await part(joiner, '[data-dashboard-requests]')).includes(POD));
+    await outsider.goto(SITE + '/home', { waitUntil: 'networkidle' });
+    const oText = await mainText(outsider);
+    const oHidden = !oText.includes(POD) && !/Kojo|Halima/.test(oText);
+    return [jOk && jNoRequest && oHidden, `member: "${jPods.slice(0, 160)}", request gone ${jNoRequest}; outsider sees nothing of the Pod: ${oHidden}`];
   }, outsider);
 
   // PD-5: the member leaves after confirming; the Pod is then "not found" for them.

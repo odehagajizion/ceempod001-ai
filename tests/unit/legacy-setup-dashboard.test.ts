@@ -1,4 +1,4 @@
-// Unit tests for the onboarding and dashboard models (UI-1A). Run: npm run test:unit
+// Unit tests for the onboarding model (UI-1A). Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -12,7 +12,6 @@ import {
   validateStep,
   type OnboardingAnswers,
 } from '../../lib/legacy-setup.ts';
-import { emptyDashboard, getDashboard, nextSteps, percent } from '../../lib/dashboard.ts';
 
 const complete: OnboardingAnswers = {
   displayName: 'Ada',
@@ -116,42 +115,4 @@ test('parseDraft treats stored drafts as untrusted', () => {
   assert.equal('role' in (hostile as object), false);
 });
 
-test('getDashboard never returns data without a data source', async () => {
-  assert.deepEqual(await getDashboard({ signedIn: false, roles: [] }), { kind: 'signed-out' });
-  assert.deepEqual(await getDashboard({ signedIn: true, roles: [] }), { kind: 'not-connected' });
-});
-
-test('next steps come only from the member’s own data, in order', () => {
-  const fresh = emptyDashboard('Ada');
-  assert.deepEqual(
-    nextSteps(fresh).map((s) => s.id),
-    ['profile', 'pod'],
-  );
-  const inPod = {
-    ...fresh,
-    profileComplete: true,
-    pods: [{ id: 'p', name: 'P', role: 'Member', memberCount: 4 }],
-  };
-  assert.deepEqual(
-    nextSteps(inPod).map((s) => s.id),
-    ['project'],
-  );
-  const withProject = {
-    ...inPod,
-    projects: [{ id: 'j', name: 'J', podName: 'P', stage: 'Planning' }],
-  };
-  assert.deepEqual(
-    nextSteps(withProject).map((s) => s.id),
-    ['task'],
-  );
-  const busy = { ...withProject, tasks: [{ id: 't', title: 'T', projectName: 'J' }] };
-  assert.deepEqual(nextSteps(busy), []);
-});
-
-test('percent is a safe whole number between 0 and 100', () => {
-  assert.equal(percent({ done: 1, total: 3 }), 33);
-  assert.equal(percent({ done: 5, total: 4 }), 100);
-  assert.equal(percent({ done: 0, total: 0 }), 0);
-  assert.equal(percent({ done: -1, total: 4 }), 0);
-  assert.equal(percent({ done: Number.NaN, total: 4 }), 0);
-});
+// The dashboard model has its own tests: tests/unit/dashboard.test.ts.

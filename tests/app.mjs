@@ -125,7 +125,7 @@ await section('targets', async () => {
   }
 });
 
-// ---------- 5b. Skip links appear on focus; preview notice visible at every size
+// ---------- 5b. Skip links appear on focus; no outdated preview notice at any size
 await section('skip and notice', async () => {
   for (const p of ['/design', '/home', '/sign-in']) {
     const page = await pageFor(browser, VIEWPORTS.desktop, p);
@@ -138,8 +138,10 @@ await section('skip and notice', async () => {
   for (const [name, vp] of Object.entries(VIEWPORTS)) {
     const page = await newPage(browser, vp);
     await open(page, url('/home'));
-    const shown = await page.evaluate(() => [...document.querySelectorAll('p')].filter((p) => p.textContent.includes('saved data are not connected yet') && p.offsetParent && p.getBoundingClientRect().height > 0).length);
-    check(shown === 1, `${name}: exactly one "not connected yet" preview notice is visible`, `${shown} visible`);
+    // The C1 placeholder ("your account works; Pods, projects and other saved data are not connected yet") is gone:
+    // Pods, tasks, notices and Learn now read the member's data, so the shell no longer claims they are not connected.
+    const stale = await page.evaluate(() => document.body.innerText.includes('not connected yet'));
+    check(!stale, `${name}: no outdated "not connected yet" notice in the app shell or on /home`);
     await page.close();
   }
 });
@@ -777,20 +779,29 @@ await section('c2 onboarding without a data source', async () => {
 });
 
 await section('ui-1a dashboard', async () => {
+  // /home reads the member's Pods, tasks, notices and Learn through the database. This suite's auth stand-in has no
+  // database, so each of those sections must say plainly that it could not be loaded: never an empty list, never a
+  // "not connected" placeholder. The populated dashboard runs against the real local stack (tests/pods-real-supabase.mjs).
   const page = await newPage(browser, VIEWPORTS.desktop);
+  const writes = trackWrites(page);
   await open(page, url('/home'));
-  check((await page.textContent('h1'))?.trim() === 'Welcome to Ceempod' && (await page.textContent('[data-backend-notice]'))?.includes('You are signed in. Pods, projects and activity are not connected yet'), 'signed-in /home with no data source: welcome and an honest "not connected yet" notice');
-  const journey = await page.$$eval('main ol li a', (as) => as.map((a) => a.getAttribute('href')));
-  check(JSON.stringify(journey) === JSON.stringify(['/onboarding', '/discover', '/pods']), 'getting-started journey in order, without "create account" once signed in', journey.join(', '));
-  const text = await page.textContent('main');
-  check(!/\d+\s*%|\b\d+\s+(members?|tasks?|projects?|pods?|hours?)\b/i.test(text), 'no invented statistics on the dashboard');
+  const main = await page.textContent('main');
+  check((await page.textContent('h1'))?.trim() === 'Home', 'signed-in /home: the dashboard heading');
+  const failed = await page.$$eval('main h3', (hs) => hs.map((h) => h.textContent.trim()));
+  check(['Your Pods could not be loaded', 'Your tasks could not be loaded', 'Your notices could not be loaded'].every((t) => failed.includes(t)), 'with no database, each section says it could not be loaded', failed.join(', '));
+  check(!failed.includes('You are not in a Pod yet') && !failed.includes('Find a Pod'), 'a failed read never looks like an empty one, and suggests no Pod step');
+  check(!main.includes('not connected yet'), 'no "not connected yet" placeholder on the dashboard');
+  check(writes.length === 0, 'nothing is sent from the browser', writes.slice(0, 3).join(', '));
   await open(page, url('/design/dashboard'));
   const panels = await page.$$eval('main section[aria-labelledby] > div > h2, main section[aria-labelledby] > h2', (hs) => hs.map((h) => h.textContent.trim()));
-  check(['Your next steps', 'Your Pods', 'Projects', 'Assigned to you', 'Coming up', 'Recent activity', 'Progress'].every((t) => panels.includes(t)), 'signed-in dashboard: next steps and all six sections', panels.join(', '));
+  check(['Your next steps', 'Your Pods', 'Assigned to you', 'Notices', 'Learning'].every((t) => panels.includes(t)), 'signed-in dashboard: next steps and its four sections', panels.join(', '));
+  check(!['Projects', 'Coming up', 'Recent activity', 'Progress'].some((t) => panels.includes(t)), 'no section for data Ceempod does not have');
   const empties = await page.$$eval('main h3', (hs) => hs.map((h) => h.textContent.trim()));
-  const expected = ['You are not in a Pod yet', 'No projects yet', 'Nothing assigned to you', 'Nothing scheduled', 'No activity yet', 'No progress recorded yet'];
+  const expected = ['You are not in a Pod yet', 'Nothing assigned to you', 'No notices', 'No learning goal yet'];
   check(expected.every((t) => empties.includes(t)), 'every empty section explains itself', empties.join(', '));
-  check(empties.includes('Finish setting up your profile') && empties.includes('Find a Pod'), 'new-member guidance comes from the member’s own (empty) data');
+  check(empties.includes('Find a Pod') && empties.includes('Set a learning goal'), 'a member with no Pod is shown how to find one, and how to set a goal');
+  const text = await page.textContent('main');
+  check(!/\d+\s*%|\b\d+\s+(members?|tasks?|projects?|pods?|hours?)\b/i.test(text), 'no invented statistics on the empty dashboard');
   await page.close();
 });
 

@@ -2,63 +2,25 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import { ButtonLink } from '@/components/ui/Button';
-import { EmptyState, ErrorState, StatusChip } from '@/components/ui/Display';
-import { nextSteps, percent, type DashboardData, type DashboardResult } from '@/lib/dashboard';
+import { EmptyState, ErrorState, Skeleton, StatusChip } from '@/components/ui/Display';
+import { nextSteps, type DashboardData, type DashboardResult } from '@/lib/dashboard';
 import styles from './dashboard.module.css';
 
-const dateFormat = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  timeZone: 'UTC',
-});
-const dateTimeFormat = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZone: 'UTC',
-});
-const fmt = (iso: string, f: Intl.DateTimeFormat) => {
+const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const fmt = (iso: string) => {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '' : f.format(d);
+  return iso && !Number.isNaN(d.getTime()) ? dateFormat.format(d) : '';
 };
 
 /** The personal dashboard at /home: every state of the result from getDashboard. */
-export function DashboardScreen({
-  result,
-  onboardingComplete,
-}: {
-  result: DashboardResult;
-  /** From the member's own record (C2); undefined when unknown, which keeps the setup prompt. */
-  onboardingComplete?: boolean;
-}) {
-  if (result.kind === 'signed-out') return <StartDashboard signedIn={false} />;
-  if (result.kind === 'not-connected')
-    return <StartDashboard signedIn onboardingComplete={onboardingComplete === true} />;
-  if (result.kind === 'unavailable')
-    return (
-      <section className={styles.page} aria-labelledby="home-title">
-        <h1 id="home-title" className={styles.title}>
-          Home
-        </h1>
-        <ErrorState title="Your dashboard could not be loaded">
-          <p>We could not reach your Pods and projects. Nothing is lost. Try again in a moment.</p>
-        </ErrorState>
-      </section>
-    );
+export function DashboardScreen({ result }: { result: DashboardResult }) {
+  if (result.kind === 'signed-out') return <StartDashboard />;
   return <DashboardView data={result.data} />;
 }
 
 /* ---------------------------------------------------------------- signed out: the start of the journey */
 
-const JOURNEY: {
-  title: string;
-  body: string;
-  href: string;
-  action: string;
-  icon: AppIconName;
-  note?: string;
-}[] = [
+const JOURNEY: { title: string; body: string; href: string; action: string; icon: AppIconName }[] = [
   {
     title: 'Create your account',
     body: 'One account for everyone, whether you are learning, building or both.',
@@ -82,56 +44,23 @@ const JOURNEY: {
   },
   {
     title: 'Build something real',
-    body: 'Work on a shared project, take on tasks and get feedback on your work.',
+    body: 'Work on your Pod’s tasks together and get feedback on your work.',
     href: '/pods',
     action: 'See My Pods',
     icon: 'learn',
   },
 ];
 
+/** The sections of the signed-in dashboard, as they really are. */
 const SECTIONS: { title: string; body: string; icon: AppIconName }[] = [
-  { title: 'Your Pods', body: 'The teams you belong to and your role in each.', icon: 'pods' },
-  {
-    title: 'Projects',
-    body: 'What each Pod is building and the stage it has reached.',
-    icon: 'learn',
-  },
-  { title: 'Assigned to you', body: 'Tasks waiting for you, with due dates.', icon: 'check' },
-  { title: 'Coming up', body: 'Check-ins, reviews and deadlines.', icon: 'clock' },
-  {
-    title: 'Recent activity',
-    body: 'What changed in your Pods since you last looked.',
-    icon: 'history',
-  },
-  {
-    title: 'Progress',
-    body: 'How far your projects and goals have come, from real records.',
-    icon: 'list',
-  },
+  { title: 'Your Pods', body: 'The teams you belong to, your role in each, and your requests to join.', icon: 'pods' },
+  { title: 'Assigned to you', body: 'Open tasks you have taken on in your Pods.', icon: 'check' },
+  { title: 'Notices', body: 'Updates about your Pods and your reports.', icon: 'inbox' },
+  { title: 'Learning', body: 'Your current learning goal and the evidence you have recorded.', icon: 'learn' },
 ];
 
-/** Before there is anything personal to show: signed out, or signed in while data is not connected. */
-function StartDashboard({
-  signedIn,
-  onboardingComplete = false,
-}: {
-  signedIn: boolean;
-  onboardingComplete?: boolean;
-}) {
-  // Signed in: no "create account"; after onboarding (C2), no setup step either. Until then, a soft prompt
-  // to finish setting up (C-11): never a forced redirect.
-  const journey = (signedIn ? JOURNEY.filter((s) => s.href !== '/sign-up') : JOURNEY)
-    .filter((s) => !(onboardingComplete && s.href === '/onboarding'))
-    .map((s) =>
-      signedIn && s.href === '/onboarding'
-        ? {
-            ...s,
-            title: 'Finish setting up',
-            body: 'Your answers are saved as you go. Pick up where you left off.',
-            action: 'Continue setup',
-          }
-        : s,
-    );
+/** Signed out: what Ceempod is and how to start. */
+function StartDashboard() {
   return (
     <div className={styles.page}>
       <section className={styles.hero} aria-labelledby="home-title">
@@ -139,37 +68,15 @@ function StartDashboard({
           Welcome to Ceempod
         </h1>
         <p className={styles.lead}>
-          Learn and build together in small teams called Pods.{' '}
-          {signedIn
-            ? 'This page will bring together your Pod, your projects and what needs you next.'
-            : 'When you are signed in, this page brings together your Pod, your projects and what needs you next.'}
+          Learn and build together in small teams called Pods. When you are signed in, this page brings together
+          your Pods, your tasks and what needs you next.
         </p>
         <p className={styles.notice} data-backend-notice>
           <AppIcon name="info" size={18} />
-          <span>
-            {signedIn
-              ? 'You are signed in. Pods, projects and activity are not connected yet, so there is nothing personal to show here.'
-              : 'Sign in to see your own Pods and projects.'}{' '}
-            Nothing on this page is sample data.
-          </span>
+          <span>Sign in to see your own Pods and tasks. Nothing on this page is sample data.</span>
         </p>
         <div className={styles.heroActions}>
-          {onboardingComplete ? (
-            <ButtonLink href="/profile">See your profile</ButtonLink>
-          ) : (
-            <ButtonLink href="/onboarding">
-              {signedIn ? 'Finish setting up' : 'Set up your profile'}
-            </ButtonLink>
-          )}
-          {signedIn ? (
-            <ButtonLink href="/discover" variant="secondary">
-              Explore Discover
-            </ButtonLink>
-          ) : (
-            <ButtonLink href="/sign-in" variant="secondary">
-              Sign in
-            </ButtonLink>
-          )}
+          <ButtonLink href="/sign-in">Sign in</ButtonLink>
         </div>
       </section>
 
@@ -178,7 +85,7 @@ function StartDashboard({
           How to get started
         </h2>
         <ol className={styles.journey}>
-          {journey.map((s, i) => (
+          {JOURNEY.map((s, i) => (
             <li key={s.href} className={styles.journeyItem}>
               <span className={styles.journeyNum} aria-hidden="true">
                 {i + 1}
@@ -189,7 +96,6 @@ function StartDashboard({
                   {s.title}
                 </h3>
                 <p>{s.body}</p>
-                {s.note && <StatusChip tone="warning">{s.note}</StatusChip>}
               </div>
               <Link href={s.href} className={styles.journeyLink}>
                 {s.action}
@@ -202,7 +108,7 @@ function StartDashboard({
 
       <section aria-labelledby="sections-title" className={styles.block}>
         <h2 id="sections-title" className={styles.blockTitle}>
-          What your dashboard will show
+          What your dashboard shows
         </h2>
         <ul className={styles.preview}>
           {SECTIONS.map((s) => (
@@ -222,17 +128,7 @@ function StartDashboard({
 
 /* ---------------------------------------------------------------- signed in */
 
-function Panel({
-  id,
-  title,
-  children,
-  action,
-}: {
-  id: string;
-  title: string;
-  children: ReactNode;
-  action?: ReactNode;
-}) {
+function Panel({ id, title, children, action }: { id: string; title: string; children: ReactNode; action?: ReactNode }) {
   return (
     <section className={styles.panel} aria-labelledby={id}>
       <div className={styles.panelHead}>
@@ -246,18 +142,40 @@ function Panel({
   );
 }
 
-/** The signed-in dashboard. Every section has an empty state; nothing is invented. */
+/** One section that could not be read: says so plainly, never shows an empty list in its place. */
+function Unavailable({ what, href }: { what: string; href: string }) {
+  return (
+    <ErrorState
+      title={`Your ${what} could not be loaded`}
+      headingLevel={3}
+      action={
+        <ButtonLink href={href} variant="secondary">
+          Try again
+        </ButtonLink>
+      }
+    >
+      <p>Nothing is lost. Try again in a moment.</p>
+    </ErrorState>
+  );
+}
+
+const more = (href: string, label: string) => (
+  <Link href={href} className={styles.journeyLink}>
+    {label}
+    <AppIcon name="arrowRight" size={16} />
+  </Link>
+);
+
+/** The signed-in dashboard: the member's own records. Every section has its own empty and error state. */
 export function DashboardView({ data }: { data: DashboardData }) {
   const steps = nextSteps(data);
   return (
     <div className={styles.page}>
       <header className={styles.hero}>
         <h1 id="home-title" className={styles.title}>
-          Hello, {data.displayName}
+          Home
         </h1>
-        <p className={styles.lead}>
-          Here is what is happening in your Pods and what needs you next.
-        </p>
+        <p className={styles.lead}>Your Pods, your tasks and what needs you next.</p>
       </header>
 
       {steps.length > 0 && (
@@ -282,131 +200,199 @@ export function DashboardView({ data }: { data: DashboardData }) {
       )}
 
       <div className={styles.grid}>
-        <Panel id="pods-title" title="Your Pods">
-          {data.pods.length === 0 ? (
-            <EmptyState
-              icon="pods"
-              title="You are not in a Pod yet"
-              headingLevel={3}
-              action={<ButtonLink href="/discover">Find a Pod</ButtonLink>}
-            >
-              <p>Pods are small teams that learn and build together.</p>
-            </EmptyState>
-          ) : (
-            <ul className={styles.list}>
-              {data.pods.map((p) => (
+        <PodsPanel pods={data.pods} />
+        <TasksPanel tasks={data.tasks} hasPods={data.pods.kind === 'ready' && data.pods.data.pods.length > 0} />
+        <NoticesPanel notices={data.notices} />
+        <LearningPanel learning={data.learning} />
+      </div>
+    </div>
+  );
+}
+
+function PodsPanel({ pods }: { pods: DashboardData['pods'] }) {
+  return (
+    <Panel id="pods-title" title="Your Pods" action={pods.kind === 'ready' && pods.data.pods.length > 0 ? more('/pods', 'My Pods') : undefined}>
+      {pods.kind === 'unavailable' ? (
+        <Unavailable what="Pods" href="/home" />
+      ) : pods.data.pods.length === 0 && pods.data.requests.length === 0 ? (
+        <EmptyState
+          icon="pods"
+          title="You are not in a Pod yet"
+          headingLevel={3}
+          action={<ButtonLink href="/discover">Find a Pod</ButtonLink>}
+        >
+          <p>Pods are small teams that learn and build together. Browse open Pods and ask to join one, or start your own.</p>
+        </EmptyState>
+      ) : (
+        <>
+          {pods.data.pods.length > 0 && (
+            <ul className={styles.list} data-dashboard-pods>
+              {pods.data.pods.map((p) => (
                 <li key={p.id} className={styles.row}>
-                  <span className={styles.rowMain}>{p.name}</span>
+                  <Link href={`/pods/${p.id}`} className={styles.rowMain}>
+                    {p.name}
+                  </Link>
                   <span className={styles.rowMeta}>
-                    {p.role} · {p.memberCount} {p.memberCount === 1 ? 'member' : 'members'}
+                    <StatusChip tone="neutral">{p.role}</StatusChip> {p.members} of {p.seats} seats filled
+                    {p.pendingRequests > 0 && (
+                      <>
+                        {' '}
+                        <StatusChip tone="warning">
+                          {p.pendingRequests} {p.pendingRequests === 1 ? 'request' : 'requests'} to answer
+                        </StatusChip>
+                      </>
+                    )}
                   </span>
                 </li>
               ))}
             </ul>
           )}
-        </Panel>
-
-        <Panel id="projects-title" title="Projects">
-          {data.projects.length === 0 ? (
-            <EmptyState icon="learn" title="No projects yet" headingLevel={3}>
-              <p>Your Pod chooses a project together. It appears here once work starts.</p>
-            </EmptyState>
-          ) : (
-            <ul className={styles.list}>
-              {data.projects.map((p) => (
-                <li key={p.id} className={styles.row}>
-                  <span className={styles.rowMain}>{p.name}</span>
-                  <span className={styles.rowMeta}>
-                    {p.podName} · <StatusChip tone="info">{p.stage}</StatusChip>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-
-        <Panel id="tasks-title" title="Assigned to you">
-          {data.tasks.length === 0 ? (
-            <EmptyState icon="check" title="Nothing assigned to you" headingLevel={3}>
-              <p>Tasks you take on from your project board appear here.</p>
-            </EmptyState>
-          ) : (
-            <ul className={styles.list}>
-              {data.tasks.map((t) => (
-                <li key={t.id} className={styles.row}>
-                  <span className={styles.rowMain}>{t.title}</span>
-                  <span className={styles.rowMeta}>
-                    {t.projectName}
-                    {t.due && fmt(t.due, dateFormat) ? ` · Due ${fmt(t.due, dateFormat)}` : ''}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-
-        <Panel id="upcoming-title" title="Coming up">
-          {data.upcoming.length === 0 ? (
-            <EmptyState icon="clock" title="Nothing scheduled" headingLevel={3}>
-              <p>Check-ins, reviews and deadlines appear here.</p>
-            </EmptyState>
-          ) : (
-            <ul className={styles.list}>
-              {data.upcoming.map((u) => (
-                <li key={u.id} className={styles.row}>
-                  <span className={styles.rowMain}>{u.title}</span>
-                  <span className={styles.rowMeta}>
-                    <time dateTime={u.at}>{fmt(u.at, dateTimeFormat)}</time>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-
-        <Panel id="activity-title" title="Recent activity">
-          {data.activity.length === 0 ? (
-            <EmptyState icon="history" title="No activity yet" headingLevel={3}>
-              <p>Updates from your Pods appear here as they happen.</p>
-            </EmptyState>
-          ) : (
-            <ul className={styles.list}>
-              {data.activity.map((a) => (
-                <li key={a.id} className={styles.row}>
-                  <span className={styles.rowMain}>{a.summary}</span>
-                  <span className={styles.rowMeta}>
-                    <time dateTime={a.at}>{fmt(a.at, dateTimeFormat)}</time>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-
-        <Panel id="progress-title" title="Progress">
-          {data.progress.length === 0 ? (
-            <EmptyState icon="list" title="No progress recorded yet" headingLevel={3}>
-              <p>Progress comes from finished tasks and reviewed work. It is never estimated.</p>
-            </EmptyState>
-          ) : (
-            <ul className={styles.list}>
-              {data.progress.map((p) => {
-                const pc = percent(p);
-                return (
-                  <li key={p.id} className={styles.progressRow}>
-                    <span className={styles.rowMain}>{p.label}</span>
+          {pods.data.requests.length > 0 && (
+            <>
+              <h3 className={styles.itemTitle}>Waiting for an answer</h3>
+              <ul className={styles.list} data-dashboard-requests>
+                {pods.data.requests.map((r) => (
+                  <li key={r.id} className={styles.row}>
+                    <span className={styles.rowMain}>{r.podName}</span>
                     <span className={styles.rowMeta}>
-                      {p.done} of {p.total} done
-                    </span>
-                    <span className={styles.bar} role="img" aria-label={`${pc}% complete`}>
-                      <span className={styles.barFill} style={{ width: `${pc}%` }} />
+                      {fmt(r.requestedAt) ? `Asked ${fmt(r.requestedAt)}` : 'Asked to join'}
                     </span>
                   </li>
-                );
-              })}
-            </ul>
+                ))}
+              </ul>
+            </>
           )}
-        </Panel>
+        </>
+      )}
+    </Panel>
+  );
+}
+
+function TasksPanel({ tasks, hasPods }: { tasks: DashboardData['tasks']; hasPods: boolean }) {
+  return (
+    <Panel id="tasks-title" title="Assigned to you">
+      {tasks.kind === 'unavailable' ? (
+        <Unavailable what="tasks" href="/home" />
+      ) : tasks.data.length === 0 ? (
+        <EmptyState icon="check" title="Nothing assigned to you" headingLevel={3}>
+          <p>
+            {hasPods
+              ? 'Tasks you take on in your Pod’s Tasks tab appear here.'
+              : 'Once you join a Pod, the tasks you take on appear here.'}
+          </p>
+        </EmptyState>
+      ) : (
+        <ul className={styles.list} data-dashboard-tasks>
+          {tasks.data.map((t) => (
+            <li key={t.id} className={styles.row}>
+              <Link href={`/pods/${t.podId}?tab=tasks`} className={styles.rowMain}>
+                {t.title}
+              </Link>
+              <span className={styles.rowMeta}>
+                {t.podName} · {t.status}
+                {fmt(t.dueOn) ? ` · Due ${fmt(t.dueOn)}` : ''}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+function NoticesPanel({ notices }: { notices: DashboardData['notices'] }) {
+  return (
+    <Panel id="notices-title" title="Notices">
+      {notices.kind === 'unavailable' ? (
+        <Unavailable what="notices" href="/home" />
+      ) : notices.data.length === 0 ? (
+        <EmptyState icon="inbox" title="No notices" headingLevel={3}>
+          <p>Updates about your Pods and anything you report appear here.</p>
+        </EmptyState>
+      ) : (
+        <ul className={styles.list} data-dashboard-notices>
+          {notices.data.map((n) => (
+            <li key={n.id} className={styles.row}>
+              <Link href={n.href} className={styles.rowMain}>
+                {n.text}
+              </Link>
+              {fmt(n.at) && (
+                <span className={styles.rowMeta}>
+                  <time dateTime={n.at}>{fmt(n.at)}</time>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+function LearningPanel({ learning }: { learning: DashboardData['learning'] }) {
+  return (
+    <Panel id="learning-title" title="Learning" action={learning.kind === 'ready' ? more('/learn', 'Learn') : undefined}>
+      {learning.kind === 'unavailable' ? (
+        <Unavailable what="learning goals" href="/home" />
+      ) : learning.kind === 'not-onboarded' ? (
+        <EmptyState
+          icon="learn"
+          title="Finish setting up first"
+          headingLevel={3}
+          action={<ButtonLink href="/onboarding">Continue setup</ButtonLink>}
+        >
+          <p>Learning goals open once your account is set up.</p>
+        </EmptyState>
+      ) : learning.active === null ? (
+        <EmptyState
+          icon="learn"
+          title="No learning goal yet"
+          headingLevel={3}
+          action={<ButtonLink href="/learn">Set a goal</ButtonLink>}
+        >
+          <p>
+            Choose one skill to work on and record what you make along the way.
+            {learning.finished > 0 ? ` You have finished ${learning.finished} ${learning.finished === 1 ? 'goal' : 'goals'} so far.` : ''}
+          </p>
+        </EmptyState>
+      ) : (
+        <ul className={styles.list} data-dashboard-learning>
+          <li className={styles.row}>
+            <span className={styles.rowMain}>{learning.active.title}</span>
+            <span className={styles.rowMeta}>
+              Current goal · {learning.active.completed} evidence submitted
+              {learning.active.drafts > 0 ? ` · ${learning.active.drafts} in draft` : ''}
+            </span>
+          </li>
+          {learning.finished > 0 && (
+            <li className={styles.row}>
+              <span className={styles.rowMeta}>
+                {learning.finished} {learning.finished === 1 ? 'goal' : 'goals'} finished before
+              </span>
+            </li>
+          )}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+/** While /home loads: the page heading at once, and a labelled placeholder for each section. */
+export function DashboardLoading() {
+  return (
+    <div className={styles.page} aria-busy="true">
+      <header className={styles.hero}>
+        <h1 id="home-title" className={styles.title}>
+          Home
+        </h1>
+        <p className={styles.lead}>Your Pods, your tasks and what needs you next.</p>
+      </header>
+      <div className={styles.grid}>
+        {['Your Pods', 'Assigned to you', 'Notices', 'Learning'].map((t, i) => (
+          <Panel key={t} id={`loading-${i}`} title={t}>
+            <Skeleton lines={2} label={`Loading ${t.toLowerCase()}`} />
+          </Panel>
+        ))}
       </div>
     </div>
   );
