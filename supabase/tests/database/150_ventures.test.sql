@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 grant usage on schema extensions to anon, authenticated, service_role;
 grant execute on all functions in schema extensions to anon, authenticated, service_role;
-select plan(51);
+select plan(59);
 
 create temp table ids (label text primary key, id uuid not null);
 grant select, insert on ids to authenticated;
@@ -29,6 +29,10 @@ create function pg_temp.as_member(n text, aal text default 'aal1') returns void 
     format('{"sub":"b1000000-0000-4000-8000-00000000000%s","role":"authenticated","aal":"%s"}', n, aal), true)
 $$;
 create function pg_temp.id(l text) returns uuid language sql as $$ select id from ids where label = l $$;
+-- A, C and the plain member E finished onboarding; B (…0002) has not.
+update public.members set onboarding_completed_at = now(), closing_at = null
+  where id in ('b1000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000003', 'b1000000-0000-4000-8000-000000000004');
+update public.members set onboarding_completed_at = null where id = 'b1000000-0000-4000-8000-000000000002';
 -- A valid proposal, with one field replaced.
 create function pg_temp.p(k text default null, v jsonb default null) returns jsonb language sql as $$
   select jsonb_build_object(
@@ -174,6 +178,41 @@ select throws_ok($q$select public.submit_venture(pg_temp.p())$q$, '54000', null,
 reset role;
 set local role anon;
 select throws_ok($q$select public.get_my_ventures()$q$, '42501', null, 'anonymous visitors cannot call the functions');
+
+-- ---------------------------------------------------------------------- P1 step 2: member access (20261217130000)
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated"}', true);
+select throws_ok($q$select public.submit_venture(pg_temp.p())$q$, '42501', null, 'access: no session, no application');
+select pg_temp.as_member('2');
+select throws_ok($q$select public.submit_venture(pg_temp.p())$q$, '55000', 'finish onboarding first',
+  'access: someone who has not finished onboarding (so has not paid, when the fee is on) cannot apply');
+select throws_ok($q$select public.resubmit_venture(pg_temp.id('c1'), pg_temp.p())$q$, '55000', 'finish onboarding first',
+  'access: nor resubmit');
+select is(public.get_my_ventures(), '[]'::jsonb, 'access: the refusal left nothing behind');
+reset role;
+update public.members set onboarding_completed_at = now(), closing_at = now() where id = 'b1000000-0000-4000-8000-000000000002';
+set local role authenticated;
+select throws_ok($q$select public.submit_venture(pg_temp.p())$q$, '55000', 'your account is closing; cancel the closure to use Ceempod again',
+  'access: a closing account cannot apply');
+reset role;
+update public.members set closing_at = null where id = 'b1000000-0000-4000-8000-000000000002';
+insert into private.policy_publications (policy_id, version, published_on, effective_on, content_sha256, member_action_required)
+select p, '1.0', current_date - 2, current_date - 1, repeat('a', 64), true from unnest(array['terms', 'privacy', 'age_eligibility']) p;
+set local role authenticated;
+select throws_ok($q$select public.submit_venture(pg_temp.p())$q$, '55000', 'confirm the current policy declarations first',
+  'access: a member with declarations due confirms them first');
+select pg_temp.as_member('3');
+select is(jsonb_array_length(public.get_my_ventures()), 1, 'access: someone with declarations due can still read the application they sent');
+select pg_temp.as_member('2');
+reset role;
+insert into public.policy_acceptances (member_id, policy_id, version, declaration, kind, source, content_sha256)
+select m.id, p.policy_id, p.version, private.declaration_for(p.policy_id),
+       case when p.policy_id = 'privacy' then 'acknowledged' else 'accepted' end, 'signup', p.content_sha256
+from public.members m cross join private.policy_publications p where m.id = 'b1000000-0000-4000-8000-000000000002';
+set local role authenticated;
+select lives_ok($q$select public.submit_venture(pg_temp.p('name', '"First map"'))$q$, 'access: with everything in place the member can apply');
+reset role;
 
 select * from finish();
 rollback;

@@ -1,6 +1,7 @@
 // E1 + H3 (spec v1) through the REAL local API and Auth service, with the installed SDK (publishable key, real
 // password sessions). The applicant is danjuma.safetylead (08), whose only other use is the MFA test (which leaves
-// it without a factor; applying needs no Guild role). The application is left submitted in this disposable stack.
+// it without a factor; applying needs no Guild role). It finishes onboarding here, because applying needs member access
+// (20261217130000). The application is left submitted in this disposable stack.
 import { createClient } from '@supabase/supabase-js';
 import { describe, expect, test } from 'vitest';
 import { LOCAL_ONLY_FIXTURE_PASSWORD } from '../../../scripts/db/seed-test-users.mjs';
@@ -41,6 +42,20 @@ describe('E1 + H3 ventures through the real local API', () => {
 
   test('V-A2 applicant: sends one application, sees it without notes, and cannot see the Guild side', async () => {
     const c = await signedIn(APPLICANT);
+    // P1 step 2: signed in is not enough. Calling the API directly before onboarding is finished is refused.
+    const early = await c.rpc('submit_venture', { p_proposal: proposal });
+    expect(early.error?.code).toBe('55000');
+    expect((await c.rpc('get_my_ventures')).data).toEqual([]);
+    const saved = await c.rpc('save_onboarding_step', {
+      p_step: 1,
+      p_answers: { display_name: 'Danjuma' },
+    });
+    expect(saved.error).toBeNull();
+    const finished = await c.rpc('complete_onboarding', {
+      p_conduct_version: 'draft-1',
+      p_time_zone: 'Africa/Lagos',
+    });
+    expect(finished.error).toBeNull();
     const sent = await c.rpc('submit_venture', { p_proposal: proposal });
     expect(sent.error).toBeNull();
     const again = await c.rpc('submit_venture', { p_proposal: proposal });

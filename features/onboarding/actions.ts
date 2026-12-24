@@ -40,6 +40,8 @@ const MESSAGES = {
   conduct: 'Please tick the box to continue.',
   declarations: 'Please tick each declaration to continue.',
   stale: 'A policy changed while this page was open. Reload the page and read the current version.',
+  closed:
+    'Setup cannot be finished yet, because Ceempod’s policies are not published. Your saved answers are kept.',
   unconfirmed: 'Confirm your email address first, using the link we sent you.',
 } as const;
 const fail = (message: string, errors?: StepErrors): OnboardingState => ({
@@ -50,8 +52,10 @@ const fail = (message: string, errors?: StepErrors): OnboardingState => ({
 });
 
 /** Maps a database error to a result: sign-in and "already complete" leave the page, the rest are messages. */
-function databaseFailure(error: { code?: string } | null): OnboardingState {
+function databaseFailure(error: { code?: string; message?: string } | null): OnboardingState {
   if (error?.code === '42501') redirect('/sign-in?next=%2Fonboarding');
+  if (error?.code === '55000' && error.message?.includes('policies are not published'))
+    return fail(MESSAGES.closed);
   if (error?.code === '55000') redirect('/home');
   if (error?.code === '22023' || error?.code === '23514') return fail(MESSAGES.invalid);
   return fail(MESSAGES.unavailable);

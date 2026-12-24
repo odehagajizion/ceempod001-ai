@@ -36,6 +36,9 @@ const M = {
   forbidden:
     'You don’t have the role for this, or your authenticator step is needed. Reload the page.',
   state: 'This application has changed since the page loaded. Reload the page.',
+  setup: 'Finish setting up your account first, then send your application.',
+  closing: 'Your account is closing. Cancel the closure in Settings to send an application.',
+  declarations: 'Confirm the current policies first. Reload the page to continue.',
 } as const;
 const fail = (message: string): VentureState => ({ status: 'error', message, at: Date.now() });
 const done = (message: string): VentureState => ({ status: 'done', message, at: Date.now() });
@@ -52,9 +55,15 @@ async function client(userId: string | undefined) {
 }
 const isState = (x: unknown): x is VentureState => !!x && typeof x === 'object' && 'status' in x;
 
-function failure(error: { code?: string }, submitting = false): VentureState {
+function failure(error: { code?: string; message?: string }, submitting = false): VentureState {
   if (error.code === '54000') return fail(submitting ? M.dailyLimit : M.limited);
   if (error.code === '42501') return fail(M.forbidden);
+  // private.require_onboarded() uses 55000 too: say which check refused, never the database's words.
+  if (submitting && error.code === '55000') {
+    if (error.message?.includes('onboarding')) return fail(M.setup);
+    if (error.message?.includes('closing')) return fail(M.closing);
+    if (error.message?.includes('declarations')) return fail(M.declarations);
+  }
   if (error.code === '55000' || (submitting && error.code === '23505'))
     return fail(submitting ? M.open : M.state);
   if (error.code === 'P0002') return fail(M.state);
