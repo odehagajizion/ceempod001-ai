@@ -32,7 +32,7 @@ export function AccountsSection() {
               <li><span className="tick"><Icon name="check" /></span>Take on responsibilities in shared, practical work.</li>
               <li><span className="tick"><Icon name="check" /></span>Build evidence of what you contributed and learned.</li>
             </ul>
-            <p className="sm"><b>Pilot focus</b> university students at conventional universities and Open Universities, across technology, business, finance, communications and other disciplines. Graduates, emerging professionals and experienced contributors can also take part as the ecosystem develops.</p>
+            <p className="sm"><b>Pilot focus</b> university students, especially those at conventional Nigerian universities and Open Universities. The pilot welcomes technical and non-technical disciplines, including computer science, software engineering, economics, accounting, mass communication and more. Graduates, emerging professionals and experienced contributors can also take part as the ecosystem develops.</p>
             <p className="note">Learner and Builder describe how you take part, not separate accounts. You can be both, and move between them as you grow.</p>
             <a className="btn btn-primary" href={JOIN_URLS.individual}>Join as an Individual <Icon name="arrow" /></a>
           </article>
