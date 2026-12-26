@@ -9,10 +9,10 @@ export function Hero() {
         <div className="hero-copy">
           <span className="eyebrow">Experience · Collaborate · Contribute · Build</span>
           <h1>Real-world experience. <span className="ind">Built together.</span></h1>
-          <p className="lead">Your potential deserves more than theory. It deserves the opportunity to be put into practice.</p>
-          <p className="p">Ceempod is a professional experience and collaboration ecosystem for individuals and organisations. It brings people, skills and ideas together through practical projects and collaborative work. Develop your abilities, take on responsibilities, work with others and build evidence of what you can do.</p>
+          <p className="lead">A place to turn what you know — and what you are learning — into practical work with other people.</p>
+          <p className="p">Ceempod connects individuals across disciplines in small collaborative Pods around projects and shared goals. Members take on responsibilities, coordinate work and build evidence of what they contribute. Organisations are part of the wider ecosystem, with dedicated tools being introduced in stages.</p>
           <div className="btn-row">
-            <a className="btn btn-primary" href="https://app.ceempod.com/sign-up">Get Started <Icon name="arrow" /></a>
+            <a className="btn btn-primary" href="#join">Explore joining <Icon name="arrow" /></a>
             <a className="btn btn-secondary" href="#how">Explore How It Works</a>
           </div>
           <RegistrationNote />

@@ -10,7 +10,7 @@ export const SITE = {
   /** Exact landing-page title from the Phase 0 page. */
   landingTitle: 'Ceempod: Real-world experience. Built together.',
   description:
-    'Ceempod is a professional experience and collaboration ecosystem. Individuals build capability through practical, shared projects, and organisations help create opportunity.',
+    'Ceempod is a professional experience and collaboration ecosystem where individuals learn through practical work in small Pods, build evidence of their contributions, and connect with organisations as the ecosystem develops.',
 } as const;
 
 /** schema.org Organization for the landing page. Only facts already stated on the page. */
