@@ -39,7 +39,7 @@ export const FOOTER_NAV: readonly { title: string; links: readonly NavLink[] }[]
   {
     title: 'Participate',
     links: [
-      { label: 'Get Started', href: SIGN_UP_URL },
+      { label: 'Explore joining', href: '#join' },
       { label: 'Sign In', href: 'https://app.ceempod.com/sign-in' },
       { label: 'Bring an Idea', href: 'https://app.ceempod.com/ventures/apply' },
       { label: 'Browse Pods', href: 'https://app.ceempod.com/discover' },

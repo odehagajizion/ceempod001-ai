@@ -19,12 +19,12 @@ export function IntroSection() {
           <text className="vc" x="260" y="296" textAnchor="middle">Ceempod</text>
         </svg>
         <div className="col">
-          <span className="eyebrow">Meet Ceempod · A professional experience and collaboration ecosystem</span>
-          <h2>An environment to experience what it means to work, contribute and build together.</h2>
-          <p className="lead">Ceempod connects people, skills, ideas, projects and organisations in one environment for practical, collaborative experience.</p>
-          <p className="p">Work with people who bring complementary capabilities. Understand shared goals, take on responsibilities, coordinate tasks, exchange feedback and contribute to tangible project outcomes.</p>
-          <p className="p">Whether you're developing your first capability, exploring an idea or contributing to a venture, Ceempod gives you room to learn by doing and grow through meaningful participation.</p>
-          <div className="btn-row" style={{ marginTop: '8px' }}><a className="btn btn-primary" href="https://app.ceempod.com/sign-up">Find Your Starting Point <Icon name="arrow" /></a></div>
+          <span className="eyebrow">Meet Ceempod · People, Pods, projects and organisations</span>
+          <h2>A shared environment for learning through practical work.</h2>
+          <p className="lead">Ceempod is an ecosystem where people develop skills by working together on real projects and shared objectives.</p>
+          <p className="p"><b>A Pod is a small collaborative team formed around a shared project or goal.</b> Members bring different skills, agree responsibilities, coordinate tasks and work towards an outcome together.</p>
+          <p className="p">The work can involve technology, business, finance, communications, research, creative practice, operations and more. You can begin as a Learner, contribute as a Builder, or do both.</p>
+          <div className="btn-row" style={{ marginTop: '8px' }}><a className="btn btn-primary" href="#how">See How It Works <Icon name="arrow" /></a></div>
         </div>
       </div>
     </section>

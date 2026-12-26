@@ -14,7 +14,7 @@ export function AccountsSection() {
         <div className="sec-head">
           <span className="eyebrow">Who Ceempod is for</span>
           <h2>One ecosystem. Two ways to participate.</h2>
-          <p className="lead">People grow by doing meaningful work. Organisations grow by engaging the people who will do it next. Ceempod brings them into the same ecosystem.</p>
+          <p className="lead">Individuals bring their interests, skills and ideas. Organisations can help shape project opportunities and practical experience as their tools are introduced. Both belong in the same ecosystem.</p>
           <RegistrationNote />
         </div>
         <div className="acc">
@@ -24,7 +24,7 @@ export function AccountsSection() {
               <h3 id="join-individual">Individual</h3>
               <p className="sys-tag">Learners and Builders</p>
             </div>
-            <p className="p">Join as an Individual if you want to develop your capabilities, gain practical experience, collaborate with others and turn your interests into meaningful work.</p>
+            <p className="p">Join as an Individual to develop skills, collaborate in a Pod, take on practical responsibilities and build evidence of your work.</p>
             <ul className="checks">
               <li><span className="tick"><Icon name="check" /></span>Set learning goals and put new skills into practice.</li>
               <li><span className="tick"><Icon name="check" /></span>Join a Pod, or start one around your own idea.</li>
@@ -32,7 +32,7 @@ export function AccountsSection() {
               <li><span className="tick"><Icon name="check" /></span>Take on responsibilities in shared, practical work.</li>
               <li><span className="tick"><Icon name="check" /></span>Build evidence of what you contributed and learned.</li>
             </ul>
-            <p className="sm"><b>Made for</b> university students, graduates and emerging professionals, and open to skilled contributors and aspiring entrepreneurs at any stage.</p>
+            <p className="sm"><b>Pilot focus</b> university students at conventional universities and Open Universities, across technology, business, finance, communications and other disciplines. Graduates, emerging professionals and experienced contributors can also take part as the ecosystem develops.</p>
             <p className="note">Learner and Builder describe how you take part, not separate accounts. You can be both, and move between them as you grow.</p>
             <a className="btn btn-primary" href={JOIN_URLS.individual}>Join as an Individual <Icon name="arrow" /></a>
           </article>
@@ -42,7 +42,7 @@ export function AccountsSection() {
               <h3 id="join-organisation">Organisation</h3>
               <p className="sys-tag">Companies, Startups, NGOs and Institutions</p>
             </div>
-            <p className="p">Join as an Organisation if you want to engage emerging talent, support practical experience and create opportunities through projects, partnerships and collaboration.</p>
+            <p className="p">Organisations can express interest in supporting practical projects, sharing challenges and creating opportunities for collaboration with emerging talent.</p>
             <p className="lbl">What we are building towards:</p>
             <ul className="checks">
               <li><span className="tick"><Icon name="flag" /></span>Bringing forward relevant projects and challenges.</li>
