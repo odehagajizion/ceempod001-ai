@@ -11,7 +11,7 @@ const ROOM = { direct: 2, pod: 12 } as const;
  * EVERY time, from their session; nothing the browser says about who it is counts. A token is made only after the
  * database has agreed to a join, for that one person and that one room.
  */
-export async function POST(request: Request, { params }: RouteContext<'/api/calls/[meetingId]/[step]'>) {
+export async function POST(request: Request, { params }: { params: Promise<{ meetingId: string; step: string }> }) {
   const { meetingId, step } = await params;
   const r = await callRequest(request, step === 'beat' ? 'callBeatsPerAccount' : 'callsPerAccount');
   if (r instanceof Response) return r;

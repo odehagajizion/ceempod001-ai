@@ -10,7 +10,7 @@ import { createAuthClient } from '@/lib/supabase/server';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TYPES = new Set(['audio/webm', 'audio/ogg', 'audio/mp4']);
 
-export async function GET(_: Request, { params }: RouteContext<'/api/voice/[noteId]'>) {
+export async function GET(_: Request, { params }: { params: Promise<{ noteId: string }> }) {
   const { noteId } = await params;
   if (!UUID.test(noteId)) return problem(404, 'Not found.');
   const supabase = await createAuthClient();
