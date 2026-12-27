@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { notFound, redirect } from 'next/navigation';
 import { authThrottle } from '@/lib/auth/throttle';
 import { isUuid, validateMessage } from '@/lib/messaging';
+import { tidyRooms } from '@/lib/calls/rooms';
 import { createAuthClient } from '@/lib/supabase/server';
 import { getViewer, requireViewer } from '@/lib/viewer';
 
@@ -113,6 +114,7 @@ export async function blockAction(_: InboxState, form: FormData): Promise<InboxS
     { p_member: member } as never,
   );
   if (error) return fail(error.code === 'P0002' ? M.invalid : M.unavailable);
+  if (block) await tidyRooms(supabase); // a call between them has ended in the database: end it at the provider
   revalidatePath('/inbox');
   if (typeof back === 'string' && /^\/inbox\/[0-9a-f-]{36}$/i.test(back)) revalidatePath(back);
   return {

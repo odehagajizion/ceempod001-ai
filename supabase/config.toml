@@ -118,7 +118,7 @@ port = 54324
 # sender_name = "Admin"
 
 [storage]
-enabled = false # Ceempod B1: not needed yet (handoff rev 3 section 6.1)
+enabled = true # Communication upgrade: voice notes live in one private bucket (migration 20261227120000)
 # The maximum file size allowed (e.g. "5MB", "500KB").
 file_size_limit = "50MiB"
 

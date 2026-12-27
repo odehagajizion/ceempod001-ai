@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { authThrottle } from '@/lib/auth/throttle';
 import { LIMITS, interestsOk, validatePod, type PodErrors, type PodForm } from '@/lib/pod';
+import { tidyRooms } from '@/lib/calls/rooms';
 import { createAuthClient } from '@/lib/supabase/server';
 import { requireViewer } from '@/lib/viewer';
 
@@ -141,6 +142,7 @@ export async function leavePodAction(_: PodState, form: FormData): Promise<PodSt
   const kind = form.get('kind') === 'close' ? 'close_pod' : 'leave_pod';
   const { error } = await supabase.rpc(kind as never, { p_pod: pod } as never);
   if (error) return failure(error);
+  await tidyRooms(supabase); // out of the Pod's meeting at the provider too
   revalidatePath('/pods');
   revalidatePath('/discover');
   redirect('/pods');

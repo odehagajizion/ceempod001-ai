@@ -15,6 +15,10 @@
  * 'unsafe-inline', because React renders style={{…}} props as HTML style attributes (58 places in the app) and
  * nonces cannot apply to attributes. Style attributes cannot run script; removing them is a later hardening item.
  *
+ * Voice notes and calls (communication upgrade): media-src blob: plays a voice note the page has just fetched from this
+ * site or recorded. Only when calls are configured, connect-src also names the call provider; its library is part of the
+ * app's own scripts.
+ *
  * upgrade-insecure-requests only when the site is served over https (local test servers are http).
  */
 export interface CspOptions {
@@ -25,11 +29,13 @@ export interface CspOptions {
   https?: boolean;
   /** A Turnstile site key is set: allow the CAPTCHA's frame. */
   captcha?: boolean;
+  /** Calls are configured: the provider's addresses (lib/calls/config.ts, callSources). Nothing else is ever added. */
+  calls?: readonly string[];
 }
 
 const NONCE = /^[A-Za-z0-9+/_-]{16,}={0,2}$/;
 
-export function buildCsp({ nonce, development = false, https = false, captcha = false }: CspOptions): string {
+export function buildCsp({ nonce, development = false, https = false, captcha = false, calls = [] }: CspOptions): string {
   if (!NONCE.test(nonce)) throw new Error('invalid CSP nonce');
   const directives: [string, ...string[]][] = [
     ['default-src', "'self'"],
@@ -44,7 +50,8 @@ export function buildCsp({ nonce, development = false, https = false, captcha = 
     ['style-src-attr', "'unsafe-inline'"],
     ['img-src', "'self'", 'data:'],
     ['font-src', "'self'"],
-    ['connect-src', "'self'", ...(development ? ['ws:'] : [])],
+    ['connect-src', "'self'", ...(development ? ['ws:'] : []), ...calls],
+    ['media-src', "'self'", 'blob:'],
     ['frame-src', "'none'"],
     ...(captcha ? [['frame-src', 'https://challenges.cloudflare.com'] as [string, string]] : []),
     ['object-src', "'none'"],

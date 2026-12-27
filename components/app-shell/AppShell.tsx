@@ -2,6 +2,8 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Logo } from '@/components/brand/Logo';
 import { LiveRegionProvider } from '@/components/ui/LiveRegion';
+import { CallCentre } from '@/features/calls/CallCentre';
+import { callsOn } from '@/lib/calls-data';
 import { GUILD_ROLES, PRIMARY_NAV, ROUTES } from '@/lib/routes';
 import type { Viewer } from '@/lib/viewer';
 import { AccountMenu } from './AccountMenu';
@@ -20,7 +22,7 @@ export function AppShell({ viewer, children }: { viewer: Viewer; children: React
   const showGuild = viewer.roles.some((r) => (GUILD_ROLES as readonly string[]).includes(r));
   const showReviews = viewer.roles.includes('reviewer');
 
-  return (
+  const shell = (
     <div className={styles.shell}>
       <a className={styles.skip} href="#app-main">Skip to main content</a>
 
@@ -40,4 +42,6 @@ export function AppShell({ viewer, children }: { viewer: Viewer; children: React
       </LiveRegionProvider>
     </div>
   );
+  // Calls ring on every page and carry on between pages, so they sit around the shell (only when configured).
+  return callsOn() ? <CallCentre>{shell}</CallCentre> : shell;
 }

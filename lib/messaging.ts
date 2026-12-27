@@ -9,6 +9,8 @@
  * Message text is shown as plain text; links are not made clickable (M-3).
  */
 
+import { parseVoice, type VoiceNote } from './voice.ts';
+
 export const MESSAGE_MAX = 2000;
 export const FILTERS = [
   { value: 'all', label: 'All' },
@@ -77,6 +79,8 @@ export interface Message {
   sentAt: string;
   isMe: boolean;
   sender: string;
+  /** A voice note's sound (null for text). Its body is the fixed text "Voice note". */
+  voice: VoiceNote | null;
 }
 export interface Conversation {
   conversationId: string;
@@ -115,6 +119,7 @@ export function parseConversation(raw: unknown): Conversation | null {
                 sentAt: str(m.sent_at, 64),
                 isMe: m.is_me === true,
                 sender: str(m.sender, 60) || 'A Ceempod member',
+                voice: parseVoice(m.voice),
               },
             ]
           : [],
