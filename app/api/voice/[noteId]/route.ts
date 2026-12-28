@@ -20,7 +20,9 @@ export async function GET(_: Request, { params }: { params: Promise<{ noteId: st
   if (!me) return problem(401, SIGN_IN);
   if (authThrottle.blocked('voicePlaysPerAccount', me)) return problem(429, LATER);
   authThrottle.record('voicePlaysPerAccount', me);
-  const { data, error } = await supabase.storage.from('voice-notes').download(noteId.toLowerCase());
+  // Hosted Storage answers a repeated address from its cache without asking whether this member may still listen.
+  const fresh = { cacheNonce: crypto.randomUUID() };
+  const { data, error } = await supabase.storage.from('voice-notes').download(noteId.toLowerCase(), fresh);
   if (error || !data || !TYPES.has(data.type)) return problem(404, 'Not found.');
   return new Response(data, {
     headers: {

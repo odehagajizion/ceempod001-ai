@@ -1,10 +1,10 @@
--- Communication upgrade: voice notes (20261227120000). One transaction, rolled back.
+-- Communication upgrade: voice notes (20261227120000, 20261228090000). One transaction, rolled back.
 -- A (…0001) Founder; B (…0002) Pod member; C (…0003) not in the Pod; S (…0007) safety reviewer with a bound TOTP factor.
 begin;
 create extension if not exists pgtap with schema extensions;
 grant usage on schema extensions to anon, authenticated, service_role;
 grant execute on all functions in schema extensions to anon, authenticated, service_role;
-select plan(35);
+select plan(45);
 
 create temp table ids (label text primary key, id uuid not null);
 grant select, insert on ids to authenticated;
@@ -16,10 +16,13 @@ create function pg_temp.as_member(n text, aal text default 'aal1') returns void 
     format('{"sub":"b1000000-0000-4000-8000-00000000000%s","role":"authenticated","aal":"%s"}', n, aal), true)
 $$;
 create function pg_temp.id(l text) returns uuid language sql as $$ select id from ids where label = l $$;
-create function pg_temp.store(l text) returns void language sql as $$
+-- Storage names what it is doing before it asks the policies; these do the same as an upload and a download.
+create function pg_temp.store(l text, op text default 'storage.object.upload') returns void language sql as $$
+  select set_config('storage.operation', op, true);
   insert into storage.objects (bucket_id, name, metadata) values ('voice-notes', pg_temp.id(l)::text, '{"mimetype":"audio/webm","size":9000}')
 $$;
-create function pg_temp.files(l text) returns int language sql as $$
+create function pg_temp.files(l text, op text default 'storage.object.get_authenticated') returns int language sql as $$
+  select set_config('storage.operation', op, true);
   select count(*)::int from storage.objects where bucket_id = 'voice-notes' and name = pg_temp.id(l)::text
 $$;
 grant execute on all functions in schema pg_temp to authenticated;
@@ -57,6 +60,9 @@ select throws_ok(format($$select public.send_voice_note('%s', 4000, '{1,50,100}'
 select pg_temp.as_member('2');
 select throws_ok($$select pg_temp.store('v1')$$, '42501', null, 'another member cannot store a file for my note');
 select pg_temp.as_member('1');
+select throws_ok($$select pg_temp.store('v1', 'storage.object.sign_upload_url')$$, '42501', null, 'nobody makes an upload link, not even the sender: it would outlive their right to send');
+select throws_ok($$select pg_temp.store('v1', '')$$, '42501', null, '... nor stores a file when the operation is not named');
+select set_config('storage.operation', 'storage.object.upload', true);
 select throws_ok($$insert into storage.objects (bucket_id, name) values ('voice-notes', gen_random_uuid()::text)$$, '42501', null, 'no file without a note');
 select lives_ok($$select pg_temp.store('v1')$$, 'the sender stores the file');
 select is(pg_temp.files('v1'), 0, 'nobody can listen before it is sent, not even the sender');
@@ -70,6 +76,9 @@ select pg_temp.as_member('2');
 select is(public.get_conversation(pg_temp.id('pc')) -> 'messages' -> 0 -> 'voice' ->> 'duration_ms', '4000', 'the other member sees the note and its length');
 select is(public.get_inbox() -> 0 ->> 'unread', '1', 'it counts as unread, like any message');
 select is(pg_temp.files('v1'), 1, 'and may listen');
+select is(pg_temp.files('v1', 'object.get_authenticated_info'), 1, '... also by the name hosted Storage gives a download');
+select is(pg_temp.files('v1', op), 0, format('... but only by a download as themselves: "%s" finds nothing', op))
+  from unnest(array['storage.object.sign', 'storage.object.sign_many', 'storage.object.list', 'storage.object.copy', 'storage.s3.object.get', '']) op;
 set local storage.allow_delete_query = 'true'; -- as the Storage service does, so that the policy itself is what answers
 select is_empty(format($$delete from storage.objects where name = '%s' returning name$$, pg_temp.id('v1')), 'nobody deletes a sent note''s file');
 set local storage.allow_delete_query = 'false';
@@ -123,10 +132,9 @@ select ok(exists (select 1 from private.voice_erasures where object_name = pg_te
           and not exists (select 1 from private.voice_notes where id = pg_temp.id('v1')), 'R-26: an erased account''s notes are gone and their files queued');
 set local role authenticated;
 select is(pg_temp.files('v1'), 0, '... no one can listen to a queued file');
-set local storage.operation = 'storage.object.get_authenticated';
-select is(pg_temp.files('v1'), 0, '... not through a download');
-set local storage.operation = 'storage.object.delete_many';
-select is(pg_temp.files('v1'), 1, '... only a delete request finds it');
+select is(pg_temp.files('v1', 'storage.object.get_authenticated'), 0, '... not through a download');
+select is(pg_temp.files('v1', 'storage.object.sign'), 0, '... nor through a link');
+select is(pg_temp.files('v1', 'storage.object.delete_many'), 1, '... only a delete request finds it');
 
 select * from finish();
 rollback;

@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 grant usage on schema extensions to anon, authenticated, service_role;
 grant execute on all functions in schema extensions to anon, authenticated, service_role;
-select plan(71);
+select plan(72);
 
 create temp table ids (label text primary key, id uuid not null);
 grant select, insert on ids to authenticated;
@@ -162,6 +162,10 @@ select is(public.get_call_updates(), '[]'::jsonb, '... and is told nothing more'
 select is(public.get_room_cleanup() -> 'remove' -> 0 ->> 'participant_id', pg_temp.id('p2')::text, '... and the app is told to remove their place');
 select pg_temp.as_member('1');
 select is(public.meeting_beat(pg_temp.id('m1')) -> 'remove', jsonb_build_array(pg_temp.id('p2')), '... as is everyone who stays, on each heartbeat');
+reset role;
+update private.meeting_participants set first_joined_at = now() - interval '4 hours', left_at = now() - interval '3 hours' where id = pg_temp.id('p2');
+set local role authenticated;
+select is(public.meeting_beat(pg_temp.id('m1')) -> 'remove', jsonb_build_array(pg_temp.id('p2')), '... for as long as the meeting is on, not only at first');
 select ok(public.meeting_beat(pg_temp.id('m1'))::text like '%A former member%', '... and they show as "A former member"');
 
 -- Follow-up tasks, end, attendance.
