@@ -5,6 +5,8 @@ import { ButtonLink } from '@/components/ui/Button';
 import { EmptyState, ErrorState, StatusChip } from '@/components/ui/Display';
 import { DecideRequest, LeaveOrClose, PodSuggestionSettings } from '@/features/pods/PodLive';
 import { AddTask, CheckInFormPanel, OverviewPanel, TaskCard } from '@/features/pods/WorkspaceParts';
+import { PodMeetingsTab } from '@/features/calls/PodMeetings';
+import { callsOn, loadPodMeetings } from '@/lib/calls-data';
 import { formatInZone } from '@/lib/onboarding';
 import { loadMatchingConsent } from '@/lib/matching-data';
 import {
@@ -55,13 +57,16 @@ export default async function Page({
   const { podId } = await params;
   const sp = await searchParams;
   const viewer = await requireViewer(`/pods/${podId}`);
-  const tab = tabOf(one(sp.tab));
-  const [pod, ws, consent, coverage, suggestedRequests] = await Promise.all([
+  const tabs = TABS.filter((t) => t.value !== 'meetings' || callsOn());
+  const asked = tabOf(one(sp.tab));
+  const tab = tabs.some((t) => t.value === asked) ? asked : 'overview';
+  const [pod, ws, consent, coverage, suggestedRequests, meetings] = await Promise.all([
     loadPod(podId),
     loadWorkspace(podId, one(sp.archived) === '1'),
     loadMatchingConsent(),
     tab === 'overview' ? loadPodCoverage(podId) : Promise.resolve(null),
     tab === 'overview' ? loadSuggestedRequests(podId) : Promise.resolve({}),
+    tab === 'meetings' ? loadPodMeetings(podId) : Promise.resolve(null),
   ]);
   if (pod.kind === 'not-found' || ws.kind === 'not-found') notFound();
   if (pod.kind === 'unavailable' || ws.kind === 'unavailable')
@@ -83,7 +88,7 @@ export default async function Page({
         <p className={styles.lead}>{p.purpose}</p>
       </header>
       <nav aria-label="Pod workspace" className={styles.saveRow} data-workspace-tabs>
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <Link
             key={t.value}
             href={`/pods/${podId}?tab=${t.value}`}
@@ -114,6 +119,14 @@ export default async function Page({
           before={before}
         />
       )}
+      {meetings &&
+        (meetings.kind === 'ready' ? (
+          <PodMeetingsTab ws={ws.data} meetings={meetings.data} timeZone={viewer.timeZone} />
+        ) : (
+          <ErrorState title="Meetings could not be loaded">
+            <p>Nothing is lost. Try again shortly.</p>
+          </ErrorState>
+        ))}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import ts from 'typescript';
+import { ownAddress } from '../../lib/own-site.ts';
 
 const root = join(import.meta.dirname, '..', '..');
 
@@ -20,11 +21,19 @@ const ENV: Record<string, string[]> = {
   'lib/auth/registration-draft.ts': ['REGISTRATION_SECRET'],
   // Only checks that the address is on this machine; it never connects.
   'lib/legal/test-fixture.ts': ['CEEMPOD_TEST_POLICY_FIXTURE', 'SUPABASE_URL'],
+  // Voice notes and calls. The LiveKit secret is read here, on the server, and nowhere else.
+  'lib/calls/config.ts': ['LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET', 'LIVEKIT_URL', 'VOICE_NOTES'],
   'proxy.ts': ['NODE_ENV', 'SITE_URL'],
 };
 
-/** Files that may contact another server directly. None today: a database can be reached by a plain web request too. */
-const REQUESTS: string[] = [];
+/**
+ * Files that may make a web request themselves (a database can be reached by a plain web request too). One: it runs in the
+ * browser and refuses every address except this site's own /api/ (checked below).
+ */
+const REQUESTS: string[] = ['lib/own-site.ts'];
+
+/** Files that may use the call provider's libraries, which contact the provider. One in the browser, one on the server. */
+const CALL_PROVIDER = ['features/calls/media/livekit.ts', 'lib/calls/livekit.ts'];
 
 const DATABASE_PACKAGE =
   /^(@supabase\/|@vercel\/(postgres|kv|edge-config)|@neondatabase\/|@prisma\/|(pg|postgres|mysql2?|drizzle-orm|kysely|knex|prisma|mongodb|mongoose|redis|ioredis)(\/|$))/;
@@ -46,7 +55,7 @@ function sources(dir = ''): string[] {
   });
 }
 
-interface Found { env: string[]; clients: boolean; requests: boolean; problems: string[] }
+interface Found { env: string[]; clients: boolean; requests: boolean; provider: boolean; problems: string[] }
 
 export function inspect(path: string, code: string): Found {
   const file = ts.createSourceFile(path, code, ts.ScriptTarget.Latest, true);
@@ -54,9 +63,11 @@ export function inspect(path: string, code: string): Found {
   const problems: string[] = [];
   let clients = false;
   let requests = false;
+  let provider = false;
   const module = (name: string, typeOnly: boolean) => {
     if (DATABASE_PACKAGE.test(name) && !typeOnly) clients = true;
     if (/^(node:)?(https?|http2|tls|dgram)$|^(undici|axios|ws|got|node-fetch)(\/|$)/.test(name)) requests = true;
+    if (/^(livekit-|@livekit\/)/.test(name)) provider = true;
   };
   const visit = (n: ts.Node): void => {
     if (ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier))
@@ -90,12 +101,13 @@ export function inspect(path: string, code: string): Found {
     ts.forEachChild(n, visit);
   };
   visit(file);
-  return { env: [...env].sort(), clients, requests, problems };
+  return { env: [...env].sort(), clients, requests, provider, problems };
 }
 
 test('database boundary: one set of settings, three client files, no hard-coded database', () => {
   const clients: string[] = [];
   const requests: string[] = [];
+  const provider: string[] = [];
   const env: Record<string, string[]> = {};
   const problems: string[] = [];
   const files = sources();
@@ -104,12 +116,14 @@ test('database boundary: one set of settings, three client files, no hard-coded 
     const found = inspect(path, readFileSync(join(root, path), 'utf8'));
     if (found.clients) clients.push(path);
     if (found.requests) requests.push(path);
+    if (found.provider) provider.push(path);
     if (found.env.length) env[path] = found.env;
     problems.push(...found.problems.map((p) => `${path} ${p}`));
   }
   assert.deepEqual(problems, []);
   assert.deepEqual(clients.sort(), CLIENTS);
   assert.deepEqual(requests.sort(), REQUESTS);
+  assert.deepEqual(provider.sort(), CALL_PROVIDER);
   assert.deepEqual(env, ENV);
 });
 
@@ -151,4 +165,17 @@ test('database boundary: the check catches each way round it, and leaves ordinar
     `const env = 'production'; const x = { env }; x.env;`,
   ])
     assert.ok(!caught(code), `should be allowed: ${code}`);
+});
+
+test('database boundary: the one file that makes requests can reach only this site’s own /api/ addresses', () => {
+  for (const ok of ['/api/calls/updates', '/api/voice?conversation=b1000000-0000-4000-8000-000000000001&waveform=0,50,100']) assert.equal(ownAddress(ok), ok);
+  for (const bad of ['https://db.example.org/x', '//db.example.org/api/', '/api//db.example.org', '/api/../inbox', '/inbox', 'api/calls', '/api/x#y',
+    '/api/x@db.example.org', '/api/\\db.example.org', 'http:/api/x', 'javascript:alert(1)', '', '/api/x?u=https://db.example.org'])
+    assert.throws(() => ownAddress(bad), TypeError, bad);
+  // Every request in that file goes through the check.
+  const code = readFileSync(join(root, 'lib/own-site.ts'), 'utf8');
+  assert.equal(code.match(/\bfetch\(/g)?.length, 1);
+  assert.match(code, /fetch\(ownAddress\(path\)/);
+  assert.equal(code.match(/\.open\(/g)?.length, 1);
+  assert.match(code, /\.open\('POST', ownAddress\(path\)\)/);
 });

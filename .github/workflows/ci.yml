@@ -51,7 +51,7 @@ jobs:
       - run: npm run build
       - name: No secret or server-only setting in the browser bundle
         run: |
-          if grep -rlE 'sb_secret_|service_role|SUPABASE_PUBLISHABLE_KEY|SUPABASE_URL' .next/static; then
+          if grep -rlE 'sb_secret_|service_role|SUPABASE_PUBLISHABLE_KEY|SUPABASE_URL|LIVEKIT_API' .next/static; then
             echo "A secret or server-only setting name was found in the browser bundle." >&2
             exit 1
           fi
@@ -246,6 +246,25 @@ jobs:
         env:
           CEEMPOD_CONFIRM_LOCAL_RESET: reset-local-database
         run: npm run db:reset
+      # Voice notes, calls and meetings: on the fresh stack above (the call limits carry over between runs) and before the
+      # race, which must stay last. LiveKit runs on this runner only, with a key made up for this step.
+      - name: Voice notes, calls and Pod meetings browser checks (real local API, Auth, Storage and LiveKit)
+        env:
+          COMMS_LIVEKIT_PORT: 7880
+          COMMS_LIVEKIT_KEY: devkey
+          COMMS_LIVEKIT_SECRET: ci-only-disposable-livekit-key-000000
+        run: |
+          docker run -d --name comms-livekit --network host -e LIVEKIT_KEYS="$COMMS_LIVEKIT_KEY: $COMMS_LIVEKIT_SECRET" \
+            livekit/livekit-server@sha256:d5156d09b1053fd51a11d4cb568031185813044ea6a93a19363705fa270b1b3c --dev --bind 127.0.0.1
+          npm run test:comms-real
+      - name: Keep the voice notes, calls and meetings check results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: comms-real-supabase-results
+          path: test-results/comms-real-supabase-*.json
+          if-no-files-found: warn
+          retention-days: 30
       - name: B3 bootstrap race (two sessions; last database step, leaves a test Guild lead in this disposable stack)
         run: npm run db:test:concurrency
       - name: Keep the checklist results

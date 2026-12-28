@@ -32,6 +32,8 @@ export const TABS = [
   { value: 'overview', label: 'Overview' },
   { value: 'tasks', label: 'Tasks' },
   { value: 'check-ins', label: 'Check-ins' },
+  /** Shown only when calls are configured (lib/calls/config.ts). */
+  { value: 'meetings', label: 'Meetings' },
 ] as const;
 export type Tab = (typeof TABS)[number]['value'];
 export const tabOf = (v: unknown): Tab =>

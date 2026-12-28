@@ -9,6 +9,8 @@
  * defensively and holds the fixed wording.
  */
 
+import { parseVoice, type VoiceNote } from './voice.ts';
+
 export const CATEGORIES = [
   { value: 'safety', label: 'Threat or fear for my safety' },
   { value: 'harassment', label: 'Harassment or bullying' },
@@ -165,13 +167,14 @@ export interface AssignedReport {
   status: string;
   outcome: string;
   createdAt: string;
-  message: { body: string; sender: string; sentAt: string } | null;
+  message: { body: string; sender: string; sentAt: string; voice?: VoiceNote } | null;
   notes: { author: 'reporter' | 'reviewer'; note: string; createdAt: string }[];
 }
 export function parseAssigned(raw: unknown): AssignedReport | null {
   const o = obj(raw);
   if (!isUuid(o.report_id) || !isCategory(o.category)) return null;
   const m = o.message === null || o.message === undefined ? null : obj(o.message);
+  const voice = parseVoice(m?.voice);
   return {
     reportId: o.report_id,
     ref: ref(o.ref),
@@ -184,6 +187,7 @@ export function parseAssigned(raw: unknown): AssignedReport | null {
           body: str(m.body, 2000),
           sender: str(m.sender, 60) || 'A Ceempod member',
           sentAt: str(m.sent_at, 64),
+          ...(voice ? { voice } : {}),
         }
       : null,
     notes: list(o.notes).map((n) => ({

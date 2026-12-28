@@ -9,7 +9,9 @@ create extension if not exists pgtap with schema extensions;
 select plan(8);
 
 create temp table allow_list (signature text) on commit drop;
-insert into allow_list values ('authz.has_role(wanted text)');
+insert into allow_list values ('authz.has_role(wanted text)'),
+  -- Communication upgrade: the voice-note file policies on storage.objects (each takes the member from auth.uid())
+  ('authz.can_store_voice(p_name text)'), ('authz.can_hear_voice(p_name text)'), ('authz.can_erase_voice(p_name text)');
 
 select has_schema('authz', 'authz exists');
 select is((select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace

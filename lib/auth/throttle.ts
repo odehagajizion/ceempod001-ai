@@ -69,6 +69,16 @@ export const PILOT_LIMITS = {
   venturesPerAccount: { max: 30, windowMs: 15 * MINUTE },
   /** Read positions (Inbox): one per conversation view; generous, separate from sending (K security review). */
   readMarksPerAccount: { max: 120, windowMs: MINUTE },
+  /** Voice notes (communication upgrade): uploads, then plays. The database allows 20 in 10 minutes, 100 a day. */
+  voicePerAccount: { max: 20, windowMs: 10 * MINUTE },
+  voicePlaysPerAccount: { max: 120, windowMs: MINUTE },
+  /**
+   * Calls: starting, joining, answering, leaving; "I am still here" (every 15 s, every 3 s while it rings); and asking
+   * for news (every 5 s per open tab). The database limits how many calls one member can start.
+   */
+  callsPerAccount: { max: 60, windowMs: MINUTE },
+  callBeatsPerAccount: { max: 90, windowMs: MINUTE },
+  callPollsPerAccount: { max: 120, windowMs: MINUTE },
 } satisfies Record<string, Limit>;
 
 export type LimitName = keyof typeof PILOT_LIMITS;

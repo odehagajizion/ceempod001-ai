@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { EmptyState, ErrorState } from '@/components/ui/Display';
 import { CloseReport } from '@/features/inbox/ReportParts';
+import { VoicePlayer } from '@/features/voice/VoicePlayer';
 import { formatInZone } from '@/lib/onboarding';
 import { categoryName, outcomeName } from '@/lib/reports';
 import { loadAssignedReport } from '@/lib/reports-data';
@@ -71,7 +72,16 @@ export default async function Page({ params }: { params: Promise<{ reportId: str
                 · {formatInZone(r.message.sentAt, viewer.timeZone)}
               </span>
             </p>
-            <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.message.body}</p>
+            {r.message.voice ? (
+              <VoicePlayer
+                noteId={r.message.voice.noteId}
+                durationMs={r.message.voice.durationMs}
+                waveform={r.message.voice.waveform}
+                name="The reported voice note"
+              />
+            ) : (
+              <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.message.body}</p>
+            )}
           </div>
         ) : (
           <p className={styles.muted}>

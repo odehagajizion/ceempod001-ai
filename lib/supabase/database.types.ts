@@ -292,6 +292,9 @@ isOneToOne: false
             "add_correction":
 { Args: { "p_assignment": string,"p_body": string }; Returns: undefined
                            },
+"add_meeting_task":
+{ Args: { "p_assignee": string,"p_due": string,"p_meeting": string,"p_title": string }; Returns: string
+                           },
 "add_report_note":
 { Args: { "p_note": string,"p_report": string }; Returns: undefined
                            },
@@ -318,6 +321,9 @@ isOneToOne: false
                            },
 "assign_task_to_me":
 { Args: { "p_task": string }; Returns: undefined
+                           },
+"begin_voice_note":
+{ Args: { "p_conversation": string }; Returns: string
                            },
 "block_member":
 { Args: { "p_member": string }; Returns: undefined
@@ -373,6 +379,9 @@ isOneToOne: false
 "delete_task":
 { Args: { "p_task": string }; Returns: undefined
                            },
+"end_meeting":
+{ Args: { "p_meeting": string }; Returns: undefined
+                           },
 "file_appeal":
 { Args: { "p_assignment": string,"p_reason": string }; Returns: string
                            },
@@ -391,6 +400,9 @@ isOneToOne: false
 "get_assignment_queue":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"get_call_updates":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "get_check_ins":
 { Args: { "p_before": string,"p_pod": string }; Returns: Json
                            },
@@ -399,6 +411,9 @@ isOneToOne: false
                            },
 "get_conversation":
 { Args: { "p_before"?: number,"p_conversation": string }; Returns: Json
+                           },
+"get_conversation_calls":
+{ Args: { "p_conversation": string }; Returns: Json
                            },
 "get_evidence_reviews":
 { Args: { "p_evidence": string }; Returns: Json
@@ -410,6 +425,9 @@ isOneToOne: false
 { Args: { "p_member": string,"p_preview_as"?: string }; Returns: Json
                            },
 "get_messageable_members":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_missed_calls":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_my_appeal_cases":
@@ -466,6 +484,9 @@ isOneToOne: false
 "get_pod":
 { Args: { "p_pod": string }; Returns: Json
                            },
+"get_pod_meetings":
+{ Args: { "p_pod": string }; Returns: Json
+                           },
 "get_pod_skill_coverage":
 { Args: { "p_pod": string }; Returns: Json
                            },
@@ -482,6 +503,9 @@ isOneToOne: false
 { Args: { "p_evidence": string }; Returns: Json
                            },
 "get_role_holders":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_room_cleanup":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_safety_reviewers":
@@ -502,6 +526,12 @@ isOneToOne: false
 "hide_pod_suggestion":
 { Args: { "p_pod": string,"p_reason"?: string }; Returns: undefined
                            },
+"join_meeting":
+{ Args: { "p_meeting": string }; Returns: Json
+                           },
+"leave_meeting":
+{ Args: { "p_meeting": string }; Returns: undefined
+                           },
 "leave_pod":
 { Args: { "p_pod": string }; Returns: undefined
                            },
@@ -513,6 +543,9 @@ isOneToOne: false
                            },
 "mark_read":
 { Args: { "p_conversation": string,"p_seq": number }; Returns: undefined
+                           },
+"meeting_beat":
+{ Args: { "p_meeting": string }; Returns: Json
                            },
 "move_task":
 { Args: { "p_status": string,"p_task": string }; Returns: undefined
@@ -544,6 +577,9 @@ isOneToOne: false
 "respond_to_lead_proposal":
 { Args: { "p_accept": boolean,"p_proposal": string }; Returns: undefined
                            },
+"respond_to_meeting":
+{ Args: { "p_accept": boolean,"p_meeting": string }; Returns: undefined
+                           },
 "resubmit_venture":
 { Args: { "p_application": string,"p_proposal": Json }; Returns: undefined
                            },
@@ -565,11 +601,17 @@ isOneToOne: false
 "save_overview":
 { Args: { "p_focus": string,"p_how_we_work": string,"p_pod": string,"p_problem": string,"p_success": string }; Returns: undefined
                            },
+"schedule_pod_meeting":
+{ Args: { "p_at": string,"p_description": string,"p_invite"?: (string)[],"p_media": string,"p_minutes": number,"p_pod": string,"p_title": string }; Returns: string
+                           },
 "send_message":
 { Args: { "p_body": string,"p_conversation": string }; Returns: number
                            },
 "send_review":
 { Args: { "p_assignment": string,"p_decision": string,"p_feedback": string,"p_ratings": (string)[] }; Returns: undefined
+                           },
+"send_voice_note":
+{ Args: { "p_duration_ms": number,"p_note": string,"p_waveform": (number)[] }; Returns: number
                            },
 "set_matching_consent":
 { Args: { "p_on": boolean }; Returns: Json
@@ -586,6 +628,12 @@ isOneToOne: false
 "start_direct":
 { Args: { "p_member": string }; Returns: string
                            },
+"start_direct_call":
+{ Args: { "p_conversation": string,"p_media": string }; Returns: string
+                           },
+"start_pod_meeting":
+{ Args: { "p_invite"?: (string)[],"p_media": string,"p_pod": string,"p_title"?: string }; Returns: string
+                           },
 "start_revision":
 { Args: { "p_evidence": string }; Returns: string
                            },
@@ -600,6 +648,9 @@ isOneToOne: false
                            },
 "submit_venture":
 { Args: { "p_proposal": Json }; Returns: string
+                           },
+"take_voice_erasures":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "unblock_member":
 { Args: { "p_member": string }; Returns: undefined

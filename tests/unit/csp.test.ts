@@ -56,3 +56,11 @@ test('nonces are fresh, long and safe; a malformed nonce is refused', () => {
   assert.throws(() => buildCsp({ nonce: "x' 'unsafe-inline" }));
   assert.throws(() => buildCsp({ nonce: 'short' }));
 });
+
+test('voice notes play from memory; nothing else may be a media source, and calls add nothing unless configured', () => {
+  const d = directives(buildCsp({ nonce: createNonce() }));
+  assert.deepEqual(d.get('media-src'), ["'self'", 'blob:']);
+  const on = directives(buildCsp({ nonce: createNonce(), calls: ['wss://calls.example.org'] }));
+  assert.deepEqual(on.get('connect-src'), ["'self'", 'wss://calls.example.org']);
+  for (const [name, values] of d) if (name !== 'connect-src' && name !== 'script-src' && name !== 'style-src') assert.deepEqual(on.get(name), values, name);
+});

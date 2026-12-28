@@ -7,6 +7,7 @@ import { AddReportNote } from '@/features/inbox/ReportParts';
 import { FILTERS, filterOf, inFilter } from '@/lib/messaging';
 import { loadBlocks, loadInbox, loadPeople } from '@/lib/messaging-data';
 import { categoryName, noticeText, outcomeName, statusName } from '@/lib/reports';
+import { loadMissedCalls } from '@/lib/calls-data';
 import { loadMyReports, loadNotices } from '@/lib/reports-data';
 import { formatInZone } from '@/lib/onboarding';
 import { ROUTES } from '@/lib/routes';
@@ -27,13 +28,15 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
   const viewer = await requireViewer('/inbox');
   const sp = await searchParams;
   const filter = filterOf(typeof sp.show === 'string' ? sp.show : '');
-  const [inbox, people, blocks, reports, notices] = await Promise.all([
+  const [inbox, people, blocks, reports, notices, missed] = await Promise.all([
     loadInbox(),
     loadPeople(),
     loadBlocks(),
     loadMyReports(),
     loadNotices(),
+    loadMissedCalls(),
   ]);
+  const missedCalls = missed.kind === 'ready' ? missed.data : {};
   const rows = inbox.kind === 'ready' ? inbox.data : [];
   const shown = inFilter(rows, filter);
   const firstUse = inbox.kind === 'ready' && rows.every((r) => !r.lastMessageAt);
@@ -99,6 +102,14 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
                           {' '}
                           <StatusChip tone="info">
                             {r.unread === 1 ? '1 unread' : `${r.unread} unread`}
+                          </StatusChip>
+                        </>
+                      )}
+                      {missedCalls[r.conversationId] && (
+                        <>
+                          {' '}
+                          <StatusChip tone="warning" icon="phone">
+                            {missedCalls[r.conversationId] === 1 ? 'Missed call' : `${missedCalls[r.conversationId]} missed calls`}
                           </StatusChip>
                         </>
                       )}

@@ -20,11 +20,12 @@ const nextConfig: NextConfig = {
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'X-Frame-Options', value: 'DENY' },
-          // No camera, microphone, location or payment APIs are used anywhere in the app.
+          // Camera and microphone: this site only, for voice notes and calls (the browser still asks the member).
+          // No location or payment APIs are used anywhere in the app.
           {
             key: 'Permissions-Policy',
             value:
-              'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()',
+              'camera=(self), microphone=(self), geolocation=(), payment=(), usb=(), browsing-topics=()',
           },
           { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
           // Browsers ignore HSTS on plain http (local test servers), so this only takes effect over https.

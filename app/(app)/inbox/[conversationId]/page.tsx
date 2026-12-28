@@ -5,6 +5,11 @@ import { ButtonLink } from '@/components/ui/Button';
 import { ErrorState, StatusChip } from '@/components/ui/Display';
 import { BlockControl, Composer, DeleteDepartedConversation, MarkRead } from '@/features/inbox/InboxParts';
 import { ReportMessage } from '@/features/inbox/ReportParts';
+import { ConversationCalls } from '@/features/calls/ConversationCalls';
+import { VoicePlayer } from '@/features/voice/VoicePlayer';
+import { VoiceRecorder } from '@/features/voice/VoiceRecorder';
+import { voiceNotesOn } from '@/lib/calls/config';
+import { loadConversationCalls } from '@/lib/calls-data';
 import { loadConversation } from '@/lib/messaging-data';
 import { loadMyReports } from '@/lib/reports-data';
 import { formatInZone } from '@/lib/onboarding';
@@ -31,9 +36,10 @@ export default async function Page({
   const viewer = await requireViewer(`/inbox/${conversationId}`);
   const before =
     typeof sp.before === 'string' && /^\d{1,12}$/.test(sp.before) ? Number(sp.before) : undefined;
-  const [result, mine] = await Promise.all([
+  const [result, mine, calls] = await Promise.all([
     loadConversation(conversationId, before),
     loadMyReports(),
+    loadConversationCalls(conversationId),
   ]);
   const reported = new Set(mine.kind === 'ready' ? mine.data.map((r) => r.messageId) : []);
   if (result.kind === 'not-found') notFound();
@@ -91,7 +97,16 @@ export default async function Page({
                   {m.isMe ? 'You' : m.sender}{' '}
                   <span className={styles.muted}>· {formatInZone(m.sentAt, viewer.timeZone)}</span>
                 </p>
-                <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.body}</p>
+                {m.voice ? (
+                  <VoicePlayer
+                    noteId={m.voice.noteId}
+                    durationMs={m.voice.durationMs}
+                    waveform={m.voice.waveform}
+                    name={m.isMe ? 'Your voice note' : `Voice note from ${m.sender}`}
+                  />
+                ) : (
+                  <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.body}</p>
+                )}
                 {!m.isMe &&
                   (reported.has(m.messageId) ? (
                     <p className={styles.muted}>You reported this message.</p>
@@ -127,7 +142,10 @@ export default async function Page({
             <DeleteDepartedConversation conversationId={c.conversationId} />
           </div>
         ) : c.canSend ? (
-          <Composer conversationId={c.conversationId} title={c.title} />
+          <>
+            <Composer conversationId={c.conversationId} title={c.title} />
+            {voiceNotesOn() && <VoiceRecorder conversationId={c.conversationId} title={c.title} />}
+          </>
         ) : (
           <p className={styles.muted} data-cannot-send>
             {c.iBlocked
@@ -139,6 +157,16 @@ export default async function Page({
           The Guild cannot browse your conversations. Messages can’t be edited or deleted.
         </p>
       </section>
+      {calls.kind === 'ready' && !before && (
+        <ConversationCalls
+          conversationId={c.conversationId}
+          podId={c.podId}
+          title={c.title}
+          canSend={c.canSend}
+          calls={calls.data}
+          timeZone={viewer.timeZone}
+        />
+      )}
       {c.kind === 'direct' && c.otherMemberId && (
         <section className={styles.panel} aria-labelledby="safety-title">
           <h2 id="safety-title" className={styles.panelTitle}>

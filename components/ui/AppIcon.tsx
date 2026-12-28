@@ -27,6 +27,18 @@ const PATHS = {
   history: 'M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4M12 8v4l3 2',
   filter: 'M4 5h16l-6 7v6l-4 2v-8z',
   menu: 'M4 7h16M4 12h16M4 17h16',
+  mic: 'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11.5a7 7 0 0 0 14 0M12 18.5V21',
+  micOff: 'M9 9v3a3 3 0 0 0 4.6 2.5M15 11V6a3 3 0 0 0-5.7-1.3M5 11.5a7 7 0 0 0 11 5.7M19 11.5a7 7 0 0 1-.6 2.8M12 18.5V21M3.5 3.5l17 17',
+  video: 'M3 7h12v10H3zM15 11l6-3.5v9L15 13z',
+  videoOff: 'M10 7h5v5M15 13l6 3.5v-9L15 11M15 15.5V17H3V7h2.5M3.5 3.5l17 17',
+  phone: 'M6 3.5h3.5l1.5 4.5-2.2 1.6a12 12 0 0 0 5.6 5.6L16 13l4.5 1.5V18a2.5 2.5 0 0 1-2.700 2.5C10.5 20 4 13.5 3.5 6.2A2.5 2.5 0 0 1 6 3.5z',
+  hangUp: 'M3 14.5c0-6 18-6 18 0v2.5l-5-1v-3c-2.6-.8-5.400-.8-8 0v3l-5 1z',
+  switchCamera: 'M4 11a8 8 0 0 1 14-4.5L20 9M20 4v5h-5M20 13a8 8 0 0 1-14 4.5L4 15M4 20v-5h5',
+  play: 'M7 4.5l12 7.5-12 7.5z',
+  pause: 'M8 5v14M16 5v14',
+  stop: 'M6.5 6.5h11v11h-11z',
+  minimise: 'M5 19h14M12 4v9M8 9.5l4 4 4-4',
+  calendar: 'M4 6h16v14H4zM4 10.5h16M8 3.5V7M16 3.5V7',
 } as const;
 
 export type AppIconName = keyof typeof PATHS;
