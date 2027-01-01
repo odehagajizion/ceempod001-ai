@@ -99,6 +99,7 @@ export const CLOSURE_SUMMARY = {
   kept: [
     'Pods you are in keep going for their other members, without you. A Pod you founded keeps going too, with no Founder.',
     'Reviews you wrote for other members stay with them, without your name.',
+    'If you paid a joining fee, the record of the payment (amount, dates and Paystack reference) stays, without your account.',
     'In a direct conversation, the other person keeps their own messages; you are shown as “A former member”.',
   ],
   notAutomatic:

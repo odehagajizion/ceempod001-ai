@@ -5,6 +5,7 @@ import { isFreshRecovery, safeNext } from '@/lib/auth/policy';
 import { createAuthClient } from '@/lib/supabase/server';
 import { hasVerifiedTotp } from '@/lib/auth/mfa';
 import { effectiveRoles, needsGuildStepUp } from './roles';
+import { parseCategory, type AccountCategory } from './registration';
 import type { Role } from './routes';
 
 /**
@@ -36,6 +37,8 @@ export interface Viewer {
   onboardingComplete?: boolean;
   /** R1: registration is complete (a category is set, or onboarding finished before R1); undefined when unreadable. */
   registered?: boolean;
+  /** R1: how they said they were joining; undefined when not chosen or unreadable. Grants nothing. */
+  category?: AccountCategory;
   /** L3a: when the member asked to close their account (members.closing_at); undefined when not closing. */
   closingAt?: string;
 }
@@ -72,7 +75,7 @@ type AuthClient = NonNullable<Awaited<ReturnType<typeof createAuthClient>>>;
 async function readMember(
   supabase: AuthClient,
   userId: string,
-): Promise<Pick<Viewer, 'timeZone' | 'onboardingComplete' | 'registered' | 'closingAt'>> {
+): Promise<Pick<Viewer, 'timeZone' | 'onboardingComplete' | 'registered' | 'category' | 'closingAt'>> {
   const { data, error } = await supabase
     .from('members')
     .select('time_zone, onboarding_completed_at, closing_at, account_category')
@@ -83,6 +86,7 @@ async function readMember(
     timeZone: typeof data.time_zone === 'string' && data.time_zone ? data.time_zone : undefined,
     onboardingComplete: data.onboarding_completed_at !== null,
     registered: data.account_category !== null || data.onboarding_completed_at !== null,
+    category: parseCategory(data.account_category) ?? undefined,
     closingAt: typeof data.closing_at === 'string' ? data.closing_at : undefined,
   };
 }

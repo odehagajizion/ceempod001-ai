@@ -31,7 +31,7 @@ import {
   type AuthFormState,
   type ResendState,
 } from './actions';
-import { CategoryChoice, ChosenCategory, GoogleButton, RegistrationFields } from './RegistrationParts';
+import { CategoryChoice, ChosenCategory, GoogleButton, RegistrationFields, FeeNote } from './RegistrationParts';
 import { Turnstile } from './Turnstile';
 import styles from './account.module.css';
 
@@ -251,6 +251,7 @@ export function AuthPanel({
       </p>
 
       {signUp && !closed && <ChosenCategory category={category} base="/sign-up" />}
+      {signUp && !closed && <FeeNote category={category} />}
       {!signUp && <AuthNotice reason={reason} />}
       {!available && <NotConfiguredNotice />}
 

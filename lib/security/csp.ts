@@ -25,11 +25,13 @@ export interface CspOptions {
   https?: boolean;
   /** A Turnstile site key is set: allow the CAPTCHA's frame. */
   captcha?: boolean;
+  /** P1: Paystack's payment page, when payments are set up. Without JavaScript the fee form is sent there by redirect. */
+  checkoutOrigin?: string;
 }
 
 const NONCE = /^[A-Za-z0-9+/_-]{16,}={0,2}$/;
 
-export function buildCsp({ nonce, development = false, https = false, captcha = false }: CspOptions): string {
+export function buildCsp({ nonce, development = false, https = false, captcha = false, checkoutOrigin }: CspOptions): string {
   if (!NONCE.test(nonce)) throw new Error('invalid CSP nonce');
   const directives: [string, ...string[]][] = [
     ['default-src', "'self'"],
@@ -49,7 +51,7 @@ export function buildCsp({ nonce, development = false, https = false, captcha = 
     ...(captcha ? [['frame-src', 'https://challenges.cloudflare.com'] as [string, string]] : []),
     ['object-src', "'none'"],
     ['base-uri', "'none'"],
-    ['form-action', "'self'"],
+    ['form-action', "'self'", ...(checkoutOrigin ? [checkoutOrigin] : [])],
     ['frame-ancestors', "'none'"],
     ['manifest-src', "'self'"],
     ['worker-src', "'self'"],

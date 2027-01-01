@@ -5,6 +5,7 @@ import { useActionState } from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { SelectField, TextField, TextareaField } from '@/components/ui/Field';
+import { JOINING_FEE, formatNaira } from '@/lib/payments/format';
 import {
   LIMITS,
   ORGANISATION_CATEGORIES,
@@ -50,6 +51,22 @@ export function CategoryChoice({ base }: { base: '/sign-up' | '/register/complet
         );
       })}
     </div>
+  );
+}
+
+/** What joining costs (P1), before anyone types anything. */
+export function FeeNote({ category }: { category: AccountCategory }) {
+  return (
+    <p className={styles.alt} data-fee-note>
+      {category === 'organisation' ? (
+        'Registering an organisation is free.'
+      ) : (
+        <>
+          Joining costs <strong>{formatNaira(JOINING_FEE.amountKobo)}</strong>, paid once, after you confirm your email
+          address.
+        </>
+      )}
+    </p>
   );
 }
 

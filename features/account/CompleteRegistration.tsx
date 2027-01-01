@@ -7,7 +7,7 @@ import type { DeclarationItem } from '@/lib/legal/declarations';
 import type { AccountCategory, RegistrationDetails } from '@/lib/registration';
 import { DeclarationFields } from '../legal/DeclarationFields';
 import { useFocusOnChange } from './AuthPanel';
-import { CategoryChoice, ChosenCategory, RegistrationFields } from './RegistrationParts';
+import { CategoryChoice, ChosenCategory, FeeNote, RegistrationFields } from './RegistrationParts';
 import { completeRegistrationAction, type CompleteState } from './registration-actions';
 import styles from './account.module.css';
 
@@ -53,6 +53,7 @@ export function CompleteRegistration({
             Your email address is confirmed. Check these details to finish creating your account.
           </p>
           <ChosenCategory category={category} base="/register/complete" />
+          <FeeNote category={category} />
           <form className={styles.form} action={act} noValidate aria-busy={pending}>
             {message && (
               <div className={styles.error} role="alert" tabIndex={-1} ref={ref}>
